@@ -1,0 +1,39 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Menu } from "./Menu";
+
+it("opens, selects and closes", async () => {
+  const pick = vi.fn();
+  render(<Menu label="Sort" trigger="Sort" items={[{ id: "a", label: "Newest", onSelect: pick, group: "Order" }]} />);
+  expect(screen.queryByRole("menu")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Sort" }));
+  expect(screen.getByText("Order")).toHaveClass("grp");
+  await userEvent.click(screen.getByRole("menuitem", { name: "Newest" }));
+  expect(pick).toHaveBeenCalled();
+  expect(screen.queryByRole("menu")).toBeNull();
+});
+
+it("shows header, icons, shortcut hints, dividers and danger style", async () => {
+  render(<Menu label="Account" header={<b>Daniel</b>} trigger="x" items={[
+    { id: "a", label: "Profile", icon: <i data-testid="ic" />, shortcut: "?", onSelect: () => {} },
+    { id: "b", label: "Sign out", divider: true, danger: true, onSelect: () => {} },
+  ]} />);
+  await userEvent.click(screen.getByRole("button", { name: "Account" }));
+  expect(screen.getByText("Daniel").parentElement).toHaveClass("mhead");
+  expect(screen.getByTestId("ic").parentElement).toHaveClass("mi");
+  expect(screen.getByText("?")).toHaveClass("kbd");
+  expect(screen.getByRole("separator")).toBeInTheDocument();
+  expect(screen.getByRole("menuitem", { name: "Sign out" })).toHaveClass("danger");
+});
+
+it("hides the trigger tooltip while open and supports arrow keys", async () => {
+  render(<Menu label="Account" trigger="x" items={[{ id: "a", label: "One", onSelect: () => {} }, { id: "b", label: "Two", onSelect: () => {} }]} />);
+  const t = screen.getByRole("button", { name: "Account" });
+  expect(t).toHaveAttribute("title", "Account");
+  await userEvent.click(t);
+  expect(t).not.toHaveAttribute("title");
+  await userEvent.keyboard("{ArrowDown}");
+  expect(screen.getByRole("menuitem", { name: "One" })).toHaveFocus();
+  await userEvent.keyboard("{ArrowDown}");
+  expect(screen.getByRole("menuitem", { name: "Two" })).toHaveFocus();
+});

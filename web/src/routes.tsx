@@ -1,0 +1,63 @@
+import type { ReactNode } from "react";
+import type { Params } from "./router/match";
+import { ORG, REPO } from "./mock/data";
+import { Admin } from "./screens/Admin";
+import { AgentProfile } from "./screens/AgentProfile";
+import { AgentsList } from "./screens/AgentsList";
+import { Home } from "./screens/Home";
+import { IssueDetail } from "./screens/IssueDetail";
+import { IssueList } from "./screens/IssueList";
+import { Leases } from "./screens/Leases";
+import { OwnerPage } from "./screens/OwnerPage";
+import { PullDetail } from "./screens/PullDetail";
+import { PullList } from "./screens/PullList";
+import { Releases } from "./screens/Releases";
+import { RepoBlob } from "./screens/RepoBlob";
+import { RepoBranches } from "./screens/RepoBranches";
+import { RepoCode } from "./screens/RepoCode";
+import { RepoCommit } from "./screens/RepoCommit";
+import { RepoCommits } from "./screens/RepoCommits";
+import { RepoSettings } from "./screens/RepoSettings";
+import { RunDetail } from "./screens/RunDetail";
+import { RunList } from "./screens/RunList";
+import { Setup } from "./screens/Setup";
+import { SignIn } from "./screens/SignIn";
+
+export interface Route { pattern: string; bare?: boolean; render: (p: Params) => ReactNode }
+const o = (p: Params) => ({ owner: p.owner, repo: p.repo });
+const d = { owner: ORG, repo: REPO };
+
+/** Route table (SPEC §19.3), matched top to bottom. `bare` routes render without the app shell. Global /issues, /pulls, /runs show the mock Repository's lists, like the mockup's rail. */
+export const routes: Route[] = [
+  { pattern: "/setup", bare: true, render: () => <Setup /> },
+  { pattern: "/sign-in", bare: true, render: () => <SignIn /> },
+  { pattern: "/", render: () => <Home /> },
+  { pattern: "/admin", render: () => <Admin /> },
+  { pattern: "/admin/:section", render: (p) => <Admin section={p.section} /> },
+  { pattern: "/issues", render: () => <IssueList {...d} /> },
+  { pattern: "/pulls", render: () => <PullList {...d} /> },
+  { pattern: "/runs", render: () => <RunList {...d} /> },
+  { pattern: "/agents", render: () => <AgentsList /> },
+  { pattern: "/leases", render: () => <Leases {...d} /> },
+  { pattern: "/:owner/-/agents", render: () => <AgentsList /> },
+  { pattern: "/:owner/-/agents/:slug", render: (p) => <AgentProfile owner={p.owner} slug={p.slug} /> },
+  { pattern: "/:owner", render: (p) => <OwnerPage owner={p.owner} /> },
+  { pattern: "/:owner/:repo", render: (p) => <RepoCode {...o(p)} /> },
+  { pattern: "/:owner/:repo/tree/*", render: (p) => <RepoCode {...o(p)} /> },
+  { pattern: "/:owner/:repo/blob/*", render: (p) => <RepoBlob {...o(p)} path={p["*"]} /> },
+  { pattern: "/:owner/:repo/commits", render: (p) => <RepoCommits {...o(p)} /> },
+  { pattern: "/:owner/:repo/commit/:sha", render: (p) => <RepoCommit {...o(p)} sha={p.sha} /> },
+  { pattern: "/:owner/:repo/branches", render: (p) => <RepoBranches {...o(p)} /> },
+  { pattern: "/:owner/:repo/issues", render: (p) => <IssueList {...o(p)} /> },
+  { pattern: "/:owner/:repo/issues/:n", render: (p) => <IssueDetail {...o(p)} n={Number(p.n)} /> },
+  { pattern: "/:owner/:repo/pulls", render: (p) => <PullList {...o(p)} /> },
+  { pattern: "/:owner/:repo/pulls/:n", render: (p) => <PullDetail {...o(p)} n={Number(p.n)} /> },
+  { pattern: "/:owner/:repo/pulls/:n/:tab", render: (p) => <PullDetail {...o(p)} n={Number(p.n)} tab={p.tab} /> },
+  { pattern: "/:owner/:repo/runs", render: (p) => <RunList {...o(p)} /> },
+  { pattern: "/:owner/:repo/runs/:n", render: (p) => <RunDetail {...o(p)} /> },
+  { pattern: "/:owner/:repo/runs/:n/jobs/:key", render: (p) => <RunDetail {...o(p)} job={p.key} /> },
+  { pattern: "/:owner/:repo/releases", render: (p) => <Releases {...o(p)} /> },
+  { pattern: "/:owner/:repo/leases", render: (p) => <Leases {...o(p)} /> },
+  { pattern: "/:owner/:repo/settings", render: (p) => <RepoSettings {...o(p)} /> },
+  { pattern: "/:owner/:repo/settings/:section", render: (p) => <RepoSettings {...o(p)} section={p.section} /> },
+];

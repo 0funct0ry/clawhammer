@@ -1,0 +1,13 @@
+linters:
+  enable:
+    - depguard
+linters-settings:
+  depguard:
+    rules:
+      no-exec:
+        list-mode: lax
+        files:
+          - "!**/internal/runner/executor/shell/**"
+        deny:
+          - pkg: os/exec
+            desc: os/exec is allowed only in internal/runner/executor/shell
