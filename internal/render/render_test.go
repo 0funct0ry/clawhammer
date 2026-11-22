@@ -55,10 +55,10 @@ func TestMarkdownLinks(t *testing.T) {
 func TestMarkdownAutolinks(t *testing.T) {
 	sha := strings.Repeat("a", 40)
 	out, _ := Markdown([]byte("thanks @bob, see "+sha+" and #12 `@code`"), ctx)
-	if !strings.Contains(out, `href="/bob"`) || !strings.Contains(out, "/ann/api/commit/"+sha) {
+	if !strings.Contains(out, `href="/bob"`) || !strings.Contains(out, "/ann/api/commit/"+sha) || !strings.Contains(out, `href="/ann/api/issues/12"`) {
 		t.Errorf("autolinks missing: %s", out)
 	}
-	if strings.Contains(out, `href="/code"`) || strings.Contains(out, "issues/12") {
+	if strings.Contains(out, `href="/code"`) || strings.Contains(out, "issues/0") {
 		t.Errorf("unexpected autolink: %s", out)
 	}
 }

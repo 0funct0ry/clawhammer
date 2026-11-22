@@ -28,6 +28,7 @@ type MarkdownContext struct {
 var (
 	mentionRe = regexp.MustCompile(`(^|[^\w@/])@([a-z0-9][a-z0-9-]{0,38})\b`)
 	shaRe     = regexp.MustCompile(`(^|[^\w])([0-9a-f]{40})\b`)
+	issueRe   = regexp.MustCompile(`(^|[^\w&/#])#([1-9][0-9]{0,8})\b`)
 )
 
 type rewriter struct{ c MarkdownContext }
@@ -95,7 +96,7 @@ func (rw rewriter) Transform(doc *ast.Document, reader text.Reader, _ parser.Con
 			if inLinkOrCode(v) {
 				return ast.WalkContinue, nil
 			}
-			if mentionRe.Match(v.Segment.Value(src)) || shaRe.Match(v.Segment.Value(src)) {
+			if val := v.Segment.Value(src); mentionRe.Match(val) || shaRe.Match(val) || (rw.c.Repo != "" && issueRe.Match(val)) {
 				texts = append(texts, v)
 			}
 		}
@@ -121,7 +122,7 @@ func inLinkOrCode(n ast.Node) bool {
 	return false
 }
 
-// autolink splits one text node around @slug mentions and 40-hex SHAs.
+// autolink splits one text node around @slug mentions, #N Issue references and 40-hex SHAs.
 func (rw rewriter) autolink(t *ast.Text, src []byte) {
 	val := t.Segment.Value(src)
 	type hit struct {
@@ -134,6 +135,11 @@ func (rw rewriter) autolink(t *ast.Text, src []byte) {
 	}
 	for _, m := range shaRe.FindAllSubmatchIndex(val, -1) {
 		hits = append(hits, hit{m[4], m[5], rw.base() + "/commit/" + string(val[m[4]:m[5]])})
+	}
+	if rw.c.Repo != "" {
+		for _, m := range issueRe.FindAllSubmatchIndex(val, -1) {
+			hits = append(hits, hit{m[4] - 1, m[5], rw.base() + "/issues/" + string(val[m[4]:m[5]])})
+		}
 	}
 	if len(hits) == 0 {
 		return

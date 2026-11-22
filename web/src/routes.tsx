@@ -6,6 +6,7 @@ import { AgentProfile } from "./screens/AgentProfile";
 import { AgentsList } from "./screens/AgentsList";
 import { Home } from "./screens/Home";
 import { IssueDetail } from "./screens/IssueDetail";
+import { GlobalIssues } from "./screens/GlobalIssues";
 import { IssueList } from "./screens/IssueList";
 import { Leases } from "./screens/Leases";
 import { OrgSettings } from "./screens/OrgSettings";
@@ -43,7 +44,7 @@ export const routes: Route[] = [
   { pattern: "/", render: () => <Home /> },
   { pattern: "/admin", render: () => <Admin /> },
   { pattern: "/admin/:section", render: (p) => <Admin section={p.section} /> },
-  { pattern: "/issues", render: () => <IssueList {...d} /> },
+  { pattern: "/issues", render: () => <GlobalIssues /> },
   { pattern: "/pulls", render: () => <PullList {...d} /> },
   { pattern: "/runs", render: () => <RunList {...d} /> },
   { pattern: "/agents", render: () => <AgentsList /> },

@@ -24,8 +24,15 @@ const (
 // redirectTTL is how long old names keep redirecting after a rename or transfer (SPEC §6.1).
 const redirectTTL = 90 * 24 * time.Hour
 
+// IssueCloser closes Issues referenced by `Fixes #N` keywords in commits that reach the
+// default branch. shas and messages are parallel slices. (Implemented by service/issue.)
+type IssueCloser interface {
+	CloseFromCommits(ctx context.Context, r *domain.Repo, actorID string, shas, messages []string) error
+}
+
 // Service manages Repositories.
 type Service struct {
+	Closer IssueCloser // optional
 	Store  *store.Store
 	Access *access.Service
 	Engine *gitengine.Engine
@@ -117,7 +124,18 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, p CreatePara
 
 	r := &domain.Repo{ID: domain.NewID(), OwnerKind: ownerKind, OwnerID: ownerID, Name: p.Name,
 		Description: strings.TrimSpace(p.Description), Visibility: p.Visibility, DefaultBranch: branch}
-	if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.CreateRepo(ctx, r, now) }); err != nil {
+	if err := s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.CreateRepo(ctx, r, now); err != nil {
+			return err
+		}
+		for _, l := range domain.DefaultLabels {
+			l.ID = domain.NewID()
+			if err := q.CreateLabel(ctx, r.ID, &l); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	fail := func(err error) (*domain.Repo, error) {
@@ -306,5 +324,34 @@ func (s *Service) PushAccepted(ctx context.Context, r *domain.Repo, actorID stri
 	})
 	if err != nil && s.Log != nil {
 		s.Log.Error("post-push bookkeeping failed", "repo", r.ID, "err", err)
+	}
+	s.closeIssues(ctx, r, actorID, cmds)
+}
+
+// closeIssues applies `Fixes #N` from commits newly reachable from the default branch.
+func (s *Service) closeIssues(ctx context.Context, r *domain.Repo, actorID string, cmds []gitengine.Command) {
+	if s.Closer == nil {
+		return
+	}
+	rd := s.Engine.Reader(r.OwnerID, r.ID)
+	for _, c := range cmds {
+		if c.IsDelete() || c.Ref != "refs/heads/"+r.DefaultBranch {
+			continue
+		}
+		base := c.Old
+		if strings.Trim(base, "0") == "" {
+			base = ""
+		}
+		commits, err := rd.RangeLog(base, c.New, 200)
+		if err != nil {
+			continue
+		}
+		var shas, msgs []string
+		for _, cm := range commits {
+			shas, msgs = append(shas, cm.SHA), append(msgs, cm.Message)
+		}
+		if err := s.Closer.CloseFromCommits(ctx, r, actorID, shas, msgs); err != nil && s.Log != nil {
+			s.Log.Error("closing issues from commits failed", "repo", r.ID, "err", err)
+		}
 	}
 }

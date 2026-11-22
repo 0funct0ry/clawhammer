@@ -14,6 +14,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
+	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	"github.com/0funct0ry/clawhammer/internal/service/org"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
@@ -30,6 +31,7 @@ type Deps struct {
 	Principal       *principal.Service
 	Repos           *repo.Service
 	Orgs            *org.Service
+	Issues          *issue.Service
 	Browse          *browse.Service
 	Tokens          *token.Service
 	SSHKeys         *sshkey.Service
@@ -138,6 +140,12 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/commits/:sha", d.browseCommit)
 	rb.GET("/compare/*range", d.browseCompare)
 	rb.GET("/refs/:kind", d.browseRefs)
+	rb.GET("/issues", d.listIssues)
+	rb.GET("/issues/:n", d.getIssue)
+	rb.GET("/labels", d.listLabels)
+	rb.GET("/milestones", d.listMilestones)
+	rb.GET("/issue-templates", d.issueTemplates)
+	g.GET("/search/issues", d.optionalAuth(), d.searchIssues)
 	r.GET("/:owner/:repo/raw/*rest", d.requireSetup(), d.optionalAuth(), d.raw)
 
 	a := g.Group("", d.requireAuth())
@@ -146,6 +154,20 @@ func Register(r gin.IRouter, d *Deps) {
 	a.PATCH("/user", d.updateUser)
 	a.PUT("/user/password", d.changePassword)
 	a.POST("/repos", d.createRepo)
+	a.GET("/mentionables", d.mentionables)
+	a.POST("/markdown", d.renderMarkdown)
+	a.POST("/repos/:owner/:name/issues", d.createIssue)
+	a.PATCH("/repos/:owner/:name/issues/:n", d.updateIssue)
+	a.POST("/repos/:owner/:name/issues/:n/comments", d.addIssueComment)
+	a.PATCH("/repos/:owner/:name/issues/:n/comments/:id", d.editIssueComment)
+	a.DELETE("/repos/:owner/:name/issues/:n/comments/:id", d.deleteIssueComment)
+	a.POST("/repos/:owner/:name/issues/:n/reactions", d.reactIssue)
+	a.POST("/repos/:owner/:name/labels", d.createLabel)
+	a.PATCH("/repos/:owner/:name/labels/:label", d.updateLabel)
+	a.DELETE("/repos/:owner/:name/labels/:label", d.deleteLabel)
+	a.POST("/repos/:owner/:name/milestones", d.createMilestone)
+	a.PATCH("/repos/:owner/:name/milestones/:title", d.updateMilestone)
+	a.DELETE("/repos/:owner/:name/milestones/:title", d.deleteMilestone)
 	a.PATCH("/repos/:owner/:name", d.updateRepo)
 	a.POST("/repos/:owner/:name/rename", d.renameRepo)
 	a.POST("/repos/:owner/:name/transfer", d.transferRepo)

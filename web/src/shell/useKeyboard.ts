@@ -14,7 +14,7 @@ export interface KeyHandlers {
 /**
  * Global keyboard map (SPEC §19.4, mockup behaviour): ⌘K and `/` palette, `?`
  * sheet, Esc, `g <x>` jumps, j/k/o over `#main [data-row]` with a `.sel`
- * outline, `c` create hint, `f` follow log, `t` file finder, `w` ref switcher.
+ * outline, `c` new Issue on an Issues list, `x` select the row, `f` follow log, `t` file finder, `w` ref switcher.
  */
 export function useKeyboard(h: KeyHandlers, path: string) {
   const ref = useRef(h);
@@ -41,7 +41,12 @@ export function useKeyboard(h: KeyHandlers, path: string) {
         return;
       }
       if ((e.key === "o" || e.key === "Enter") && rows[sel.current]) { rows[sel.current].click(); return; }
-      if (e.key === "c") { toast("Create: Issue, Pull Request, Repository, Organization"); return; }
+      if (e.key === "c") {
+        if (/^\/[^/]+\/[^/]+\/issues(\/)?$/.test(location.pathname)) window.dispatchEvent(new Event("cwh:new-issue"));
+        else toast("Create: Issue, Pull Request, Repository, Organization");
+        return;
+      }
+      if (e.key === "x" && rows[sel.current]) { const r = rows[sel.current]; r.setAttribute("aria-selected", r.getAttribute("aria-selected") === "true" ? "false" : "true"); return; }
       if (e.key === "t") { ref.current.fileFinder(); return; }
       if (e.key === "w") { ref.current.refSwitcher(); return; }
       if (e.key === "f") {

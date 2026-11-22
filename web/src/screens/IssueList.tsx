@@ -1,54 +1,92 @@
-import { useState } from "react";
-import { Avatar } from "../components/Avatar";
+import { useEffect, useState } from "react";
 import { Box } from "../components/Box";
+import { BrowseError } from "../components/BrowseError";
 import { Button } from "../components/Button";
-import { Chip } from "../components/Chip";
+import { AssigneeMenu } from "../components/AssigneeMenu";
 import { Input } from "../components/Input";
+import { IssueRow } from "../components/IssueRow";
 import { Kbd } from "../components/Kbd";
-import { Label } from "../components/Label";
-import { Menu } from "../components/Menu";
-import { StatusIcon } from "../components/StatusIcon";
-import { toast } from "../components/toastBus";
-import { useShowAgents } from "../lib/agentFeatures";
+import { LabelMenu } from "../components/LabelMenu";
+import { NewIssueDialog } from "../components/NewIssueDialog";
+import { api } from "../lib/api";
+import { hasFilter, issuesApi, toggleFilter, withState, type IssueLabel, type IssuePage, type Person } from "../lib/issues";
+import { useUser } from "../lib/session";
+import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
-import { Link } from "../router/Link";
-import { ISSUES, LBL, person } from "../mock/data";
+import { useNavigate } from "../router/hooks";
+import { IssueListMock } from "./IssueListMock";
+import { RepoGate } from "./RepoGate";
 
-/** Issue list (mockup `V.issues`): query box, Labels/Assignee/Lease* menus, New Issue, then rows with labels, Lease and Plan chips*, assignee and comment count. j/k/o move and open. */
+/** Issue list of a Repository: search box (SPEC §9.2 syntax), Labels/Assignee menus, open/closed counts, New Issue (`c`) and keyboard-navigable rows. The demo Organization keeps the mockup list. */
 export function IssueList({ owner, repo }: { owner: string; repo: string }) {
-  const [agents] = useShowAgents();
-  const [q, setQ] = useState("is:open sort:updated ");
-  const label = /label:(\S+)/.exec(q)?.[1];
-  const leased = /lease:held/.test(q);
-  const text = q.replace(/\b\w+:\S+/g, "").trim().toLowerCase();
-  const shown = ISSUES.filter((i) => (!label || i.l.includes(label)) && (!leased || i.lease) && (!text || i.t.toLowerCase().includes(text)));
+  return (
+    <RepoGate owner={owner} repo={repo} mock={<IssueListMock owner={owner} repo={repo} />}>
+      {(d) => <ListBody owner={owner} repo={repo} visibility={d.repo.visibility} />}
+    </RepoGate>
+  );
+}
+
+function ListBody({ owner, repo, visibility }: { owner: string; repo: string; visibility: string }) {
+  const user = useUser();
+  const nav = useNavigate();
+  const [text, setText] = useState("is:open");
+  const [q, setQ] = useState("is:open");
+  const [more, setMore] = useState<IssuePage["issues"]>([]);
+  const [cursor, setCursor] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [labels, setLabels] = useState<IssueLabel[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  const base = issuesApi(owner, repo);
+  const s = useApiGet<IssuePage>(`${base}/issues?q=${encodeURIComponent(q)}`);
+
+  useEffect(() => { const t = setTimeout(() => setQ(text), 250); return () => clearTimeout(t); }, [text]);
+  useEffect(() => { setMore([]); setCursor(""); }, [q]);
+  useEffect(() => {
+    api<{ labels: IssueLabel[] }>("GET", `${base}/labels`).then((r) => setLabels(r.labels)).catch(() => {});
+    if (user) api<{ principals: Person[] }>("GET", "/mentionables?prefix=").then((r) => setPeople(r.principals)).catch(() => {});
+  }, [base, user]);
+  useEffect(() => {
+    const open = () => user && setCreating(true);
+    window.addEventListener("cwh:new-issue", open);
+    return () => window.removeEventListener("cwh:new-issue", open);
+  }, [user]);
+
+  const next = cursor || s.data?.next_cursor || "";
+  const loadMore = async () => {
+    const r = await api<IssuePage>("GET", `${base}/issues?q=${encodeURIComponent(q)}&cursor=${next}`);
+    setMore((m) => [...m, ...r.issues]);
+    setCursor(r.next_cursor);
+  };
+  const rows = [...(s.data?.issues ?? []), ...more];
+  const isOpen = !/\bis:closed\b/.test(q);
+  const selLabels = labels.filter((l) => hasFilter(q, "label", l.name)).map((l) => l.name);
+  const apply = (v: string) => { setText(v); setQ(v); };
+
   return (
     <div className="page">
-      <RepoHead owner={owner} repo={repo} tab="issues" />
+      <RepoHead owner={owner} repo={repo} tab="issues" visibility={visibility} />
       <div className="row" style={{ marginBottom: 10 }}>
-        <Input style={{ maxWidth: 520 }} aria-label="Filter Issues" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Menu label="Labels" trigger="Labels" items={Object.keys(LBL).map((l) => ({ id: l, label: <Label name={l} />, onSelect: () => setQ(`is:open label:${l} `) }))} />
-        <Menu label="Assignee" trigger="Assignee" items={["daniel", "tom", "emily", "scout", "fixer"].map((a) => ({ id: a, label: <><Avatar who={a} sm />{person(a)?.name}</>, onSelect: () => toast(`assignee:${a}`) }))} />
-        {agents && <Button onClick={() => setQ("is:open lease:held ")}>Lease</Button>}
+        <Input style={{ maxWidth: 520 }} aria-label="Filter Issues" value={text} onChange={(e) => setText(e.target.value)} />
+        <LabelMenu labels={labels} selected={selLabels} onToggle={(n) => apply(toggleFilter(q, "label", n))} />
+        <AssigneeMenu people={[{ id: "me", slug: "@me", kind: "user" }, ...people]} selected={[]} onToggle={(slug) => apply(toggleFilter(q, "assignee", slug))} />
         <span style={{ flex: 1 }} />
-        <Button variant="pri" onClick={() => toast("New Issue: title, body, labels")}>New Issue<Kbd style={{ background: "transparent", color: "#fff", borderColor: "#ffffff66" }}>c</Kbd></Button>
+        {user && <Button variant="pri" onClick={() => setCreating(true)}>New Issue<Kbd style={{ background: "transparent", color: "#fff", borderColor: "#ffffff66" }}>c</Kbd></Button>}
       </div>
-      <Box plain title={<><b>14 open</b><span className="hint">22 closed</span></>} right="j / k to move, o to open, x to select">
-        <div className="list" id="ilist">
-          {shown.map((i) => (
-            <Link key={i.n} to={`/${owner}/${repo}/issues/${i.n}`} data-row="">
-              <StatusIcon s="open" />
-              <div style={{ minWidth: 0 }}><div><span className="t">{i.t}</span> {i.l.map((l) => <Label key={l} name={l} />)}</div><div className="m">#{i.n} opened {i.age} by {person(i.by)?.name}</div></div>
-              <span className="end">
-                {agents && i.lease && <Chip tone="bronze">leased by {i.lease}</Chip>}
-                {agents && i.plan && <Chip tone="violet">Plan {i.plan}</Chip>}
-                {i.as && (agents || !person(i.as)?.agent) && <Avatar who={i.as} sm />}<span>💬 {i.c}</span>
-              </span>
-            </Link>
-          ))}
-          {shown.length === 0 && <div className="empty">No Issues match <code>{q.trim()}</code>. Clear the filter or try <code>is:open</code>.</div>}
-        </div>
+      <Box plain title={<>
+        <button type="button" className="linklike" aria-pressed={isOpen} style={{ fontWeight: isOpen ? 700 : 400 }} onClick={() => apply(withState(q, "open"))}>{s.data?.open_count ?? 0} open</button>
+        <button type="button" className="linklike hint" aria-pressed={!isOpen} style={{ fontWeight: isOpen ? 400 : 700, marginLeft: 12 }} onClick={() => apply(withState(q, "closed"))}>{s.data?.closed_count ?? 0} closed</button>
+      </>} right="j / k to move, o to open, x to select">
+        {s.loading && <p className="sub" role="status" style={{ padding: 12 }}>Loading…</p>}
+        {s.error && <BrowseError error={s.error} home={`/${owner}/${repo}`} />}
+        {s.data && (
+          <div className="list" id="ilist">
+            {rows.map((i) => <IssueRow key={i.id} issue={i} />)}
+            {rows.length === 0 && <div className="empty">{q.trim() === "is:open" ? <>No open Issues yet.{user && " Press c to create the first one."}</> : <>No Issues match <code>{q.trim()}</code>. Clear the filter or try <code>is:open</code>.</>}</div>}
+          </div>
+        )}
+        {next && <div style={{ padding: 10, textAlign: "center" }}><Button onClick={loadMore}>Load more</Button></div>}
       </Box>
+      <NewIssueDialog open={creating} owner={owner} repo={repo} onClose={() => setCreating(false)} onCreated={(i) => { setCreating(false); nav(`/${owner}/${repo}/issues/${i.number}`); }} />
     </div>
   );
 }

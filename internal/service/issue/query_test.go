@@ -1,0 +1,38 @@
+package issue
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestParseQuery(t *testing.T) {
+	f := ParseQuery(`is:open label:bug "retry logic" assignee:@me milestone:"v1.2" sort:created timeout`, "dan")
+	if f.State != "open" || f.Kind != "issue" || !reflect.DeepEqual(f.Labels, []string{"bug"}) ||
+		!reflect.DeepEqual(f.Phrases, []string{"retry logic"}) || f.Assignee != "dan" || f.Milestone != "v1.2" ||
+		f.Sort != "created" || !reflect.DeepEqual(f.Terms, []string{"timeout"}) || f.Empty {
+		t.Fatalf("%+v", f)
+	}
+	if !ParseQuery("lease:held", "x").Empty || !ParseQuery("plan:proposed", "x").Empty {
+		t.Fatal("lease/plan must match nothing")
+	}
+	if !ParseQuery("assignee:@me", "").Empty {
+		t.Fatal("@me without viewer must match nothing")
+	}
+	if g := ParseQuery("is:pr author:scout", ""); g.Kind != "pr" || g.Author != "scout" {
+		t.Fatalf("%+v", g)
+	}
+	if g := ParseQuery("is:closed foo:bar", ""); g.State != "closed" || !reflect.DeepEqual(g.Terms, []string{"foo:bar"}) {
+		t.Fatalf("%+v", g)
+	}
+}
+
+func TestClosingNumbersAndTemplate(t *testing.T) {
+	got := ClosingNumbers("Fix retry\n\nFixes #12, closes #3 and resolved: #7; see #99")
+	if !reflect.DeepEqual(got, []int{12, 3, 7}) {
+		t.Fatalf("%v", got)
+	}
+	tpl := parseTemplate("---\nname: Bug report\nabout: Something broke\nlabels: [bug, \"help wanted\"]\n---\n## Steps\n")
+	if tpl.Name != "Bug report" || !reflect.DeepEqual(tpl.Labels, []string{"bug", "help wanted"}) || tpl.Body != "## Steps\n" {
+		t.Fatalf("%+v", tpl)
+	}
+}

@@ -1,14 +1,14 @@
 import { Avatar } from "../components/Avatar";
 import { Box } from "../components/Box";
 import { Chip } from "../components/Chip";
-import { Label } from "../components/Label";
 import { StatusIcon } from "../components/StatusIcon";
 import { useShowAgents } from "../lib/agentFeatures";
 import { greeting } from "../lib/greeting";
 import { runStore } from "../lib/runStream";
 import { useUser } from "../lib/session";
+import { AssignedIssues } from "../parts/AssignedIssues";
 import { Link } from "../router/Link";
-import { ISSUES, PULLS, person, repoBase } from "../mock/data";
+import { PULLS, person, repoBase } from "../mock/data";
 
 const SPARK = [18, 20, 16, 22, 19, 21, 20, 8, 22, 20, 19, 21, 22, 20, 18, 21, 22, 20, 21, 22];
 
@@ -39,12 +39,7 @@ export function Home() {
         </div></Box>
       </div>
       <div className="grid2" style={{ marginTop: 18 }}>
-        <Box title={agents ? "Assigned to you and your Agents" : "Assigned to you"}><div className="list">
-          {ISSUES.slice(0, 4).map((i) => (
-            <Link key={i.n} to={`${repoBase}/issues/${i.n}`} data-row=""><StatusIcon s="open" /><div style={{ minWidth: 0 }}><div className="t">{i.t}</div><div className="m">atlas-api #{i.n}, opened {i.age}</div></div>
-              <span className="end">{i.l.map((l) => <Label key={l} name={l} />)}{i.as && (agents || !person(i.as)?.agent) && <Avatar who={i.as} sm />}</span></Link>
-          ))}
-        </div></Box>
+        <AssignedIssues title={agents ? "Assigned to you and your Agents" : "Assigned to you"} />
         {agents && <Box title="Agent activity"><div className="list" style={{ fontSize: 12.5 }}>
           <div><Avatar who="scout" sm /><span><b>scout</b> pushed 2 commits to <code>agent/scout/42-retry-backoff</code></span><span className="end">6m</span></div>
           <div><Avatar who="scout" sm /><span><b>scout</b> attached a Trajectory to #57</span><span className="end">7m</span></div>

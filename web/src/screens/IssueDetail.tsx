@@ -1,61 +1,96 @@
-import { Avatar } from "../components/Avatar";
+import { useRef, useState } from "react";
 import { Button } from "../components/Button";
 import { Chip } from "../components/Chip";
-import { Gauge } from "../components/Gauge";
-import { Label } from "../components/Label";
+import { IssueCommentCard } from "../components/IssueCommentCard";
+import { IssueSidebar } from "../components/IssueSidebar";
+import { Input } from "../components/Input";
+import { MarkdownEditor } from "../components/MarkdownEditor";
 import { StatusIcon } from "../components/StatusIcon";
-import { Who } from "../components/Who";
+import { TimelineEvent } from "../components/TimelineEvent";
 import { toast } from "../components/toastBus";
-import { useShowAgents } from "../lib/agentFeatures";
-import { Comment } from "../parts/Comment";
-import { Ev } from "../parts/Ev";
-import { LeaseCard } from "../parts/LeaseCard";
-import { PlanCard } from "../parts/PlanCard";
+import { Avatar } from "../components/Avatar";
+import { api } from "../lib/api";
+import { ago } from "../lib/browse";
+import { errorText } from "../lib/errorText";
+import { issuesApi, type IssueDoc } from "../lib/issues";
+import { useKey } from "../lib/useKey";
+import { useUser } from "../lib/session";
+import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
-import { Link } from "../router/Link";
-import { ISSUES, person } from "../mock/data";
+import { IssueDetailMock } from "./IssueDetailMock";
+import { NotFound } from "./NotFound";
+import { RepoGate } from "./RepoGate";
 
-/** Issue page (mockup `V.issue`, #42): comment, timeline with Lease and Plan events*, Plan r2 card*, linked PR, comment composer, and the Lease (agents)/Assignees/Labels/Milestone/Development sidebar. */
+/** Issue page: title and state, body, timeline (comments plus label/assignee/close events), reactions, composer with Close/Reopen, and the sidebar. Keys: `e` edit title, `r` reply, ⌘Enter submit. */
 export function IssueDetail({ owner, repo, n }: { owner: string; repo: string; n: number }) {
-  const [agents] = useShowAgents();
-  const i = ISSUES.find((x) => x.n === n) ?? ISSUES[0];
-  const full = i.n === 42;
-  const b = `/${owner}/${repo}`;
+  return (
+    <RepoGate owner={owner} repo={repo} mock={<IssueDetailMock owner={owner} repo={repo} n={n} />}>
+      {(d) => <DetailBody owner={owner} repo={repo} n={n} visibility={d.repo.visibility} />}
+    </RepoGate>
+  );
+}
+
+function DetailBody({ owner, repo, n, visibility }: { owner: string; repo: string; n: number; visibility: string }) {
+  const user = useUser();
+  const [rev, setRev] = useState(0);
+  const base = `${issuesApi(owner, repo)}/issues/${n}`;
+  const s = useApiGet<IssueDoc>(`${base}?r=${rev}`);
+  const [reply, setReply] = useState("");
+  const [editTitle, setEditTitle] = useState<string | null>(null);
+  const composer = useRef<HTMLTextAreaElement | null>(null);
+  const refresh = () => setRev((r) => r + 1);
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+    try { await fn(); if (ok) toast(ok); refresh(); } catch (e) { toast(errorText(e), "error"); }
+  };
+  useKey("e", () => s.data && user && setEditTitle(s.data.title), !!user);
+  useKey("r", () => composer.current?.focus(), !!user);
+
+  if (s.loading && !s.data) return <div className="page"><p className="sub" role="status">Loading…</p></div>;
+  if (s.error?.status === 404) return <NotFound />;
+  if (s.error || !s.data) return <div className="page"><p className="sub" role="alert">{s.error?.message ?? "Could not load this Issue."}</p></div>;
+  const i = s.data;
+  const patch = (p: Record<string, unknown>, ok?: string) => run(() => api("PATCH", base, p), ok);
+  const react = (emoji: string, commentId?: string) => run(() => api("POST", `${base}/reactions`, { emoji, comment_id: commentId ?? "" }));
+  const send = () => reply.trim() && run(async () => { await api("POST", `${base}/comments`, { body: reply }); setReply(""); }, "Comment added");
+  const mine = (slug: string) => user?.username === slug;
+
   return (
     <div className="page">
-      <RepoHead owner={owner} repo={repo} tab="issues" />
-      <h1 className="h1">{i.t} <span className="num">#{i.n}</span></h1>
-      <div className="row" style={{ margin: "8px 0 14px" }}><Chip tone="ok"><StatusIcon s="open" /> Open</Chip><span className="hint">{person(i.by)?.name} opened this {i.age}, {i.c} comments</span></div>
+      <RepoHead owner={owner} repo={repo} tab="issues" visibility={visibility} />
+      {editTitle === null ? (
+        <h1 className="h1">{i.title} <span className="num">#{i.number}</span></h1>
+      ) : (
+        <div className="row"><Input aria-label="Issue title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} autoFocus />
+          <Button variant="pri" onClick={() => patch({ title: editTitle }).then(() => setEditTitle(null))}>Save</Button><Button onClick={() => setEditTitle(null)}>Cancel</Button></div>
+      )}
+      <div className="row" style={{ margin: "8px 0 14px" }}>
+        <Chip tone={i.state === "open" ? "ok" : "ghost"}><StatusIcon s={i.state === "open" ? "open" : "skip"} /> {i.state === "open" ? "Open" : `Closed${i.state_reason === "not_planned" ? " as not planned" : i.state_reason === "duplicate" ? " as duplicate" : ""}`}</Chip>
+        <span className="hint">{i.author.slug} opened this {ago(i.created_at)}, {i.comment_count} comments</span>
+      </div>
       <div className="grid2">
         <div>
-          <Comment head={<><Who k={i.by} /><span className="hint">commented {i.age.replace(" ago", "")} ago</span></>}>
-            {full ? <>With <code>MaxAttempts: 3</code> we only call <code>fn</code> twice. The loop starts at 1 and uses <code>&lt;</code>. Seen in production retries for the mailer. Should also define what <code>MaxAttempts: 0</code> means.</> : <>Details for #{i.n} live in the linked discussion.</>}
-          </Comment>
-          {full && <>
-            <div className="tl">
-              {agents && <Ev icon="🔒" color="var(--bronze)"><Who k="scout" /> claimed the Lease on this Issue for 30 m, purpose: <i>Fix retry backoff</i></Ev>}
-              <Ev icon="👤"><Who k="daniel" /> assigned <Who k="scout" /></Ev>
-              {agents && <>
-                <Ev icon="◆" color="var(--violet)"><Who k="scout" /> proposed Plan r1</Ev>
-                <Ev icon="↺" color="var(--bronze)"><Who k="sarah" /> requested changes on Plan r1: <i>“Also cover zero attempts, and keep the public API.”</i></Ev>
-                <Ev icon="◆" color="var(--violet)"><Who k="scout" /> proposed Plan r2</Ev>
-              </>}
-            </div>
-            {agents && <PlanCard />}
-            <Ev icon={<StatusIcon s="pr" />} color="var(--ok)"><Who k="scout" /> linked Pull Request <Link to={`${b}/pulls/57`}>#57 Fix retry backoff off-by-one and cover zero attempts</Link></Ev>
-          </>}
-          <Comment head={<><Avatar who="daniel" sm /><b>Write a comment</b></>}>
-            <textarea className="input" rows={3} placeholder="Markdown supported. ⌘Enter to comment." aria-label="Comment" onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) toast("Comment added"); }} />
-            <div className="row" style={{ marginTop: 8, justifyContent: "flex-end" }}><Button onClick={() => toast("Closed as completed")}>Close as completed</Button><Button variant="pri" onClick={() => toast("Comment added")}>Comment</Button></div>
-          </Comment>
+          <IssueCommentCard author={i.author.slug} createdAt={i.created_at} bodyHtml={i.body_html} body={i.body} reactions={i.reactions ?? []} canEdit={!!user && mine(i.author.slug)} signedIn={!!user}
+            owner={owner} repo={repo} onReact={(e) => react(e)} onSave={(b) => patch({ body: b }, "Saved")} />
+          <div className="tl">
+            {i.comments.map((c) => c.kind === "event" ? <TimelineEvent key={c.id} c={c} /> : (
+              <IssueCommentCard key={c.id} author={c.author.slug} createdAt={c.created_at} editedAt={c.edited_at} bodyHtml={c.body_html} body={c.body} reactions={c.reactions ?? []}
+                canEdit={!!user && mine(c.author.slug)} signedIn={!!user} owner={owner} repo={repo} onReact={(e) => react(e, c.id)}
+                onSave={(b) => run(() => api("PATCH", `${base}/comments/${c.id}`, { body: b }), "Saved")} onDelete={() => run(() => api("DELETE", `${base}/comments/${c.id}`), "Comment deleted")} />
+            ))}
+          </div>
+          {user ? (
+            <div className="comment"><div className="hd"><Avatar who={user.username} sm /><b>Write a comment</b></div><div className="bd">
+              <MarkdownEditor label="Comment" value={reply} onChange={setReply} owner={owner} repo={repo} rows={4} placeholder="Markdown supported. ⌘Enter to comment." onSubmit={send} inputRef={composer} />
+              <div className="row" style={{ marginTop: 8, justifyContent: "flex-end" }}>
+                {i.state === "open"
+                  ? <Button onClick={() => patch({ state: "closed", state_reason: "completed" }, "Closed as completed")}>Close as completed</Button>
+                  : <Button onClick={() => patch({ state: "open" }, "Reopened")}>Reopen</Button>}
+                <Button variant="pri" disabled={!reply.trim()} onClick={send}>Comment</Button>
+              </div>
+            </div></div>
+          ) : <p className="hint">Sign in to comment.</p>}
         </div>
-        <aside className="side">
-          {agents && i.lease && <section><LeaseCard i={i.n === 51 ? 2 : 0} /></section>}
-          <section><h5>Assignees</h5>{i.as ? <Who k={i.as} /> : <span className="hint">No one</span>}</section>
-          <section><h5>Labels</h5>{i.l.map((l) => <span key={l}><Label name={l} /> </span>)}</section>
-          <section><h5>Milestone</h5>v1.0 <Gauge value={68} max={100} /></section>
-          <section><h5>Development</h5>{full ? <><Link to={`${b}/pulls/57`}>#57</Link> <StatusIcon s="run" /> <span className="hint">checks running</span></> : <span className="hint">No linked Pull Requests</span>}</section>
-        </aside>
+        <IssueSidebar issue={i} owner={owner} repo={repo} signedIn={!!user} onPatch={(p) => patch(p)} />
       </div>
     </div>
   );
