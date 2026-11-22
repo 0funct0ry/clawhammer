@@ -10,19 +10,24 @@ import (
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/gitengine"
+	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
-// Actions checked by Can.
+// Actions checked by Can (see package access).
 const (
-	Read  = "read"
-	Write = "write"
-	Admin = "admin"
+	Read  = access.Read
+	Write = access.Write
+	Admin = access.Admin
 )
+
+// redirectTTL is how long old names keep redirecting after a rename or transfer (SPEC §6.1).
+const redirectTTL = 90 * 24 * time.Hour
 
 // Service manages Repositories.
 type Service struct {
 	Store  *store.Store
+	Access *access.Service
 	Engine *gitengine.Engine
 	Now    func() time.Time
 	Log    *slog.Logger
@@ -30,7 +35,7 @@ type Service struct {
 
 // New returns a Repository service.
 func New(st *store.Store, e *gitengine.Engine, log *slog.Logger) *Service {
-	return &Service{Store: st, Engine: e, Now: time.Now, Log: log}
+	return &Service{Store: st, Access: access.New(st), Engine: e, Now: time.Now, Log: log}
 }
 
 // CreateParams are the inputs of Create.
@@ -46,14 +51,9 @@ type CreateParams struct {
 	AgentsMD      bool
 }
 
-// Can implements the M3 slice of the effective-permission function (SPEC §6.5): the owner of a
-// personal account has every right; anyone may read a public Repository. The full matrix
-// (Organizations, Teams, collaborators, internal, token scopes) arrives in M6.
-func Can(actor *store.UserRow, r *domain.Repo, action string) bool {
-	if actor != nil && actor.DisabledAt == nil && r.OwnerKind == domain.OwnerUser && r.OwnerID == actor.ID {
-		return true
-	}
-	return action == Read && r.Visibility == domain.VisPublic
+// Can reports whether the user (nil = anonymous) may perform action on r (SPEC §6.5).
+func (s *Service) Can(ctx context.Context, actor *store.UserRow, r *domain.Repo, action string) bool {
+	return s.Access.Can(ctx, actor, r, action)
 }
 
 // Create makes a Repository in the actor's personal account and initialises its bare repository,
@@ -63,8 +63,13 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, p CreatePara
 	if owner == "" {
 		owner = actor.Username
 	}
+	ownerKind, ownerID := domain.OwnerUser, actor.ID
 	if owner != actor.Username {
-		return nil, domain.Err(domain.ErrDenied, "repo.owner_denied", "you can only create Repositories in your own account")
+		org, err := s.Store.Q().OrgBySlug(ctx, owner)
+		if err != nil || !s.Access.CanCreate(ctx, actor, org) {
+			return nil, domain.Err(domain.ErrDenied, "repo.owner_denied", "you cannot create Repositories in that account")
+		}
+		ownerKind, ownerID = domain.OwnerOrg, org.ID
 	}
 	if err := domain.ValidateRepoName(p.Name); err != nil {
 		return nil, err
@@ -72,11 +77,9 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, p CreatePara
 	switch p.Visibility {
 	case "":
 		p.Visibility = domain.VisPrivate
-	case domain.VisPublic, domain.VisPrivate:
-	case domain.VisInternal:
-		return nil, domain.Err(domain.ErrInvalid, "repo.visibility_unavailable", "internal visibility needs an Organization")
+	case domain.VisPublic, domain.VisPrivate, domain.VisInternal:
 	default:
-		return nil, domain.Err(domain.ErrInvalid, "repo.visibility", "visibility must be public or private")
+		return nil, domain.Err(domain.ErrInvalid, "repo.visibility", "visibility must be public, internal or private")
 	}
 	branch := p.DefaultBranch
 	if branch == "" {
@@ -112,7 +115,7 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, p CreatePara
 		files["AGENTS.md"] = agentsMDStub
 	}
 
-	r := &domain.Repo{ID: domain.NewID(), OwnerKind: domain.OwnerUser, OwnerID: actor.ID, Name: p.Name,
+	r := &domain.Repo{ID: domain.NewID(), OwnerKind: ownerKind, OwnerID: ownerID, Name: p.Name,
 		Description: strings.TrimSpace(p.Description), Visibility: p.Visibility, DefaultBranch: branch}
 	if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.CreateRepo(ctx, r, now) }); err != nil {
 		return nil, err
@@ -165,32 +168,59 @@ func validBranch(b string) bool {
 // Get returns the Repository if the actor (nil for anonymous) may read it. Repositories
 // the actor cannot read are reported as not found so existence is not leaked.
 func (s *Service) Get(ctx context.Context, actor *store.UserRow, owner, name string) (*domain.Repo, error) {
-	r, err := s.Store.Q().RepoByPath(ctx, strings.ToLower(owner), name)
-	if err != nil || !Can(actor, r, Read) {
+	r, err := s.Resolve(ctx, owner, name)
+	if err != nil || !s.Can(ctx, actor, r, Read) {
 		return nil, domain.Err(domain.ErrNotFound, "repo.not_found", "repository not found")
 	}
 	return r, nil
 }
 
 // Resolve loads a Repository without checking access (the caller decides how to answer).
+// Old owner slugs and repository names keep resolving for 90 days after a rename or transfer.
 func (s *Service) Resolve(ctx context.Context, owner, name string) (*domain.Repo, error) {
-	return s.Store.Q().RepoByPath(ctx, strings.ToLower(owner), name)
+	owner = strings.ToLower(owner)
+	q := s.Store.Q()
+	r, err := q.RepoByPath(ctx, owner, name)
+	if err == nil {
+		return r, nil
+	}
+	now := s.Now()
+	if id, ok, e := q.RepoRedirect(ctx, owner, name, now); e == nil && ok {
+		return q.RepoByID(ctx, id)
+	}
+	if _, ownerID, ok, e := q.SlugRedirect(ctx, owner, now); e == nil && ok {
+		var cur string
+		if u, e := q.UserByID(ctx, ownerID); e == nil {
+			cur = u.Username
+		} else if o, e := q.OrgByID(ctx, ownerID); e == nil {
+			cur = o.Slug
+		}
+		if cur != "" {
+			return q.RepoByPath(ctx, cur, name)
+		}
+	}
+	return nil, err
 }
 
-// ListByOwner lists the Repositories of a user slug that the actor may see.
+// ListByOwner lists the Repositories of a user or Organization slug that the actor may see.
 func (s *Service) ListByOwner(ctx context.Context, actor *store.UserRow, owner string) ([]*domain.Repo, error) {
 	q := s.Store.Q()
-	u, err := q.UserByUsername(ctx, strings.ToLower(owner))
-	if err != nil {
-		return nil, err
+	owner = strings.ToLower(owner)
+	var ownerID string
+	if u, err := q.UserByUsername(ctx, owner); err == nil {
+		ownerID = u.ID
+	} else if o, err := q.OrgBySlug(ctx, owner); err == nil {
+		ownerID = o.ID
+	} else {
+		return nil, domain.Err(domain.ErrNotFound, "user.not_found", "user not found")
 	}
-	all, err := q.ListReposByOwner(ctx, u.ID, false, 500)
+	all, err := q.ListReposByOwner(ctx, ownerID, false, 500)
 	if err != nil {
 		return nil, err
 	}
 	out := all[:0]
 	for _, r := range all {
-		if Can(actor, r, Read) {
+		if s.Can(ctx, actor, r, Read) {
 			out = append(out, r)
 		}
 	}
@@ -199,7 +229,7 @@ func (s *Service) ListByOwner(ctx context.Context, actor *store.UserRow, owner s
 
 // Update changes description, default branch and visibility.
 func (s *Service) Update(ctx context.Context, actor *store.UserRow, r *domain.Repo, description, branch, visibility *string) (*domain.Repo, error) {
-	if !Can(actor, r, Admin) {
+	if !s.Can(ctx, actor, r, Admin) {
 		return nil, domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
 	}
 	d, b, v := r.Description, r.DefaultBranch, r.Visibility
@@ -213,8 +243,8 @@ func (s *Service) Update(ctx context.Context, actor *store.UserRow, r *domain.Re
 		b = *branch
 	}
 	if visibility != nil {
-		if *visibility != domain.VisPublic && *visibility != domain.VisPrivate {
-			return nil, domain.Err(domain.ErrInvalid, "repo.visibility", "visibility must be public or private")
+		if *visibility != domain.VisPublic && *visibility != domain.VisPrivate && *visibility != domain.VisInternal {
+			return nil, domain.Err(domain.ErrInvalid, "repo.visibility", "visibility must be public, internal or private")
 		}
 		v = *visibility
 	}

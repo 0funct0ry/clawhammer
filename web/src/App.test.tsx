@@ -15,7 +15,7 @@ const pages: [string, string][] = [
   ["/pulls", "131 merged"], [`${b}/pulls`, "131 merged"], [`${b}/pulls/57`, "Squash and merge"], [`${b}/pulls/57/commits`, "Add failing table test for Backoff attempts"],
   [`${b}/pulls/57/checks`, "ci / test (go 1.22)"], [`${b}/pulls/57/files`, "3 files changed, +31 −3"],
   ["/runs", "All Runs"], [`${b}/runs`, "All Runs"], [`${b}/runs/318`, "Re-run failed Jobs"], [`${b}/runs/318/jobs/test-1.22`, "undefined: slices.Repeat"],
-  [`${b}/releases`, "atlas-api_0.9.0_linux_amd64.tar.gz"], [`${b}/settings`, "Danger zone"], [`${b}/settings/access`, "Team backend"],
+  [`${b}/releases`, "atlas-api_0.9.0_linux_amd64.tar.gz"], [`${b}/settings`, "Danger zone"], [`${b}/settings/access`, "Deploy keys"],
   [`${b}/settings/protection`, "Protection rules"], [`${b}/settings/pipelines`, "DEPLOY_TOKEN"], [`${b}/settings/mirrors`, "No Mirrors yet"],
   [`${b}/settings/webhooks`, "Webhooks"], ["/admin", "Site administration"], ["/admin/organizations", "northwind"],
   ["/admin/runners", "mac-mini-01"], ["/admin/mirrors", "auth failed: token expired"], ["/admin/tasks", "mirror.sync"], ["/admin/storage", "orbit-web"], ["/admin/settings", "Registration"],
@@ -74,7 +74,7 @@ it("unknown paths show 404 inside the shell", () => {
 
 describe("real data screens", () => {
   it("/daniel renders the signed-in user's real profile", async () => {
-    mockFetch({ "GET /api/v1/users/daniel": { body: { user: { id: "1", username: "daniel", display_name: "Daniel Brooks", is_site_admin: true, created_at: "" } } } });
+    mockFetch({ "GET /api/v1/owners/daniel": { body: { kind: "user", slug: "daniel", display_name: "Daniel Brooks" } }, "GET /api/v1/users/daniel": { body: { user: { id: "1", username: "daniel", display_name: "Daniel Brooks", is_site_admin: true, created_at: "" } } } });
     visit("/daniel");
     expect(await screen.findByText("Daniel Brooks")).toBeInTheDocument();
     expect(screen.getByText("No Repositories yet")).toBeInTheDocument();

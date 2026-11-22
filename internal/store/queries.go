@@ -38,6 +38,15 @@ func scanUser(r interface{ Scan(...any) error }) (*UserRow, error) {
 // CreateUser inserts a principal and user row. Username and email conflicts
 // return domain.ErrConflict.
 func (q *Q) CreateUser(ctx context.Context, id, username, displayName, email, hash string, admin bool, now time.Time) error {
+	// Users and Organizations share one slug namespace, including 90-day redirects.
+	var taken int
+	if err := q.row(ctx, `SELECT (SELECT COUNT(*) FROM orgs WHERE slug = ?) + (SELECT COUNT(*) FROM slug_redirects WHERE slug = ? AND expires_at > ?)`,
+		username, username, q.ts(now)).Scan(&taken); err != nil {
+		return err
+	}
+	if taken > 0 {
+		return domain.Err(domain.ErrConflict, "slug.taken", "that username is already taken")
+	}
 	if _, err := q.exec(ctx, `INSERT INTO principals (id, kind, slug, display_name, created_at) VALUES (?, 'user', ?, ?, ?)`,
 		id, username, displayName, q.ts(now)); err != nil {
 		if IsUniqueViolation(err) {

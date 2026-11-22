@@ -8,6 +8,7 @@ import { toggleAgents } from "../lib/agentFeatures";
 import { useNavigate } from "../router/hooks";
 import { Link } from "../router/Link";
 import { signOut, useUser } from "../lib/session";
+import { useMyOrgs } from "../lib/myOrgs";
 
 /**
  * Mockup top bar: brand, account/Organization switcher (`.ws`), search that opens
@@ -17,6 +18,7 @@ import { signOut, useUser } from "../lib/session";
 export function TopBar({ onPalette, onNewRepo, onNewOrg, onTheme }: { onPalette: () => void; onNewRepo: () => void; onNewOrg: () => void; onTheme: () => void }) {
   const navigate = useNavigate();
   const user = useUser();
+  const orgs = useMyOrgs();
   if (!user) return null;
   const me = user.username;
   return (
@@ -24,6 +26,7 @@ export function TopBar({ onPalette, onNewRepo, onNewOrg, onTheme }: { onPalette:
       <Link to="/" className="brand" style={{ color: "var(--text)", textDecoration: "none" }}><Brand />clawhammer</Link>
       <Menu label="Switch account or Organization" triggerClass="ws" trigger={<><span className="sq">{me[0]?.toUpperCase()}</span>{me}<Icon name="chevron" size={12} /></>} items={[
         { id: "me", group: "Personal account", icon: <Icon name="user" />, label: user.display_name, onSelect: () => navigate(`/${me}`) },
+        ...orgs.map((o) => ({ id: `org-${o.slug}`, group: "Organizations", icon: <Icon name="org" />, label: o.display_name || o.slug, onSelect: () => navigate(`/${o.slug}`) })),
         { id: "new", divider: true, icon: <Icon name="plus" />, label: "New Organization", onSelect: onNewOrg },
       ]} />
       <div className="search" role="button" tabIndex={0} aria-label="Search or jump to" onClick={onPalette} onKeyDown={(e) => e.key === "Enter" && onPalette()}>

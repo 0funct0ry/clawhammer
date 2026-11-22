@@ -313,3 +313,28 @@ func (s *Service) UpdateProfile(ctx context.Context, userID, displayName, email 
 	}
 	return q.UserByID(ctx, userID)
 }
+
+// Rename changes the signed-in user's username (their personal namespace). The old name keeps
+// redirecting for 90 days (SPEC §6.1).
+func (s *Service) Rename(ctx context.Context, actor *store.UserRow, newName string) (*store.UserRow, error) {
+	newName = strings.ToLower(strings.TrimSpace(newName))
+	if err := domain.ValidateSlug(newName); err != nil {
+		return nil, err
+	}
+	if newName == actor.Username {
+		return actor, nil
+	}
+	now := time.Now()
+	err := s.Store.Tx(ctx, func(q *store.Q) error {
+		if used, err := q.SlugInUse(ctx, newName, now); err != nil {
+			return err
+		} else if used {
+			return domain.Err(domain.ErrConflict, "slug.taken", "that name is already taken")
+		}
+		return q.RenameUser(ctx, actor.ID, actor.Username, newName, now.Add(90*24*time.Hour))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.Store.Q().UserByID(ctx, actor.ID)
+}

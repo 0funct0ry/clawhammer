@@ -79,8 +79,8 @@ func TestReposAndTokensAPI(t *testing.T) {
 	if w := e.do("POST", "/api/v1/repos", map[string]any{"name": "Atlas-API"}, cookie, csrf); w.Code != 409 {
 		t.Fatal("duplicate must conflict", w.Code)
 	}
-	if w := e.do("POST", "/api/v1/repos", map[string]any{"name": "x", "visibility": "internal"}, cookie, csrf); w.Code != 422 {
-		t.Fatal("internal must be refused until M6", w.Code)
+	if w := e.do("POST", "/api/v1/repos", map[string]any{"name": "x", "visibility": "internal"}, cookie, csrf); w.Code != 201 {
+		t.Fatal("internal visibility is allowed since M6", w.Code)
 	}
 	if w := e.do("POST", "/api/v1/repos", map[string]any{"name": "bad name"}, cookie, csrf); w.Code != 422 {
 		t.Fatal(w.Code)

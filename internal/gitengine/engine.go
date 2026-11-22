@@ -137,3 +137,16 @@ func (e *Engine) SweepStale(ownerID, repoID string) { e.repo(ownerID, repoID).Sw
 
 // Reader returns the read-side handle for a repository (code browser).
 func (e *Engine) Reader(ownerID, repoID string) *Reader { return e.repo(ownerID, repoID) }
+
+// Move relocates a repository to another Owner's directory (Repository transfer). The
+// repository ID is unchanged, so clones keep working through the redirect.
+func (e *Engine) Move(oldOwnerID, newOwnerID, repoID string) error {
+	if oldOwnerID == newOwnerID {
+		return nil
+	}
+	dst := filepath.Join(e.root, newOwnerID)
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return err
+	}
+	return os.Rename(filepath.Join(e.root, oldOwnerID, repoID+".git"), filepath.Join(dst, repoID+".git"))
+}

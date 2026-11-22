@@ -8,6 +8,7 @@ import { startRunStream } from "../lib/runStream";
 import { useTheme } from "../lib/useTheme";
 import { useNavigate, usePath } from "../router/hooks";
 import { BRANCHES, ORG, TREE, repoBase } from "../mock/data";
+import { reloadOrgs } from "../lib/myOrgs";
 import { NewOrgDialog } from "./NewOrgDialog";
 import { NewRepoDialog } from "./NewRepoDialog";
 import { Rail } from "./Rail";
@@ -105,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CommandPalette open={mode !== null} commands={commands} onClose={() => setMode(null)} placeholder={mode === "files" ? "Find a file…" : mode === "refs" ? "Switch branch or tag…" : undefined} />
       <ShortcutSheet open={help} onClose={() => setHelp(false)} />
       <NewRepoDialog open={create} onClose={() => setCreate(false)} />
-      <NewOrgDialog open={createOrg} onClose={() => setCreateOrg(false)} />
+      <NewOrgDialog open={createOrg} onClose={() => setCreateOrg(false)} onCreated={() => void reloadOrgs()} />
       <Toast />
     </div>
   );

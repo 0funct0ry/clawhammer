@@ -10,9 +10,10 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 )
 
-const repoSelect = `SELECT r.id, r.owner_kind, r.owner_id, p.slug, r.name, r.description, r.visibility, r.default_branch,
+const repoSelect = `SELECT r.id, r.owner_kind, r.owner_id, COALESCE(p.slug, o.slug), r.name, r.description, r.visibility, r.default_branch,
  r.is_archived, r.is_template, r.size_bytes, r.pushed_at, r.created_at
- FROM repos r JOIN principals p ON p.id = r.owner_id`
+ FROM repos r LEFT JOIN principals p ON r.owner_kind = 'user' AND p.id = r.owner_id
+ LEFT JOIN orgs o ON r.owner_kind = 'org' AND o.id = r.owner_id`
 
 func scanRepo(r interface{ Scan(...any) error }) (*domain.Repo, error) {
 	var x domain.Repo
@@ -49,7 +50,7 @@ func (q *Q) RepoByID(ctx context.Context, id string) (*domain.Repo, error) {
 
 // RepoByPath loads a live Repository by Owner slug and name (case-insensitive).
 func (q *Q) RepoByPath(ctx context.Context, owner, name string) (*domain.Repo, error) {
-	return scanRepo(q.row(ctx, repoSelect+` WHERE p.slug = ? AND lower(r.name) = lower(?) AND r.deleted_at IS NULL`, owner, name))
+	return scanRepo(q.row(ctx, repoSelect+` WHERE COALESCE(p.slug, o.slug) = ? AND lower(r.name) = lower(?) AND r.deleted_at IS NULL`, owner, name))
 }
 
 // ListReposByOwner lists live Repositories of an Owner, newest push first. When publicOnly is

@@ -95,3 +95,17 @@ type User struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	DisabledAt  *time.Time `json:"disabled_at,omitempty"`
 }
+
+// ValidateTeamSlug checks a Team slug (unique within its Organization, not global).
+func ValidateTeamSlug(s string) error {
+	if !slugRE.MatchString(s) {
+		return Err(ErrInvalid, "slug.invalid", "team names use lowercase letters, digits and hyphens (1–39 chars, not starting or ending with a hyphen)")
+	}
+	return nil
+}
+
+// UserNotFound is the error for an unknown username in an add-member or grant request. The
+// message names the User and says what to do next.
+func UserNotFound(name string) error {
+	return Err(ErrNotFound, "user.not_found", "No user named \u201c"+name+"\u201d exists. Check the spelling, or ask a site admin to invite them to this instance first.")
+}

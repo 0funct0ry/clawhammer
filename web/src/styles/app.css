@@ -229,8 +229,24 @@ table.t.t-actions tbody tr:hover td{background:var(--blue-bg)}
 .sheet h3{margin:0 0 10px;font-size:15px}
 .sheet .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}
 .sheet .cols div{display:flex;justify-content:space-between;padding:3px 0;font-size:12.5px}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--text);color:var(--bg);padding:8px 14px;border-radius:7px;font-weight:550;transition:.2s;z-index:60;pointer-events:none}
-.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.toasts{position:fixed;right:24px;bottom:24px;z-index:60;display:flex;flex-direction:column;gap:12px;width:min(440px,calc(100vw - 48px));pointer-events:none}
+.toast-item{pointer-events:auto;display:flex;align-items:center;gap:14px;padding:16px 16px 16px 22px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.06);animation:ti-in .22s ease-out}
+.ti-body{flex:1;min-width:0}
+.ti-title{font-size:15px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.toast-item.error .ti-title{color:var(--err)}
+.ti-desc{margin-top:3px;font-size:13.5px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.ti-action{flex:none;font:inherit;font-size:13.5px;font-weight:550;padding:8px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);cursor:pointer}
+.ti-action:hover{background:var(--panel2)}
+.ti-close{flex:none;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:8px;border-radius:50%;line-height:0}
+.ti-close:hover{background:var(--panel2);color:var(--text)}
+@keyframes ti-in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.toast-item{animation:none}}
+.stack{display:grid;gap:16px;margin-top:16px}
+.combo{position:relative;flex:1;min-width:180px}
+.combo .opts{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);max-height:260px;overflow:auto}
+.combo .opts li{display:flex;gap:8px;align-items:baseline;padding:6px 8px;border-radius:6px;cursor:pointer}
+.combo .opts li[aria-selected="true"],.combo .opts li:hover{background:var(--blue-bg)}
+.combo .opts .hint{margin-left:auto}
 .hc{position:absolute;z-index:40;top:calc(100% + 6px);left:0;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:10px 12px;color:var(--text);font-weight:400;display:none;font-size:12px}
 .agentchip:hover .hc{display:block}
 .banner{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);margin-bottom:14px;font-size:12.5px}

@@ -3,6 +3,7 @@
 export interface Repo {
   id: string;
   owner: string;
+  owner_kind?: "user" | "org";
   name: string;
   description: string;
   visibility: "public" | "internal" | "private";

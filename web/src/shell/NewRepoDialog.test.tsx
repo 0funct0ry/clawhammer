@@ -27,7 +27,7 @@ it("creates the Repository and closes", async () => {
   await userEvent.click(screen.getByLabelText("Initialise with a README"));
   await userEvent.click(screen.getByRole("button", { name: "Create Repository" }));
   expect(onClose).toHaveBeenCalled();
-  expect(JSON.parse(String(calls[0].init?.body))).toEqual({ name: "orbit", description: "Orbit", visibility: "private", readme: true });
+  expect(JSON.parse(String(calls.find((c) => c.key === "POST /api/v1/repos")?.init?.body))).toEqual({ name: "orbit", description: "Orbit", visibility: "private", readme: true });
 });
 
 it("shows a name conflict from the server", async () => {

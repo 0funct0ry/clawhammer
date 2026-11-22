@@ -126,3 +126,53 @@ type SSHKey struct {
 
 // IsDeploy reports whether the key is a per-Repository deploy key.
 func (k *SSHKey) IsDeploy() bool { return k.RepoID != "" }
+
+// Repository roles (SPEC §6.2) ordered by strength.
+const (
+	RoleRead  = "read"
+	RoleWrite = "write"
+	RoleAdmin = "admin"
+)
+
+// Organization roles.
+const (
+	OrgOwner  = "owner"
+	OrgMember = "member"
+)
+
+// Org is an Organization.
+type Org struct {
+	ID           string    `json:"id"`
+	Slug         string    `json:"slug"`
+	DisplayName  string    `json:"display_name"`
+	Description  string    `json:"description"`
+	MemberCreate bool      `json:"member_create"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// OrgMemberRow is an Organization member.
+type OrgMemberRow struct {
+	UserID      string `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Role        string `json:"role"`
+}
+
+// Team is a group of Organization members.
+type Team struct {
+	ID          string    `json:"id"`
+	OrgID       string    `json:"org_id"`
+	Slug        string    `json:"slug"`
+	Name        string    `json:"name"`
+	DefaultRole string    `json:"default_role"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// Grant is one row of repo_access resolved for display.
+type Grant struct {
+	SubjectKind string `json:"subject_kind"` // principal | team
+	SubjectID   string `json:"subject_id"`
+	Slug        string `json:"slug"`
+	Name        string `json:"name"`
+	Role        string `json:"role"`
+}

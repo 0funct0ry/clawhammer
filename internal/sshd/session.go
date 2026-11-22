@@ -11,7 +11,7 @@ import (
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/gitengine"
-	"github.com/0funct0ry/clawhammer/internal/service/repo"
+	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 )
 
@@ -97,7 +97,7 @@ func (s *Server) run(ctx context.Context, ch ssh.Channel, id *sshkey.Identity, c
 		return fail(ch, "%v", errNotFound)
 	}
 	write := verb == cmdReceivePack
-	if err := authorize(id, r, write); err != nil {
+	if err := s.authorize(ctx, id, r, write); err != nil {
 		return fail(ch, "%v", err)
 	}
 	switch verb {
@@ -131,35 +131,27 @@ func userError(err error) string {
 
 // authorize applies the permission check for the presented key. A Repository the key cannot
 // see looks exactly like a missing one.
-func authorize(id *sshkey.Identity, r *domain.Repo, write bool) error {
+func (s *Server) authorize(ctx context.Context, id *sshkey.Identity, r *domain.Repo, write bool) error {
+	sub := access.Subject{User: id.Owner}
 	if id.Key.IsDeploy() {
-		if id.Key.RepoID != r.ID {
-			return errNotFound
-		}
-		if !write {
-			return nil
-		}
-		if r.IsArchived {
-			return errArchived
-		}
-		if id.Key.ReadOnly {
-			return errKeyRO
-		}
-		return nil
+		sub = access.Subject{Deploy: id.Key}
 	}
-	if !repo.Can(id.Owner, r, repo.Read) {
+	ac := s.deps.Repos.Access
+	if !ac.Effective(ctx, sub, r, access.Read).Allow {
 		return errNotFound
 	}
 	if !write {
 		return nil
 	}
-	if r.IsArchived {
+	switch d := ac.Effective(ctx, sub, r, access.Write); {
+	case d.Allow:
+		return nil
+	case d.Rule == "access.archived":
 		return errArchived
+	case d.Rule == "access.deploy_key_read_only":
+		return errKeyRO
 	}
-	if !repo.Can(id.Owner, r, repo.Write) {
-		return errNoWrite
-	}
-	return nil
+	return errNoWrite
 }
 
 // whoami describes the authenticated identity.

@@ -14,7 +14,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
-	"github.com/0funct0ry/clawhammer/internal/service/repo"
+	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
@@ -130,7 +130,7 @@ func (s *Service) Add(ctx context.Context, principalID, rawTitle, line string) (
 // AddDeploy registers a deploy key on a Repository. Only a User with admin rights on it may.
 // Deploy keys are read-only unless readOnly is false.
 func (s *Service) AddDeploy(ctx context.Context, actor *store.UserRow, r *domain.Repo, rawTitle, line string, readOnly bool) (*domain.SSHKey, error) {
-	if !repo.Can(actor, r, repo.Admin) {
+	if !s.can(ctx, actor, r) {
 		return nil, domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
 	}
 	p, err := Parse(line)
@@ -166,7 +166,7 @@ func (s *Service) List(ctx context.Context, principalID string) ([]*domain.SSHKe
 
 // ListDeploy returns a Repository's deploy keys to a User with admin rights on it.
 func (s *Service) ListDeploy(ctx context.Context, actor *store.UserRow, r *domain.Repo) ([]*domain.SSHKey, error) {
-	if !repo.Can(actor, r, repo.Admin) {
+	if !s.can(ctx, actor, r) {
 		return nil, domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
 	}
 	ks, err := s.Store.Q().ListDeployKeys(ctx, r.ID)
@@ -190,7 +190,7 @@ func (s *Service) Remove(ctx context.Context, principalID, id string) error {
 
 // RemoveDeploy deletes a deploy key from a Repository.
 func (s *Service) RemoveDeploy(ctx context.Context, actor *store.UserRow, r *domain.Repo, id string) error {
-	if !repo.Can(actor, r, repo.Admin) {
+	if !s.can(ctx, actor, r) {
 		return domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
 	}
 	ok, err := s.Store.Q().DeleteDeployKey(ctx, r.ID, id)
@@ -237,4 +237,8 @@ func (s *Service) Authenticate(ctx context.Context, pub ssh.PublicKey) (*Identit
 		_ = q.TouchSSHKey(ctx, k.ID, now)
 	}
 	return id, nil
+}
+
+func (s *Service) can(ctx context.Context, actor *store.UserRow, r *domain.Repo) bool {
+	return access.New(s.Store).Can(ctx, actor, r, access.Admin)
 }

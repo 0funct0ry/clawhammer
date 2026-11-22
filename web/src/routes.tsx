@@ -8,7 +8,9 @@ import { Home } from "./screens/Home";
 import { IssueDetail } from "./screens/IssueDetail";
 import { IssueList } from "./screens/IssueList";
 import { Leases } from "./screens/Leases";
+import { OrgSettings } from "./screens/OrgSettings";
 import { OwnerPage } from "./screens/OwnerPage";
+import { TeamPage } from "./screens/TeamPage";
 import { PullDetail } from "./screens/PullDetail";
 import { PullList } from "./screens/PullList";
 import { Releases } from "./screens/Releases";
@@ -48,6 +50,8 @@ export const routes: Route[] = [
   { pattern: "/leases", render: () => <Leases {...d} /> },
   { pattern: "/:owner/-/agents", render: () => <AgentsList /> },
   { pattern: "/:owner/-/agents/:slug", render: (p) => <AgentProfile owner={p.owner} slug={p.slug} /> },
+  { pattern: "/:owner/-/settings", render: (p) => <OrgSettings org={p.owner} /> },
+  { pattern: "/:owner/-/teams/:team", render: (p) => <TeamPage org={p.owner} team={p.team} /> },
   { pattern: "/:owner", render: (p) => <OwnerPage owner={p.owner} /> },
   { pattern: "/:owner/:repo", render: (p) => <RepoCode {...o(p)} /> },
   { pattern: "/:owner/:repo/tree/*", render: (p) => <RepoCode {...o(p)} rest={p["*"]} /> },

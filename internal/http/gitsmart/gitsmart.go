@@ -16,6 +16,7 @@ import (
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/gitengine"
+	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
 	"github.com/0funct0ry/clawhammer/internal/store"
@@ -100,27 +101,27 @@ func (h *Handler) authorize(c *gin.Context, write bool) (*domain.Repo, *store.Us
 		}
 		return r, nil
 	}
-	if err != nil || !repo.Can(user, r, repo.Read) {
+	ctx := c.Request.Context()
+	sub := access.Subject{User: user, Token: tok}
+	if err != nil || !h.Repos.Access.Effective(ctx, access.Subject{User: user}, r, access.Read).Allow {
 		h.refuse(c, http.StatusNotFound, "repository not found")
 		return nil, nil
 	}
 	scope := domain.ScopeRepoRead
+	action := access.Read
 	if write {
-		scope = domain.ScopeRepoWrite
+		scope, action = domain.ScopeRepoWrite, access.Write
 	}
-	if !tok.HasScope(scope) || !tok.AllowsRepo(r.ID) {
-		h.refuse(c, http.StatusForbidden, "this token needs the "+scope+" scope for this Repository")
-		return nil, nil
-	}
-	if write {
-		if r.IsArchived {
+	if d := h.Repos.Access.Effective(ctx, sub, r, action); !d.Allow {
+		switch d.Rule {
+		case "access.token_scope":
+			h.refuse(c, http.StatusForbidden, "this token needs the "+scope+" scope for this Repository")
+		case "access.archived":
 			h.refuse(c, http.StatusForbidden, "this Repository is archived and read-only")
-			return nil, nil
-		}
-		if !repo.Can(user, r, repo.Write) {
+		default:
 			h.refuse(c, http.StatusForbidden, "you do not have write access to this Repository")
-			return nil, nil
 		}
+		return nil, nil
 	}
 	return r, user
 }

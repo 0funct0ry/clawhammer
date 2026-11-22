@@ -1,0 +1,167 @@
+// Package access implements the effective-permission function (SPEC §6.5). Every surface
+// (HTTP Git, SSH, REST, UI) asks this one package whether a Principal may act on a Repository.
+package access
+
+import (
+	"context"
+
+	"github.com/0funct0ry/clawhammer/internal/domain"
+	"github.com/0funct0ry/clawhammer/internal/store"
+)
+
+// Actions checked by Effective.
+const (
+	Read  = "read"
+	Write = "write"
+	Admin = "admin"
+)
+
+// Role is a Repository role ordered by strength.
+type Role int
+
+// Roles from weakest to strongest.
+const (
+	None Role = iota
+	RoleRead
+	RoleWrite
+	RoleAdmin
+)
+
+// ParseRole converts a role name.
+func ParseRole(s string) Role {
+	switch s {
+	case domain.RoleRead:
+		return RoleRead
+	case domain.RoleWrite:
+		return RoleWrite
+	case domain.RoleAdmin:
+		return RoleAdmin
+	}
+	return None
+}
+
+// Subject is who is acting: a User (nil = anonymous), optionally through a token, or a deploy key.
+type Subject struct {
+	User   *store.UserRow
+	Token  *domain.Token
+	Deploy *domain.SSHKey
+}
+
+// Decision is the outcome with the rule that produced a denial.
+type Decision struct {
+	Allow bool
+	Rule  string
+}
+
+// Service evaluates permissions.
+type Service struct{ Store *store.Store }
+
+// New returns an access service.
+func New(st *store.Store) *Service { return &Service{Store: st} }
+
+func need(action string) (Role, string) {
+	switch action {
+	case Write:
+		return RoleWrite, domain.ScopeRepoWrite
+	case Admin:
+		return RoleAdmin, domain.ScopeRepoAdmin
+	}
+	return RoleRead, domain.ScopeRepoRead
+}
+
+// RoleOf is the user's base role on the Repository: max of the visibility floor, direct grant,
+// Team grants, and ownership. user may be nil (anonymous).
+func (s *Service) RoleOf(ctx context.Context, user *store.UserRow, r *domain.Repo) Role {
+	base := None
+	switch r.Visibility {
+	case domain.VisPublic:
+		base = RoleRead
+	case domain.VisInternal:
+		if user != nil {
+			base = RoleRead
+		}
+	}
+	if user == nil || user.DisabledAt != nil {
+		if user != nil {
+			return None
+		}
+		return base
+	}
+	if user.IsSiteAdmin {
+		return RoleAdmin
+	}
+	q := s.Store.Q()
+	switch r.OwnerKind {
+	case domain.OwnerUser:
+		if r.OwnerID == user.ID {
+			return RoleAdmin
+		}
+	case domain.OwnerOrg:
+		if role, err := q.OrgRole(ctx, r.OwnerID, user.ID); err == nil && role == domain.OrgOwner {
+			return RoleAdmin
+		}
+	}
+	if roles, err := q.GrantRoles(ctx, r.ID, user.ID); err == nil {
+		for _, g := range roles {
+			if x := ParseRole(g); x > base {
+				base = x
+			}
+		}
+	}
+	return base
+}
+
+// Effective decides whether the subject may perform action on r.
+func (s *Service) Effective(ctx context.Context, sub Subject, r *domain.Repo, action string) Decision {
+	min, scope := need(action)
+	if sub.Deploy != nil {
+		if sub.Deploy.RepoID != r.ID {
+			return Decision{Rule: "access.not_found"}
+		}
+		if min == RoleAdmin {
+			return Decision{Rule: "access.role"}
+		}
+		if min == RoleWrite {
+			if r.IsArchived {
+				return Decision{Rule: "access.archived"}
+			}
+			if sub.Deploy.ReadOnly {
+				return Decision{Rule: "access.deploy_key_read_only"}
+			}
+		}
+		return Decision{Allow: true}
+	}
+	if sub.User != nil && sub.User.DisabledAt != nil {
+		return Decision{Rule: "access.disabled"}
+	}
+	if sub.Token != nil && (!sub.Token.HasScope(scope) || !sub.Token.AllowsRepo(r.ID)) {
+		return Decision{Rule: "access.token_scope"}
+	}
+	if min >= RoleWrite && r.IsArchived && action == Write {
+		return Decision{Rule: "access.archived"}
+	}
+	if s.RoleOf(ctx, sub.User, r) < min {
+		return Decision{Rule: "access.role"}
+	}
+	return Decision{Allow: true}
+}
+
+// Can is Effective for a plain User without a token.
+func (s *Service) Can(ctx context.Context, user *store.UserRow, r *domain.Repo, action string) bool {
+	return s.Effective(ctx, Subject{User: user}, r, action).Allow
+}
+
+// CanCreate reports whether the user may create Repositories under the Organization.
+func (s *Service) CanCreate(ctx context.Context, user *store.UserRow, org *domain.Org) bool {
+	if user == nil || user.DisabledAt != nil {
+		return false
+	}
+	if user.IsSiteAdmin {
+		return true
+	}
+	role, err := s.Store.Q().OrgRole(ctx, org.ID, user.ID)
+	if err != nil || role == "" {
+		return false
+	}
+	return role == domain.OrgOwner || org.MemberCreate
+}

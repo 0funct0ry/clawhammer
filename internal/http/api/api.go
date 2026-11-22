@@ -14,6 +14,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
+	"github.com/0funct0ry/clawhammer/internal/service/org"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
@@ -28,6 +29,7 @@ type Deps struct {
 	Auth            *auth.Service
 	Principal       *principal.Service
 	Repos           *repo.Service
+	Orgs            *org.Service
 	Browse          *browse.Service
 	Tokens          *token.Service
 	SSHKeys         *sshkey.Service
@@ -119,6 +121,11 @@ func Register(r gin.IRouter, d *Deps) {
 	g.GET("/auth/invite", d.inviteCheck)
 	g.GET("/users/:user", d.optionalAuth(), d.profile)
 	g.GET("/principals/:slug", d.optionalAuth(), d.principalProfile)
+	g.GET("/owners/:slug", d.optionalAuth(), d.owner)
+	g.GET("/orgs/:org", d.optionalAuth(), d.getOrg)
+	g.GET("/orgs/:org/members", d.optionalAuth(), d.listOrgMembers)
+	g.GET("/orgs/:org/teams", d.optionalAuth(), d.listTeams)
+	g.GET("/orgs/:org/teams/:team", d.optionalAuth(), d.getTeam)
 	g.GET("/repos", d.optionalAuth(), d.listRepos)
 	g.GET("/repos/:owner/:name", d.optionalAuth(), d.getRepo)
 	g.GET("/repo-templates", d.repoTemplates)
@@ -140,6 +147,28 @@ func Register(r gin.IRouter, d *Deps) {
 	a.PUT("/user/password", d.changePassword)
 	a.POST("/repos", d.createRepo)
 	a.PATCH("/repos/:owner/:name", d.updateRepo)
+	a.POST("/repos/:owner/:name/rename", d.renameRepo)
+	a.POST("/repos/:owner/:name/transfer", d.transferRepo)
+	a.GET("/repos/:owner/:name/access", d.listAccess)
+	a.PUT("/repos/:owner/:name/collaborators/:user", d.putCollaborator)
+	a.DELETE("/repos/:owner/:name/collaborators/:user", d.deleteCollaborator)
+	a.PUT("/repos/:owner/:name/teams/:team", d.putTeamGrant)
+	a.DELETE("/repos/:owner/:name/teams/:team", d.deleteTeamGrant)
+	a.POST("/user/rename", requireSession(), d.renameUser)
+	a.GET("/users", d.searchUsers)
+	a.GET("/orgs", d.listOrgs)
+	a.POST("/orgs", d.createOrg)
+	a.PATCH("/orgs/:org", d.updateOrg)
+	a.POST("/orgs/:org/rename", d.renameOrg)
+	a.DELETE("/orgs/:org", d.deleteOrg)
+	a.PUT("/orgs/:org/members/:user", d.setOrgMember)
+	a.DELETE("/orgs/:org/members/:user", d.removeOrgMember)
+	a.POST("/orgs/:org/transfer", d.transferOrgOwner)
+	a.POST("/orgs/:org/teams", d.createTeam)
+	a.DELETE("/orgs/:org/teams/:team", d.deleteTeam)
+	a.PUT("/orgs/:org/teams/:team/members/:user", d.addTeamMember)
+	a.DELETE("/orgs/:org/teams/:team/members/:user", d.removeTeamMember)
+	a.POST("/orgs/:org/repos", d.createOrgRepo)
 	a.GET("/user/tokens", requireSession(), d.listTokens)
 	a.POST("/user/tokens", requireSession(), d.createToken)
 	a.DELETE("/user/tokens/:id", requireSession(), d.revokeToken)

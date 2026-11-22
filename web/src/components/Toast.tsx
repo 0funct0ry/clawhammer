@@ -1,14 +1,32 @@
-import { useEffect, useState } from "react";
-import { subscribeToasts } from "./toastBus";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ToastItem } from "./ToastItem";
+import { subscribeToasts, type ToastMessage } from "./toastBus";
 
-/** Mockup `.toast`: one message at the bottom centre, raised through `toast()`; fades out after `ttl` ms. Mount once. */
-export function Toast({ ttl = 2200 }: { ttl?: number }) {
-  const [msg, setMsg] = useState<{ text: string; id: number } | null>(null);
-  useEffect(() => subscribeToasts((text) => setMsg({ text, id: Date.now() + Math.random() })), []);
-  useEffect(() => {
-    if (!msg) return;
-    const t = setTimeout(() => setMsg(null), ttl);
-    return () => clearTimeout(t);
-  }, [msg, ttl]);
-  return <div className={`toast${msg ? " on" : ""}`} role="status" aria-live="polite">{msg?.text}</div>;
+interface Live extends ToastMessage { id: number }
+
+/**
+ * Toast host: stacks messages at the bottom right of the screen, newest at the bottom (at most 4).
+ * Each one has a title, optional description and action, and a close button and dismisses itself after `ttl` ms (errors stay
+ * three times as long). Mount once, raise toasts through `toast()`.
+ */
+export function Toast({ ttl = 3500 }: { ttl?: number }) {
+  const [items, setItems] = useState<Live[]>([]);
+  const next = useRef(0);
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const close = useCallback((id: number) => {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    setItems((xs) => xs.filter((x) => x.id !== id));
+  }, []);
+  useEffect(() => subscribeToasts((m) => {
+    const id = ++next.current;
+    setItems((xs) => [...xs.slice(-3), { ...m, id }]);
+    timers.current.set(id, setTimeout(() => close(id), m.kind === "error" ? ttl * 3 : ttl));
+  }), [close, ttl]);
+  useEffect(() => { const t = timers.current; return () => t.forEach(clearTimeout); }, []);
+  return (
+    <div className="toasts" aria-live="polite">
+      {items.map((x) => <ToastItem key={x.id} text={x.text} kind={x.kind} description={x.description} action={x.action} onClose={() => close(x.id)} />)}
+    </div>
+  );
 }
