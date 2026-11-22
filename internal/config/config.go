@@ -1,29 +1,147 @@
 // Package config loads clawhammer configuration with the precedence of
 // SPEC §4.1: flags > environment (CLAWHAMMER_, "__" nesting) > file > defaults.
+// The key set is the SPEC §4.2 reference; unknown keys are an error.
 package config
 
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
 
-// Config is the subset of the SPEC §4.2 reference config used so far.
+// Config is the SPEC §4.2 reference configuration.
 type Config struct {
-	Server   Server   `mapstructure:"server"`
-	Log      Log      `mapstructure:"log"`
-	DataDir  string   `mapstructure:"data_dir"`
-	Database Database `mapstructure:"database"`
+	Server    Server    `mapstructure:"server"`
+	SSH       SSH       `mapstructure:"ssh"`
+	Git       Git       `mapstructure:"git"`
+	Database  Database  `mapstructure:"database"`
+	Storage   Storage   `mapstructure:"storage"`
+	Auth      Auth      `mapstructure:"auth"`
+	Runner    Runner    `mapstructure:"runner"`
+	Pipelines Pipelines `mapstructure:"pipelines"`
+	Agents    Agents    `mapstructure:"agents"`
+	MCP       MCP       `mapstructure:"mcp"`
+	Metrics   Metrics   `mapstructure:"metrics"`
+	Log       Log       `mapstructure:"log"`
+
+	// NoMigrate skips automatic migrations on server start (flag only).
+	NoMigrate bool `mapstructure:"-"`
 }
 
 // Server holds HTTP settings.
 type Server struct {
-	Listen string `mapstructure:"listen"`
-	URL    string `mapstructure:"url"`
-	SSH    string `mapstructure:"ssh_listen"`
+	URL            string   `mapstructure:"url"`
+	Listen         string   `mapstructure:"listen"`
+	DataDir        string   `mapstructure:"data_dir"`
+	TrustedProxies []string `mapstructure:"trusted_proxies"`
+	TLSCert        string   `mapstructure:"tls_cert"`
+	TLSKey         string   `mapstructure:"tls_key"`
+}
+
+// SSH holds the built-in SSH server settings (used from M4).
+type SSH struct {
+	Enabled   bool   `mapstructure:"enabled"`
+	Listen    string `mapstructure:"listen"`
+	HostKey   string `mapstructure:"host_key"`
+	CloneHost string `mapstructure:"clone_host"`
+}
+
+// Git holds push limits and maintenance cadence (used from M3).
+type Git struct {
+	MaxPushSize   string `mapstructure:"max_push_size"`
+	MaxObjects    int    `mapstructure:"max_objects"`
+	MaxObjectSize string `mapstructure:"max_object_size"`
+	MaxDeltaDepth int    `mapstructure:"max_delta_depth"`
+	GCInterval    string `mapstructure:"gc_interval"`
+	PruneGrace    string `mapstructure:"prune_grace"`
+}
+
+// Database selects SQLite or Postgres.
+type Database struct {
+	URL     string `mapstructure:"url"`
+	MaxOpen int    `mapstructure:"max_open"`
+}
+
+// Storage selects the blob store.
+type Storage struct {
+	Kind string `mapstructure:"kind"`
+	Path string `mapstructure:"path"`
+	S3   S3     `mapstructure:"s3"`
+}
+
+// S3 holds S3 blob store settings.
+type S3 struct {
+	Endpoint  string `mapstructure:"endpoint"`
+	Bucket    string `mapstructure:"bucket"`
+	Region    string `mapstructure:"region"`
+	AccessKey string `mapstructure:"access_key"`
+	SecretKey string `mapstructure:"secret_key"`
+	PathStyle bool   `mapstructure:"path_style"`
+}
+
+// Auth holds registration and session settings.
+type Auth struct {
+	Registration string `mapstructure:"registration"`
+	SessionTTL   string `mapstructure:"session_ttl"`
+	PasswordMin  int    `mapstructure:"password_min"`
+}
+
+// SessionDuration is the parsed session_ttl.
+func (a Auth) SessionDuration() time.Duration {
+	d, _ := time.ParseDuration(a.SessionTTL)
+	return d
+}
+
+// Runner holds Runner settings (used from M13).
+type Runner struct {
+	Embedded EmbeddedRunner `mapstructure:"embedded"`
+}
+
+// EmbeddedRunner configures the in-process Runner.
+type EmbeddedRunner struct {
+	Enabled     bool     `mapstructure:"enabled"`
+	Concurrency int      `mapstructure:"concurrency"`
+	Executor    string   `mapstructure:"executor"`
+	DockerHost  string   `mapstructure:"docker_host"`
+	AllowShell  bool     `mapstructure:"allow_shell"`
+	Labels      []string `mapstructure:"labels"`
+}
+
+// Pipelines holds Pipeline defaults (used from M12).
+type Pipelines struct {
+	DefaultImage      string `mapstructure:"default_image"`
+	JobTimeout        string `mapstructure:"job_timeout"`
+	LogRetention      string `mapstructure:"log_retention"`
+	ArtifactRetention string `mapstructure:"artifact_retention"`
+	MaxLogBytes       string `mapstructure:"max_log_bytes"`
+}
+
+// Agents holds the agent feature switch and defaults (used from M20).
+type Agents struct {
+	Enabled            bool   `mapstructure:"enabled"`
+	DefaultTier        string `mapstructure:"default_tier"`
+	DefaultLeaseTTL    string `mapstructure:"default_lease_ttl"`
+	MaxLeaseTTL        string `mapstructure:"max_lease_ttl"`
+	TrajectoryMaxBytes string `mapstructure:"trajectory_max_bytes"`
+}
+
+// MCP holds MCP settings (used from M19).
+type MCP struct {
+	Enabled bool   `mapstructure:"enabled"`
+	Path    string `mapstructure:"path"`
+}
+
+// Metrics holds /metrics settings (used from M24).
+type Metrics struct {
+	Enabled bool   `mapstructure:"enabled"`
+	Token   string `mapstructure:"token"`
 }
 
 // Log holds logging settings.
@@ -33,51 +151,94 @@ type Log struct {
 	Verbose bool   `mapstructure:"verbose"`
 }
 
-// Database is reserved for M2.
-type Database struct {
-	URL string `mapstructure:"url"`
-}
-
 // flagKeys maps long flag names to config keys.
 var flagKeys = map[string]string{
 	"listen":     "server.listen",
 	"url":        "server.url",
-	"ssh-listen": "server.ssh_listen",
-	"data-dir":   "data_dir",
+	"ssh-listen": "ssh.listen",
+	"data-dir":   "server.data_dir",
 	"database":   "database.url",
 	"log-level":  "log.level",
 	"log-format": "log.format",
 	"verbose":    "log.verbose",
 }
 
+// defaults is the full reference key set with its default values.
+var defaults = map[string]any{
+	"server.url":                   "http://localhost:7420",
+	"server.listen":                "127.0.0.1:7420",
+	"server.data_dir":              "~/.local/share/clawhammer",
+	"server.trusted_proxies":       []string{},
+	"server.tls_cert":              "",
+	"server.tls_key":               "",
+	"ssh.enabled":                  true,
+	"ssh.listen":                   "127.0.0.1:2222",
+	"ssh.host_key":                 "",
+	"ssh.clone_host":               "",
+	"git.max_push_size":            "1GiB",
+	"git.max_objects":              5000000,
+	"git.max_object_size":          "512MiB",
+	"git.max_delta_depth":          50,
+	"git.gc_interval":              "24h",
+	"git.prune_grace":              "336h",
+	"database.url":                 "",
+	"database.max_open":            8,
+	"storage.kind":                 "fs",
+	"storage.path":                 "",
+	"storage.s3.endpoint":          "",
+	"storage.s3.bucket":            "",
+	"storage.s3.region":            "auto",
+	"storage.s3.access_key":        "",
+	"storage.s3.secret_key":        "",
+	"storage.s3.path_style":        true,
+	"auth.registration":            "invite",
+	"auth.session_ttl":             "720h",
+	"auth.password_min":            10,
+	"runner.embedded.enabled":      true,
+	"runner.embedded.concurrency":  1,
+	"runner.embedded.executor":     "docker",
+	"runner.embedded.docker_host":  "",
+	"runner.embedded.allow_shell":  false,
+	"runner.embedded.labels":       []string{"linux", "embedded"},
+	"pipelines.default_image":      "alpine:3.20",
+	"pipelines.job_timeout":        "60m",
+	"pipelines.log_retention":      "30d",
+	"pipelines.artifact_retention": "14d",
+	"pipelines.max_log_bytes":      "64MiB",
+	"agents.enabled":               false,
+	"agents.default_tier":          "suggest",
+	"agents.default_lease_ttl":     "30m",
+	"agents.max_lease_ttl":         "4h",
+	"agents.trajectory_max_bytes":  "8MiB",
+	"mcp.enabled":                  true,
+	"mcp.path":                     "/mcp",
+	"metrics.enabled":              true,
+	"metrics.token":                "",
+	"log.level":                    "info",
+	"log.format":                   "text",
+	"log.verbose":                  false,
+}
+
+// ExpandHome expands a leading "~/" to the user's home directory.
+func ExpandHome(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		if h, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(h, strings.TrimPrefix(p, "~"))
+		}
+	}
+	return p
+}
+
 // Load builds the effective configuration. file may be empty; flags may be nil.
 func Load(file string, flags *pflag.FlagSet) (*Config, error) {
 	v := viper.New()
-	v.SetDefault("server.listen", "127.0.0.1:7420")
-	v.SetDefault("server.url", "")
-	v.SetDefault("server.ssh_listen", "")
-	v.SetDefault("data_dir", "./data")
-	v.SetDefault("database.url", "")
-	v.SetDefault("log.level", "info")
-	v.SetDefault("log.format", "text")
-	v.SetDefault("log.verbose", false)
-
+	for k, d := range defaults {
+		v.SetDefault(k, d)
+	}
 	v.SetEnvPrefix("CLAWHAMMER")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "__"))
 	v.AutomaticEnv()
 
-	if file != "" {
-		v.SetConfigFile(file)
-	} else {
-		v.SetConfigName("clawhammer")
-		v.AddConfigPath(".")
-	}
-	if err := v.ReadInConfig(); err != nil {
-		var nf viper.ConfigFileNotFoundError
-		if file != "" || !errors.As(err, &nf) {
-			return nil, fmt.Errorf("read config: %w", err)
-		}
-	}
 	if flags != nil {
 		for long, key := range flagKeys {
 			if f := flags.Lookup(long); f != nil && f.Changed {
@@ -87,22 +248,120 @@ func Load(file string, flags *pflag.FlagSet) (*Config, error) {
 			}
 		}
 	}
+
+	if file != "" {
+		v.SetConfigFile(file)
+	} else {
+		v.SetConfigName("clawhammer")
+		v.SetConfigType("toml")
+		v.AddConfigPath(".")
+		v.AddConfigPath(ExpandHome(v.GetString("server.data_dir")))
+	}
+	if err := v.ReadInConfig(); err != nil {
+		var nf viper.ConfigFileNotFoundError
+		if file != "" || !errors.As(err, &nf) {
+			return nil, fmt.Errorf("read config: %w", err)
+		}
+	}
+	for _, k := range v.AllKeys() {
+		if _, ok := defaults[k]; !ok {
+			return nil, fmt.Errorf("unknown config key %q", k)
+		}
+	}
+
 	var c Config
 	if err := v.Unmarshal(&c); err != nil {
 		return nil, err
 	}
+	if flags != nil {
+		if f := flags.Lookup("no-migrate"); f != nil {
+			c.NoMigrate = f.Value.String() == "true"
+		}
+	}
 	if c.Log.Verbose {
 		c.Log.Level = "debug"
 	}
-	switch c.Log.Level {
-	case "debug", "info", "warn", "error":
-	default:
-		return nil, fmt.Errorf("invalid log.level %q", c.Log.Level)
+	c.Server.DataDir = absPath(ExpandHome(c.Server.DataDir))
+	if c.Database.URL == "" {
+		c.Database.URL = "sqlite://" + filepath.Join(c.Server.DataDir, "clawhammer.db")
 	}
-	switch c.Log.Format {
-	case "text", "json":
-	default:
-		return nil, fmt.Errorf("invalid log.format %q", c.Log.Format)
+	if c.Storage.Path == "" {
+		c.Storage.Path = filepath.Join(c.Server.DataDir, "blobs")
 	}
-	return &c, nil
+	return &c, c.validate()
+}
+
+func absPath(p string) string {
+	if a, err := filepath.Abs(p); err == nil {
+		return a
+	}
+	return p
+}
+
+func (c *Config) validate() error {
+	oneOf := func(name, val string, allowed ...string) error {
+		for _, a := range allowed {
+			if val == a {
+				return nil
+			}
+		}
+		return fmt.Errorf("invalid %s %q (want one of %s)", name, val, strings.Join(allowed, ", "))
+	}
+	for _, e := range []error{
+		oneOf("log.level", c.Log.Level, "debug", "info", "warn", "error"),
+		oneOf("log.format", c.Log.Format, "text", "json"),
+		oneOf("auth.registration", c.Auth.Registration, "open", "invite", "closed"),
+		oneOf("storage.kind", c.Storage.Kind, "fs", "s3"),
+		oneOf("runner.embedded.executor", c.Runner.Embedded.Executor, "docker", "shell"),
+		oneOf("agents.default_tier", c.Agents.DefaultTier, "suggest", "act"),
+	} {
+		if e != nil {
+			return e
+		}
+	}
+	if c.Auth.PasswordMin < 8 {
+		return errors.New("auth.password_min must be at least 8")
+	}
+	if c.Database.MaxOpen < 1 {
+		return errors.New("database.max_open must be at least 1")
+	}
+	for name, val := range map[string]string{
+		"auth.session_ttl": c.Auth.SessionTTL, "git.gc_interval": c.Git.GCInterval, "git.prune_grace": c.Git.PruneGrace,
+		"pipelines.job_timeout": c.Pipelines.JobTimeout, "agents.default_lease_ttl": c.Agents.DefaultLeaseTTL,
+		"agents.max_lease_ttl": c.Agents.MaxLeaseTTL,
+	} {
+		if d, err := time.ParseDuration(val); err != nil || d <= 0 {
+			return fmt.Errorf("invalid duration for %s: %q", name, val)
+		}
+	}
+	for name, val := range map[string]string{
+		"git.max_push_size": c.Git.MaxPushSize, "git.max_object_size": c.Git.MaxObjectSize,
+		"pipelines.max_log_bytes": c.Pipelines.MaxLogBytes, "agents.trajectory_max_bytes": c.Agents.TrajectoryMaxBytes,
+	} {
+		if _, err := ParseSize(val); err != nil {
+			return fmt.Errorf("invalid size for %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// ParseSize parses sizes such as "512MiB", "1GiB", "64KB" or "100" (bytes).
+func ParseSize(s string) (int64, error) {
+	s = strings.TrimSpace(s)
+	units := []struct {
+		suffix string
+		mult   int64
+	}{{"KiB", 1 << 10}, {"MiB", 1 << 20}, {"GiB", 1 << 30}, {"TiB", 1 << 40}, {"KB", 1000}, {"MB", 1000 * 1000}, {"GB", 1000 * 1000 * 1000}, {"B", 1}}
+	mult := int64(1)
+	for _, u := range units {
+		if strings.HasSuffix(s, u.suffix) {
+			s, mult = strings.TrimSpace(strings.TrimSuffix(s, u.suffix)), u.mult
+			break
+		}
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("cannot parse size %q", s)
+	}
+	return n * mult, nil
 }

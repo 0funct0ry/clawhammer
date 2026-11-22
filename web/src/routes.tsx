@@ -19,7 +19,9 @@ import { RepoCommit } from "./screens/RepoCommit";
 import { RepoCommits } from "./screens/RepoCommits";
 import { RepoSettings } from "./screens/RepoSettings";
 import { RunDetail } from "./screens/RunDetail";
+import { Register } from "./screens/Register";
 import { RunList } from "./screens/RunList";
+import { UserSettings } from "./screens/UserSettings";
 import { Setup } from "./screens/Setup";
 import { SignIn } from "./screens/SignIn";
 
@@ -31,6 +33,9 @@ const d = { owner: ORG, repo: REPO };
 export const routes: Route[] = [
   { pattern: "/setup", bare: true, render: () => <Setup /> },
   { pattern: "/sign-in", bare: true, render: () => <SignIn /> },
+  { pattern: "/register", bare: true, render: () => <Register /> },
+  { pattern: "/settings", render: () => <UserSettings /> },
+  { pattern: "/settings/:section", render: (p) => <UserSettings section={p.section} /> },
   { pattern: "/", render: () => <Home /> },
   { pattern: "/admin", render: () => <Admin /> },
   { pattern: "/admin/:section", render: (p) => <Admin section={p.section} /> },

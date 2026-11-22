@@ -7,3 +7,9 @@ it("shows user initials and agent squares", () => {
   expect(screen.getByTitle("scout")).toHaveClass("av", "sm", "agent");
   expect(screen.getByTitle("scout")).toHaveTextContent("SC");
 });
+
+it("uses the given display name and a handle-derived colour for real accounts", () => {
+  render(<Avatar who="bob" name="Bob Stone" />);
+  expect(screen.getByTitle("Bob Stone")).toHaveTextContent("BS");
+  expect(screen.getByTitle("Bob Stone")).not.toHaveClass("agent");
+});

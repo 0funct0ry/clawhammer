@@ -6,11 +6,13 @@ import { Who } from "../components/Who";
 import { useShowAgents } from "../lib/agentFeatures";
 import { Link } from "../router/Link";
 import { ORG, REPOS, TEAMS, person } from "../mock/data";
+import { UserProfile } from "./UserProfile";
 
-/** `/{owner}` (not drawn in the mockup; built from its parts): Organization page with Repositories, Teams, members and Agents*, or a User profile. */
+/** `/{owner}`: a real User profile (see UserProfile), or the still-mock Organization page with Repositories, Teams, members and Agents* until Organizations land (M6). */
 export function OwnerPage({ owner }: { owner: string }) {
   const [agents] = useShowAgents();
   const isOrg = owner === ORG;
+  if (!isOrg) return <UserProfile username={owner} />;
   const u = person(owner);
   return (
     <div className="page">

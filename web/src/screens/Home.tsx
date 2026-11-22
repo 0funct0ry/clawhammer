@@ -6,6 +6,7 @@ import { StatusIcon } from "../components/StatusIcon";
 import { useShowAgents } from "../lib/agentFeatures";
 import { greeting } from "../lib/greeting";
 import { runStore } from "../lib/runStream";
+import { useUser } from "../lib/session";
 import { Link } from "../router/Link";
 import { ISSUES, PULLS, person, repoBase } from "../mock/data";
 
@@ -13,12 +14,13 @@ const SPARK = [18, 20, 16, 22, 19, 21, 20, 8, 22, 20, 19, 21, 22, 20, 18, 21, 22
 
 /** Home (mockup `V.home`): greeting, Review queue, Plans awaiting your decision*, Running now with the main sparkline, assigned Issues and Agent activity*. */
 export function Home() {
+  const user = useUser();
   const [agents] = useShowAgents();
   const run = runStore.use();
   const g = greeting();
   return (
     <div className="page">
-      <h1 className="h1">{g.hello}, Daniel</h1>
+      <h1 className="h1">{g.hello}, {user?.display_name.split(" ")[0] ?? "there"}</h1>
       <p className="sub">{g.date}. Two reviews{agents ? " and one Plan are" : " are"} waiting on you.</p>
       <div className="grid3" style={{ marginTop: 18 }}>
         <Box title="Review queue" right="2"><div className="list">

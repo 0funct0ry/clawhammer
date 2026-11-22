@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -18,17 +19,33 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/config"
 	"github.com/0funct0ry/clawhammer/internal/http/api"
 	"github.com/0funct0ry/clawhammer/internal/http/web"
+	"github.com/0funct0ry/clawhammer/internal/service/auth"
+	"github.com/0funct0ry/clawhammer/internal/service/principal"
+	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
 // BuildInfo identifies the running binary.
 type BuildInfo struct{ Version, Commit string }
 
+// NewDeps builds the handler dependencies on an open store.
+func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logger) *api.Deps {
+	return &api.Deps{
+		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
+		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
+		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
+		Registration:  cfg.Auth.Registration,
+		SecureCookies: strings.HasPrefix(cfg.Server.URL, "https://"),
+		Agents:        cfg.Agents.Enabled,
+	}
+}
+
 // NewRouter builds the HTTP handler. ui may be nil.
-func NewRouter(info BuildInfo, ui fs.FS) *gin.Engine {
+func NewRouter(deps *api.Deps, trustedProxies []string, ui fs.FS) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
+	_ = r.SetTrustedProxies(trustedProxies) // nil: trust no proxy header
 	r.Use(gin.Recovery(), web.SecurityHeaders())
-	api.Register(r, info.Version, info.Commit)
+	api.Register(r, deps)
 	web.Register(r, ui)
 	return r
 }
@@ -44,19 +61,58 @@ func NewLogger(cfg config.Log) *slog.Logger {
 	return slog.New(slog.NewTextHandler(os.Stderr, opts))
 }
 
+// OpenStore prepares the data dir and opens the database. When migrate is
+// true, pending migrations are applied.
+func OpenStore(ctx context.Context, cfg *config.Config, migrate bool) (*store.Store, error) {
+	if err := EnsureDataDir(cfg.Server.DataDir); err != nil {
+		return nil, err
+	}
+	st, err := store.Open(ctx, cfg.Database.URL, cfg.Database.MaxOpen)
+	if err != nil {
+		return nil, err
+	}
+	if migrate {
+		if _, err := st.Up(ctx); err != nil {
+			_ = st.Close()
+			return nil, err
+		}
+	}
+	return st, nil
+}
+
 // RunServer serves until SIGINT/SIGTERM, then shuts down gracefully.
 func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 	log := NewLogger(cfg.Log)
-	srv := &http.Server{
-		Addr:              cfg.Server.Listen,
-		Handler:           NewRouter(info, ui),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	st, err := OpenStore(ctx, cfg, !cfg.NoMigrate)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	if cfg.NoMigrate {
+		if n, err := st.Pending(ctx); err == nil && n > 0 {
+			log.Warn("database has pending migrations; run `clawhammer migrate up`", "pending", n)
+		}
+	}
+	for _, w := range Warnings(cfg) {
+		log.Warn(w)
+	}
+	if done, _ := principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin).SetupComplete(ctx); !done {
+		log.Info("setup not complete: open " + cfg.Server.URL + "/setup or run `clawhammer admin bootstrap`")
+	}
+
+	deps := NewDeps(info, cfg, st, log)
+	go sweepSessions(ctx, st)
+	srv := &http.Server{
+		Addr:              cfg.Server.Listen,
+		Handler:           NewRouter(deps, cfg.Server.TrustedProxies, ui),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("clawhammer listening", "addr", cfg.Server.Listen, "version", info.Version)
+		log.Info("clawhammer listening", "addr", cfg.Server.Listen, "version", info.Version, "db", st.Dialect)
 		errc <- srv.ListenAndServe()
 	}()
 	select {
@@ -70,5 +126,19 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return srv.Shutdown(sctx)
+	}
+}
+
+// sweepSessions deletes expired sessions hourly.
+func sweepSessions(ctx context.Context, st *store.Store) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			_ = st.Q().DeleteExpiredSessions(ctx, time.Now())
+		}
 	}
 }

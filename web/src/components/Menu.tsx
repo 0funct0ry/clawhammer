@@ -20,21 +20,32 @@ export interface MenuItem {
  * Dropdown (never a native <select>). `trigger` is the visible button content and
  * `triggerClass` its class (e.g. the mockup's `.ws` or `.ib`). Items may carry an
  * icon, a shortcut hint, a divider and a danger style; `header` renders a static
- * block on top. The panel opens left-aligned and flips to right-aligned when it
- * would leave the viewport, so it is never clipped. Esc and outside clicks dismiss;
+ * block on top. The panel is positioned in viewport coordinates under the trigger and
+ * clamped to the viewport (8px margin), so it is never clipped. Esc and outside clicks dismiss;
  * ArrowUp/ArrowDown move between items.
  */
 export function Menu({ trigger, items, label, triggerClass = "btn", header }: { trigger: ReactNode; items: MenuItem[]; label: string; triggerClass?: string; header?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [alignRight, setAlignRight] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    if (!open || !panel.current) return;
-    setAlignRight(false);
-    const r = panel.current.getBoundingClientRect();
-    if (r.right > window.innerWidth - 8) setAlignRight(true);
+    if (!open) return;
+    // Place the panel in viewport coordinates (position: fixed), starting at the trigger's left
+    // edge and clamped so it never leaves the screen, whatever its width or the scroll position.
+    const place = () => {
+      if (!panel.current || !ref.current) return;
+      const t = ref.current.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const w = panel.current.offsetWidth;
+      const left = Math.max(8, Math.min(t.left, vw - w - 8));
+      setPos({ top: t.bottom + 6, left });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [open]);
 
   useEffect(() => {
@@ -57,9 +68,9 @@ export function Menu({ trigger, items, label, triggerClass = "btn", header }: { 
   let group = "";
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-flex" }}>
-      <button type="button" className={triggerClass} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={open ? undefined : label} onClick={() => setOpen(!open)}>{trigger}</button>
+      <button type="button" className={triggerClass} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={open ? undefined : label} onClick={() => { setPos(null); setOpen(!open); }}>{trigger}</button>
       {open && (
-        <div ref={panel} className={`menu${alignRight ? " right" : ""}`} role="menu">
+        <div ref={panel} className="menu" role="menu" style={{ position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? "visible" : "hidden" }}>
           {header && <div className="mhead">{header}</div>}
           {items.map((it) => {
             const hd = it.group && it.group !== group ? <div className="grp">{(group = it.group)}</div> : null;

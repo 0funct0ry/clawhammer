@@ -37,3 +37,20 @@ it("hides the trigger tooltip while open and supports arrow keys", async () => {
   await userEvent.keyboard("{ArrowDown}");
   expect(screen.getByRole("menuitem", { name: "Two" })).toHaveFocus();
 });
+
+it("is clamped inside the viewport every time it opens near the right edge", async () => {
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(240);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 900, right: 930, top: 0, bottom: 30, width: 30, height: 30, x: 900, y: 0, toJSON: () => ({}) });
+  Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: 1000 });
+  render(<Menu label="Account" trigger="x" items={[{ id: "a", label: "One", onSelect: () => {} }]} />);
+  const t = screen.getByRole("button", { name: "Account" });
+  for (let i = 0; i < 3; i++) {
+    await userEvent.click(t);
+    const m = screen.getByRole("menu");
+    expect(m.style.position).toBe("fixed");
+    expect(m.style.left).toBe("752px"); // 1000 - 240 - 8
+    expect(m.style.top).toBe("36px");
+    await userEvent.click(t);
+  }
+  vi.restoreAllMocks();
+});

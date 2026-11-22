@@ -244,6 +244,13 @@ table.t tr:last-child td{border-bottom:0}
   .app{grid-template-columns:1fr}.rail{display:none}.top .brand{width:auto}.search{display:none}
   .grid2,.grid3,.pcols,.explain{grid-template-columns:1fr}.page{padding:14px}
 }
+/* phones: the top bar must fit so the account menu trigger stays on screen */
+@media (max-width:520px){
+  .top{gap:4px;padding:0 8px;min-width:0}
+  .top .brand{font-size:0;gap:0}
+  .top .ws{min-width:0;max-width:110px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .top .ib{flex:none}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* additions for the React port (not in the mockup) */
@@ -264,7 +271,21 @@ table.t tr:last-child td{border-bottom:0}
 table.t tr[data-row].sel td{background:var(--blue-bg)}
 .form{display:grid;gap:12px;max-width:420px}
 .auth{min-height:100%;display:grid;place-items:center;padding:24px}
-.auth .box{width:min(400px,92vw);padding:22px 24px}
+.auth{background:radial-gradient(900px 420px at 50% -120px,var(--blue-bg),transparent 70%),var(--bg)}
+.auth-wrap{width:min(420px,100%);display:flex;flex-direction:column;align-items:stretch;gap:18px}
+.auth-brand{display:flex;align-items:center;justify-content:center;gap:10px;font-size:22px;font-weight:700;letter-spacing:-.02em}
+.auth-card{padding:0 28px 28px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.04),0 12px 32px rgba(20,30,50,.08)}
+.auth-card .temper{height:3px;margin:0 -28px 24px;border-radius:0}
+.auth-card .form{max-width:none;gap:16px}
+.auth-card .h1{font-size:21px}
+.auth-card .sub{font-size:13.5px;margin-top:6px}
+.auth-card .field label{font-size:13px;font-weight:550;color:var(--text);margin-bottom:6px}
+.auth-card .input{padding:10px 12px;font-size:14px;border-radius:8px}
+.auth-card .input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-bg)}
+.auth-card .hint{margin:6px 0 0}
+.btn.block{width:100%;justify-content:center;text-align:center;padding:10px 14px;font-size:14px;border-radius:8px}
+.auth-foot{margin:0;text-align:center;color:var(--muted);font-size:13.5px}
+.auth-tag{margin:0;text-align:center;color:var(--faint);font-size:12px}
 .tip{position:absolute;z-index:40;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--text);color:var(--bg);font-size:11.5px;padding:3px 8px;border-radius:5px;display:none;pointer-events:none}
 .tipw{position:relative;display:inline-flex}.tipw:hover .tip,.tipw:focus-within .tip{display:block}
 .nav.ghosted{cursor:default}

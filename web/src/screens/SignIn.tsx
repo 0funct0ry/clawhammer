@@ -1,21 +1,34 @@
+import { useState } from "react";
 import { Button } from "../components/Button";
+import { FormError } from "../components/FormError";
 import { Input } from "../components/Input";
-import { Brand } from "../icons/Brand";
+import { errorText } from "../lib/errorText";
+import { signIn, useSession } from "../lib/session";
 import { useNavigate } from "../router/hooks";
+import { Link } from "../router/Link";
+import { AuthCard } from "../shell/AuthCard";
 
-/** Standalone sign-in (mock, in the mockup's box style). Submitting goes Home; real auth arrives in M2. */
+/** Standalone sign-in by username or email. Shows the server's error (bad credentials, lockout with wait time); links to registration when it is open. */
 export function SignIn() {
   const navigate = useNavigate();
+  const { registration } = useSession();
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setErr("");
+    try { await signIn(login, password); navigate("/", { replace: true }); }
+    catch (x) { setErr(errorText(x)); } finally { setBusy(false); }
+  };
   return (
-    <div className="auth">
-      <form className="box form" onSubmit={(e) => { e.preventDefault(); navigate("/"); }}>
-        <div className="brand" style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 700 }}><Brand />clawhammer</div>
-        <div className="temper" />
-        <h1 className="h1" style={{ fontSize: 18 }}>Sign in</h1>
-        <div className="field"><label htmlFor="si-u">Username or email</label><Input id="si-u" defaultValue="daniel" /></div>
-        <div className="field"><label htmlFor="si-p">Password</label><Input id="si-p" type="password" defaultValue="password" /></div>
-        <Button variant="pri" type="submit">Sign in</Button>
-      </form>
-    </div>
+    <AuthCard title="Sign in" subtitle="Welcome back. Use your username or email." onSubmit={submit}
+      footer={registration === "open" ? <>New here? <Link to="/register">Create an account</Link></> : undefined}>
+      <div className="field"><label htmlFor="si-u">Username or email</label><Input id="si-u" value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoFocus required /></div>
+      <div className="field"><label htmlFor="si-p">Password</label><Input id="si-p" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></div>
+      <FormError message={err} />
+      <Button variant="pri" className="block" type="submit" disabled={busy}>Sign in</Button>
+    </AuthCard>
   );
 }

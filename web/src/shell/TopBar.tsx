@@ -7,7 +7,7 @@ import { Icon } from "../icons/Icon";
 import { toggleAgents } from "../lib/agentFeatures";
 import { useNavigate } from "../router/hooks";
 import { Link } from "../router/Link";
-import { ORG, me, person } from "../mock/data";
+import { signOut, useUser } from "../lib/session";
 
 /**
  * Mockup top bar: brand, account/Organization switcher (`.ws`), search that opens
@@ -16,12 +16,14 @@ import { ORG, me, person } from "../mock/data";
  */
 export function TopBar({ onPalette, onNewRepo, onNewOrg, onTheme }: { onPalette: () => void; onNewRepo: () => void; onNewOrg: () => void; onTheme: () => void }) {
   const navigate = useNavigate();
+  const user = useUser();
+  if (!user) return null;
+  const me = user.username;
   return (
     <header className="top">
       <Link to="/" className="brand" style={{ color: "var(--text)", textDecoration: "none" }}><Brand />clawhammer</Link>
-      <Menu label="Switch account or Organization" triggerClass="ws" trigger={<><span className="sq">N</span>{ORG}<Icon name="chevron" size={12} /></>} items={[
-        { id: "org", group: "Organizations", icon: <Icon name="org" />, label: "northwind", onSelect: () => navigate(`/${ORG}`) },
-        { id: "me", group: "Personal account", icon: <Icon name="user" />, label: person(me)?.name, onSelect: () => navigate(`/${me}`) },
+      <Menu label="Switch account or Organization" triggerClass="ws" trigger={<><span className="sq">{me[0]?.toUpperCase()}</span>{me}<Icon name="chevron" size={12} /></>} items={[
+        { id: "me", group: "Personal account", icon: <Icon name="user" />, label: user.display_name, onSelect: () => navigate(`/${me}`) },
         { id: "new", divider: true, icon: <Icon name="plus" />, label: "New Organization", onSelect: onNewOrg },
       ]} />
       <div className="search" role="button" tabIndex={0} aria-label="Search or jump to" onClick={onPalette} onKeyDown={(e) => e.key === "Enter" && onPalette()}>
@@ -36,15 +38,16 @@ export function TopBar({ onPalette, onNewRepo, onNewOrg, onTheme }: { onPalette:
       <IconButton label="Notifications" dot onClick={() => navigate("/")}><svg width="16" height="16" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20h4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></IconButton>
       <IconButton label="Toggle theme" onClick={onTheme}><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></IconButton>
       <IconButton label="Demo: toggle agent features (off means absent)" onClick={toggleAgents}><svg width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="11" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M12 3v4M9 12h.01M15 12h.01" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg></IconButton>
-      <Menu label="Account menu" triggerClass="ib" trigger={<Avatar who={me} />}
-        header={<><Avatar who={me} size={32} /><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{person(me)?.name}</div><div className="hint">@{me} · site admin</div></div></>}
+      <Menu label="Account menu" triggerClass="ib" trigger={<Avatar who={me} name={user.display_name} />}
+        header={<><Avatar who={me} name={user.display_name} size={32} /><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{user.display_name}</div><div className="hint">@{me}{user.is_site_admin ? " · site admin" : ""}</div></div></>}
         items={[
           { id: "profile", icon: <Icon name="user" />, label: "Your profile", onSelect: () => navigate(`/${me}`) },
-          { id: "admin", icon: <Icon name="admin" />, label: "Site administration", onSelect: () => navigate("/admin") },
+          { id: "settings", icon: <Icon name="user" />, label: "Settings", onSelect: () => navigate("/settings") },
+          ...(user.is_site_admin ? [{ id: "admin", icon: <Icon name="admin" />, label: "Site administration", onSelect: () => navigate("/admin") }] : []),
           { id: "theme", divider: true, icon: <Icon name="moon" />, label: "Toggle theme", onSelect: onTheme },
           { id: "palette", icon: <Icon name="search" />, label: "Command palette", shortcut: "⌘K", onSelect: onPalette },
           { id: "keys", icon: <Icon name="keyboard" />, label: "Keyboard shortcuts", shortcut: "?", onSelect: () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" })) },
-          { id: "out", divider: true, danger: true, icon: <Icon name="signout" />, label: "Sign out", onSelect: () => navigate("/sign-in") },
+          { id: "out", divider: true, danger: true, icon: <Icon name="signout" />, label: "Sign out", onSelect: () => { void signOut().then(() => navigate("/sign-in")); } },
         ]} />
     </header>
   );

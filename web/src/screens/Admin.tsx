@@ -1,18 +1,19 @@
 import { Box } from "../components/Box";
 import { Chip } from "../components/Chip";
 import { Gauge } from "../components/Gauge";
+import { AdminInvites } from "./AdminInvites";
 import { AdminMirrors } from "./AdminMirrors";
 import { AdminRunners } from "./AdminRunners";
+import { AdminUsers } from "./AdminUsers";
 import { Tabs } from "../components/Tabs";
 import { Table } from "../components/Table";
-import { P, REPOS } from "../mock/data";
+import { REPOS } from "../mock/data";
 
-const SECTIONS = ["overview", "users", "organizations", "runners", "mirrors", "tasks", "storage", "settings"];
+const SECTIONS = ["overview", "users", "invites", "organizations", "runners", "mirrors", "tasks", "storage", "settings"];
 
 /** Site administration (mockup `V.admin`): resource cards against the 1 vCPU / 1 GB budget, Runners and Mirrors; extra tabs for the other §19.3 admin routes. */
 export function Admin({ section = "overview" }: { section?: string }) {
   const sec = SECTIONS.includes(section) ? section : "overview";
-  const users = Object.entries(P).filter(([, p]) => !("agent" in p));
   return (
     <div className="page">
       <h1 className="h1">Site administration</h1>
@@ -26,7 +27,8 @@ export function Admin({ section = "overview" }: { section?: string }) {
       </>}
       {sec === "runners" && <AdminRunners />}
       {sec === "mirrors" && <AdminMirrors />}
-      {sec === "users" && <Box><Table rows={users} columns={[{ key: "n", header: "User", render: ([k, p]) => <><b>{p.name}</b> <span className="hint">@{k}</span></> }, { key: "r", header: "Role", render: ([k]) => <Chip tone={k === "daniel" ? "blue" : "ghost"}>{k === "daniel" ? "site admin" : "member"}</Chip> }]} /></Box>}
+      {sec === "users" && <AdminUsers />}
+      {sec === "invites" && <AdminInvites />}
       {sec === "organizations" && <Box><Table rows={[["northwind", REPOS.length, 5]]} columns={[{ key: "o", header: "Organization", render: (r) => <b>{r[0]}</b> }, { key: "r", header: "Repositories", render: (r) => r[1] }, { key: "m", header: "Members", render: (r) => r[2] }]} /></Box>}
       {sec === "tasks" && <Box><Table rows={[["mirror.sync", "running"], ["repo.archive", "queued"], ["lease.sweep", "queued"]]} columns={[{ key: "k", header: "Task", render: (r) => <code>{r[0]}</code> }, { key: "s", header: "State", render: (r) => <Chip tone={r[1] === "running" ? "straw" : "ghost"}>{r[1]}</Chip> }]} /></Box>}
       {sec === "storage" && <Box><Table rows={REPOS.map((r, i) => [r.n, ["1.4 MB", "8.2 MB", "3.1 MB", "640 KB", "12 MB"][i]])} columns={[{ key: "r", header: "Repository", render: (r) => r[0] }, { key: "s", header: "Size", render: (r) => r[1] }]} /></Box>}

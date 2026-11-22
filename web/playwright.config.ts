@@ -2,9 +2,15 @@ import { defineConfig } from "@playwright/test";
 
 declare const process: { env: Record<string, string | undefined> };
 
-// Smoke suite runs against the built binary: `make build && ./bin/clawhammer server -l 127.0.0.1:7420`.
+// E2E runs against the built binary on a FRESH data dir (setup is part of the suite):
+// `make build`, then `pnpm e2e`. Set CWH_URL to target an already running fresh instance instead.
 export default defineConfig({
   testDir: "./e2e",
+  workers: 1,
   use: { baseURL: process.env.CWH_URL ?? "http://127.0.0.1:7420" },
-  webServer: process.env.CWH_URL ? undefined : { command: "../bin/clawhammer server -l 127.0.0.1:7420", url: "http://127.0.0.1:7420/healthz", reuseExistingServer: true },
+  webServer: process.env.CWH_URL ? undefined : {
+    command: "rm -rf .e2e-data && ../bin/clawhammer server -l 127.0.0.1:7420 -d .e2e-data",
+    url: "http://127.0.0.1:7420/healthz",
+    reuseExistingServer: false,
+  },
 });

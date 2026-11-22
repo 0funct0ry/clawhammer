@@ -34,3 +34,6 @@ bin/
 internal-docs/
 node_modules/
 tools/
+web/.e2e-data/
+web/test-results/
+web/playwright-report/

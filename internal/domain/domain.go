@@ -1,0 +1,97 @@
+// Package domain holds vocabulary types, IDs, errors and slug rules shared by
+// every layer (SPEC §3.2, §6.1).
+package domain
+
+import (
+	"crypto/rand"
+	"errors"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/oklog/ulid/v2"
+)
+
+// Typed errors; the HTTP layer maps them to problem+json statuses.
+var (
+	ErrNotFound = errors.New("not found")
+	ErrConflict = errors.New("conflict")
+	ErrInvalid  = errors.New("invalid")
+	ErrDenied   = errors.New("denied")
+)
+
+// Error is a typed error carrying a stable rule code and a human message.
+type Error struct {
+	Kind error
+	Rule string
+	Msg  string
+}
+
+func (e *Error) Error() string { return e.Msg }
+func (e *Error) Unwrap() error { return e.Kind }
+
+// Err builds a typed Error.
+func Err(kind error, rule, msg string) *Error { return &Error{Kind: kind, Rule: rule, Msg: msg} }
+
+// Principal kinds.
+const (
+	KindUser  = "user"
+	KindAgent = "agent"
+)
+
+var (
+	idMu      sync.Mutex
+	idEntropy = ulid.Monotonic(rand.Reader, 0)
+)
+
+// NewID returns a new ULID string (26 chars, sortable).
+func NewID() string {
+	idMu.Lock()
+	defer idMu.Unlock()
+	return ulid.MustNew(ulid.Timestamp(time.Now()), idEntropy).String()
+}
+
+var slugRE = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$`)
+
+// ReservedSlugs may not be used as a User, Agent or Organization slug (§6.1).
+var ReservedSlugs = map[string]bool{
+	"api": true, "mcp": true, "admin": true, "setup": true, "login": true, "logout": true,
+	"settings": true, "explore": true, "new": true, "assets": true, "healthz": true,
+	"readyz": true, "metrics": true, "-": true, ".well-known": true, "docs": true,
+	"runners": true, "agents": true,
+	// Used by the web UI as top-level routes.
+	"sign-in": true, "register": true, "issues": true, "pulls": true, "runs": true, "leases": true,
+}
+
+// ValidateSlug checks the global slug rules.
+func ValidateSlug(s string) error {
+	if !slugRE.MatchString(s) {
+		return Err(ErrInvalid, "slug.invalid", "usernames use lowercase letters, digits and hyphens (1–39 chars, not starting or ending with a hyphen)")
+	}
+	if ReservedSlugs[s] {
+		return Err(ErrInvalid, "slug.reserved", "that name is reserved")
+	}
+	return nil
+}
+
+// NormalizeEmail lower-cases and trims an email and does a minimal sanity check.
+func NormalizeEmail(s string) (string, error) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	at := strings.IndexByte(s, '@')
+	if at < 1 || at == len(s)-1 || strings.ContainsAny(s, " \t\r\n") || len(s) > 254 {
+		return "", Err(ErrInvalid, "email.invalid", "enter a valid email address")
+	}
+	return s, nil
+}
+
+// User is a human Principal with its personal account (slug = Username).
+type User struct {
+	ID          string     `json:"id"`
+	Username    string     `json:"username"`
+	DisplayName string     `json:"display_name"`
+	Email       string     `json:"email,omitempty"`
+	IsSiteAdmin bool       `json:"is_site_admin"`
+	CreatedAt   time.Time  `json:"created_at"`
+	DisabledAt  *time.Time `json:"disabled_at,omitempty"`
+}

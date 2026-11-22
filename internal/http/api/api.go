@@ -1,22 +1,58 @@
-// Package api holds the REST handlers. M1 only serves health and meta.
+// Package api holds the REST handlers (SPEC §16). Handlers are thin adapters
+// over the service packages.
 package api
 
 import (
+	"context"
+	"errors"
+	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/0funct0ry/clawhammer/internal/domain"
+	"github.com/0funct0ry/clawhammer/internal/service/auth"
+	"github.com/0funct0ry/clawhammer/internal/service/principal"
+	"github.com/0funct0ry/clawhammer/internal/store"
 )
+
+// Deps are the handler dependencies.
+type Deps struct {
+	Version, Commit string
+	Store           *store.Store
+	Auth            *auth.Service
+	Principal       *principal.Service
+	Registration    string
+	SecureCookies   bool
+	Agents          bool
+	Log             *slog.Logger
+}
 
 // Meta is the /api/v1/meta response.
 type Meta struct {
-	Version  string   `json:"version"`
-	Commit   string   `json:"commit"`
-	Features Features `json:"features"`
+	Version       string   `json:"version"`
+	Commit        string   `json:"commit"`
+	Features      Features `json:"features"`
+	SetupComplete bool     `json:"setup_complete"`
+	Registration  string   `json:"registration"`
 }
 
 // Features reports which optional feature sets are enabled.
 type Features struct {
 	Agents bool `json:"agents"`
+}
+
+// Problem writes an RFC 7807 problem+json error (SPEC §16.3).
+func Problem(c *gin.Context, status int, rule, title, detail string) {
+	c.Header("Content-Type", "application/problem+json")
+	c.AbortWithStatusJSON(status, gin.H{
+		"type":   "https://clawhammer.dev/errors/" + rule,
+		"title":  title,
+		"status": status,
+		"rule":   rule,
+		"detail": detail,
+	})
 }
 
 // NotFound answers unknown /api/ paths with a problem+json body.
@@ -25,11 +61,87 @@ func NotFound(c *gin.Context) {
 	c.JSON(http.StatusNotFound, gin.H{"title": "Not found", "status": 404, "rule": "api.not_found"})
 }
 
-// Register mounts API routes on r.
-func Register(r gin.IRouter, version, commit string) {
+// fail maps a service error to a problem response.
+func (d *Deps) fail(c *gin.Context, err error) {
+	var locked *auth.LockedError
+	var de *domain.Error
+	switch {
+	case errors.As(err, &locked):
+		c.Header("Retry-After", strconv.Itoa(int(locked.RetryAfter.Seconds())+1))
+		Problem(c, http.StatusTooManyRequests, "auth.locked", "Too many attempts", locked.Error())
+	case errors.As(err, &de):
+		status := map[error]int{
+			domain.ErrNotFound: http.StatusNotFound, domain.ErrConflict: http.StatusConflict,
+			domain.ErrInvalid: http.StatusUnprocessableEntity, domain.ErrDenied: http.StatusForbidden,
+		}[de.Kind]
+		if de.Rule == "auth.invalid_credentials" {
+			status = http.StatusUnauthorized
+		}
+		Problem(c, status, de.Rule, http.StatusText(status), de.Msg)
+	default:
+		if d.Log != nil {
+			d.Log.Error("request failed", "path", c.Request.URL.Path, "err", err)
+		}
+		Problem(c, http.StatusInternalServerError, "internal", "Internal error", "something went wrong")
+	}
+}
+
+func bad(c *gin.Context) {
+	Problem(c, http.StatusBadRequest, "request.malformed", "Bad request", "the request body is not valid JSON")
+}
+
+// Register mounts all routes on r.
+func Register(r gin.IRouter, d *Deps) {
 	r.GET("/healthz", func(c *gin.Context) { c.String(http.StatusOK, "ok") })
-	v1 := r.Group("/api/v1")
-	v1.GET("/meta", func(c *gin.Context) {
-		c.JSON(http.StatusOK, Meta{Version: version, Commit: commit, Features: Features{Agents: false}})
+	r.GET("/readyz", d.readyz)
+
+	v1 := r.Group("/api/v1", noStore(), limitBody(1<<20))
+	v1.GET("/setup/status", d.setupStatus)
+	v1.POST("/setup", d.setup)
+
+	// Everything below needs a completed setup.
+	g := v1.Group("", d.requireSetup())
+	g.GET("/meta", d.meta)
+	g.POST("/auth/sign-in", d.signIn)
+	g.POST("/auth/register", d.register)
+	g.GET("/auth/invite", d.inviteCheck)
+	g.GET("/users/:user", d.optionalAuth(), d.profile)
+	g.GET("/principals/:slug", d.optionalAuth(), d.principalProfile)
+
+	a := g.Group("", d.requireAuth())
+	a.POST("/auth/sign-out", d.signOut)
+	a.GET("/user", d.currentUser)
+	a.PATCH("/user", d.updateUser)
+	a.PUT("/user/password", d.changePassword)
+
+	adm := a.Group("/admin", d.requireAdmin())
+	adm.GET("/invites", d.listInvites)
+	adm.POST("/invites", d.createInvite)
+	adm.DELETE("/invites/:id", d.revokeInvite)
+	adm.GET("/users", d.listUsers)
+	adm.POST("/users", d.createUser)
+	adm.POST("/users/:user/disable", d.disableUser)
+	adm.POST("/users/:user/enable", d.enableUser)
+	adm.POST("/users/:user/promote", d.promoteUser)
+}
+
+func (d *Deps) readyz(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 2e9)
+	defer cancel()
+	if err := d.Store.Ping(ctx); err != nil {
+		c.String(http.StatusServiceUnavailable, "database unavailable")
+		return
+	}
+	if n, err := d.Store.Pending(ctx); err != nil || n > 0 {
+		c.String(http.StatusServiceUnavailable, "migrations pending")
+		return
+	}
+	c.String(http.StatusOK, "ready")
+}
+
+func (d *Deps) meta(c *gin.Context) {
+	c.JSON(http.StatusOK, Meta{
+		Version: d.Version, Commit: d.Commit, Features: Features{Agents: d.Agents},
+		SetupComplete: true, Registration: d.Registration,
 	})
 }

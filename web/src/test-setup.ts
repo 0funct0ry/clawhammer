@@ -11,3 +11,4 @@ Object.defineProperty(globalThis, "localStorage", {
     clear: () => mem.clear(),
   },
 });
+window.scrollTo = () => {};

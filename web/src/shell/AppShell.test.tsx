@@ -4,11 +4,12 @@ import { Router } from "../router/Router";
 import { usePath } from "../router/hooks";
 import { setShowAgents } from "../lib/agentFeatures";
 import { AppShell } from "./AppShell";
+import { signInAs } from "../test-utils/session";
 
 function Where() { return <span data-testid="p">{usePath()}</span>; }
 const mount = () => render(<Router><AppShell><Where /><div data-row="" onClick={() => window.history.pushState(null, "", "/row")}>row one</div><div data-row="">row two</div></AppShell></Router>);
 
-beforeEach(() => { setShowAgents(true); window.history.pushState(null, "", "/"); });
+beforeEach(() => { signInAs(); setShowAgents(true); window.history.pushState(null, "", "/"); });
 
 it("opens the grouped palette with Ctrl+K and navigates", async () => {
   mount();
