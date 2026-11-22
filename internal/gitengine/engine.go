@@ -84,6 +84,21 @@ func (e *Engine) ReceivePack(ctx context.Context, ownerID, repoID string, r io.R
 	return transport.ReceivePack(ctx, e.repo(ownerID, repoID), r, w, e.limits, h)
 }
 
+// ServeUploadPack serves a fetch over a duplex stream (SSH).
+func (e *Engine) ServeUploadPack(ctx context.Context, ownerID, repoID, gitProtocol string, r io.Reader, w io.Writer) error {
+	return transport.ServeUploadPack(ctx, e.repo(ownerID, repoID), gitProtocol, r, w)
+}
+
+// ServeReceivePack runs the receive-pack pipeline over a duplex stream (SSH).
+func (e *Engine) ServeReceivePack(ctx context.Context, ownerID, repoID string, r io.Reader, w io.Writer, h Hooks) error {
+	return transport.ServeReceivePack(ctx, e.repo(ownerID, repoID), r, w, e.limits, h)
+}
+
+// UploadArchive writes a tar archive of ref's tree (git-upload-archive over SSH).
+func (e *Engine) UploadArchive(ctx context.Context, ownerID, repoID string, r io.Reader, w io.Writer) error {
+	return transport.UploadArchive(ctx, e.repo(ownerID, repoID), r, w)
+}
+
 // NewCommits lists unindexed commits reachable from tips, parents first.
 func (e *Engine) NewCommits(ownerID, repoID string, tips []string, known func(string) (int, bool)) ([]CommitInfo, error) {
 	return e.repo(ownerID, repoID).NewCommits(tips, known)

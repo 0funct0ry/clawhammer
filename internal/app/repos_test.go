@@ -21,7 +21,7 @@ func gitIn(t *testing.T, dir string, args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@x", "GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@x",
-		"GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null")
+		"GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }
@@ -216,6 +216,16 @@ func TestGitOverHTTP(t *testing.T) {
 	}
 	if out, err := gitIn(t, filepath.Dir(clone), "clone", "-q", withAuth("", "atlas-api"), filepath.Join(t.TempDir(), "x")); err == nil {
 		t.Fatalf("anonymous clone of private must fail\n%s", out)
+	}
+	// The token also works as the user name with an empty password (GitHub and Gitea style).
+	req, _ := http.NewRequest("GET", srv.URL+"/boss/atlas-api.git/info/refs?service=git-upload-pack", nil)
+	req.SetBasicAuth(ro, "")
+	if r, err := http.DefaultClient.Do(req); err != nil || r.StatusCode != 200 {
+		t.Fatalf("token as user name: %v %v", r, err)
+	}
+	req.SetBasicAuth("x", "cwh_pat_"+strings.Repeat("z", 32))
+	if r, err := http.DefaultClient.Do(req); err != nil || r.StatusCode != 401 {
+		t.Fatalf("bad token must be 401: %v %v", r, err)
 	}
 	resp, _ := http.Get(srv.URL + "/boss/atlas-api.git/info/refs?service=git-upload-pack")
 	if resp.StatusCode != 401 || resp.Header.Get("WWW-Authenticate") == "" {

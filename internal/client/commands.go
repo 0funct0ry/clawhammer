@@ -29,6 +29,7 @@ type RepoResponse struct {
 	Repo  RepoInfo `json:"repo"`
 	Clone struct {
 		HTTP string `json:"http"`
+		SSH  string `json:"ssh"`
 	} `json:"clone"`
 }
 
@@ -231,11 +232,9 @@ func RepoView(ctx context.Context, hostFlag, slug string, w io.Writer, o output.
 	})
 }
 
-// RepoClone clones with the built-in engine (no git binary).
+// RepoClone clones with the built-in engine (no git or ssh binary). It uses SSH when ssh is
+// true or the host's git_protocol in hosts.toml is "ssh", and HTTP otherwise.
 func RepoClone(ctx context.Context, hostFlag, slug, dir, branch string, depth int, ssh bool, w io.Writer) error {
-	if ssh {
-		return errors.New("--ssh is not available yet: SSH access arrives with the SSH server milestone")
-	}
 	s, err := Connect(hostFlag, false)
 	if err != nil {
 		return err
@@ -247,7 +246,20 @@ func RepoClone(ctx context.Context, hostFlag, slug, dir, branch string, depth in
 	if dir == "" {
 		dir = r.Repo.Name
 	}
+	opts := gclient.CloneOptions{Dir: dir, Branch: branch, Depth: depth, Out: io.Discard}
+	if ssh || s.Entry.GitProtocol == "ssh" {
+		if r.Clone.SSH == "" {
+			return errors.New("this server does not offer SSH (ssh.enabled is false); clone over HTTP instead")
+		}
+		auth, err := s.sshAuth(r.Clone.SSH, w)
+		if err != nil {
+			return err
+		}
+		opts.URL, opts.SSH = r.Clone.SSH, auth
+	} else {
+		// Use the host the user connected to, not the server's configured public URL (they can differ behind proxies).
+		opts.URL, opts.Token = s.Base+"/"+r.Repo.Owner+"/"+r.Repo.Name+".git", s.Entry.Token
+	}
 	fmt.Fprintf(w, "Cloning into '%s'...\n", dir)
-	// Use the host the user connected to, not the server's configured public URL (they can differ behind proxies).
-	return gclient.Clone(ctx, gclient.CloneOptions{URL: s.Base + "/" + r.Repo.Owner + "/" + r.Repo.Name + ".git", Dir: dir, Token: s.Entry.Token, Branch: branch, Depth: depth, Out: io.Discard})
+	return gclient.Clone(ctx, opts)
 }

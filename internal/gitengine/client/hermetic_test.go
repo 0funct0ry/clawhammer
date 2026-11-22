@@ -3,7 +3,10 @@ package client_test
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"net"
@@ -14,6 +17,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	gossh "golang.org/x/crypto/ssh"
 
 	"github.com/go-git/go-git/v6"
 	"github.com/go-git/go-git/v6/plumbing/object"
@@ -50,7 +55,10 @@ func TestHermetic(t *testing.T) {
 	if out, err := boot.CombinedOutput(); err != nil {
 		t.Fatalf("bootstrap: %v\n%s", err, out)
 	}
-	srv := exec.Command(bin, "server", "-l", addr, "-d", data, "-u", base)
+	sl, _ := net.Listen("tcp", "127.0.0.1:0")
+	sshAddr := sl.Addr().String()
+	_ = sl.Close()
+	srv := exec.Command(bin, "server", "-l", addr, "-d", data, "-u", base, "-S", sshAddr)
 	srv.Env = env
 	var logs bytes.Buffer
 	srv.Stderr = &logs
@@ -160,6 +168,51 @@ func TestHermetic(t *testing.T) {
 	head2, _ := r2.Head()
 	if ref.Hash() != head2.Hash() {
 		t.Fatal("fetch did not bring the second push")
+	}
+
+	// SSH: the same flows over the built-in SSH server, from the built-in SSH client (no ssh binary).
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	blk, _ := gossh.MarshalPrivateKey(priv, "")
+	keyFile := filepath.Join(dir, "id_ed25519")
+	if err := os.WriteFile(keyFile, pem.EncodeToMemory(blk), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sp, _ := gossh.NewPublicKey(pub)
+	if m, res := call("POST", "/user/keys", map[string]any{"title": "hermetic", "key": strings.TrimSpace(string(gossh.MarshalAuthorizedKey(sp)))}, cookie, csrf); res.StatusCode != 201 {
+		t.Fatalf("add key %d %v", res.StatusCode, m)
+	}
+	m, _ = call("GET", "/repos/boss/atlas-api", nil, cookie, csrf)
+	sshURL := m["clone"].(map[string]any)["ssh"].(string)
+	var trusted string
+	auth := &gclient.SSHAuth{KeyFile: keyFile, OnNewHost: func(fp string) { trusted = fp }}
+	c3 := filepath.Join(dir, "c3")
+	if err := gclient.Clone(ctx, gclient.CloneOptions{URL: strings.Replace(sshURL, "localhost", "127.0.0.1", 1), Dir: c3, SSH: auth}); err != nil {
+		t.Fatalf("ssh clone: %v\n%s", err, logs.String())
+	}
+	if trusted == "" {
+		t.Fatal("host key was not offered for trust on first use")
+	}
+	if _, err := os.Stat(filepath.Join(c3, "more.go")); err != nil {
+		t.Fatal("ssh clone is missing the pushed file")
+	}
+	r3, _ := git.PlainOpen(c3)
+	wt3, _ := r3.Worktree()
+	_ = os.WriteFile(filepath.Join(c3, "viassh.go"), []byte("package main\n"), 0o644)
+	_, _ = wt3.Add("viassh.go")
+	if _, err := wt3.Commit("push over ssh", &git.CommitOptions{Author: sig, Committer: sig}); err != nil {
+		t.Fatal(err)
+	}
+	auth.KnownHost = trusted
+	if err := gclient.PushSSH(ctx, c3, strings.Replace(sshURL, "localhost", "127.0.0.1", 1), auth, "refs/heads/main:refs/heads/main"); err != nil {
+		t.Fatalf("ssh push: %v\n%s", err, logs.String())
+	}
+	if err := gclient.Fetch(ctx, c1, url, tok, 0); err != nil {
+		t.Fatal(err)
+	}
+	ref, _ = r.Reference("refs/remotes/origin/main", true)
+	head3, _ := r3.Head()
+	if ref.Hash() != head3.Hash() {
+		t.Fatal("a push over SSH is not visible over HTTP")
 	}
 	_ = fmt.Sprint
 }

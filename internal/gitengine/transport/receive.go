@@ -69,6 +69,16 @@ func toCommands(in []*packp.Command) []Command {
 // the main store and update refs under the Repository's ref lock) or reject
 // (delete the quarantine so a failed push leaves no objects behind).
 func ReceivePack(ctx context.Context, repo *storage.Repo, r io.Reader, w io.Writer, lim Limits, h Hooks) error {
+	return receivePack(ctx, repo, r, w, lim, h, true)
+}
+
+// ServeReceivePack runs the same pipeline over one duplex stream (SSH): it advertises the
+// references itself, then reads the commands and pack from the same stream.
+func ServeReceivePack(ctx context.Context, repo *storage.Repo, r io.Reader, w io.Writer, lim Limits, h Hooks) error {
+	return receivePack(ctx, repo, r, w, lim, h, false)
+}
+
+func receivePack(ctx context.Context, repo *storage.Repo, r io.Reader, w io.Writer, lim Limits, h Hooks, stateless bool) error {
 	qn, err := repo.NewQuarantine()
 	if err != nil {
 		return err
@@ -135,7 +145,7 @@ func ReceivePack(ctx context.Context, repo *storage.Repo, r io.Reader, w io.Writ
 		return nil
 	}
 	err = gt.ReceivePack(ctx, ov, io.NopCloser(r), nopCloser{w}, &gt.ReceivePackRequest{
-		StatelessRPC: true,
+		StatelessRPC: stateless,
 		Hooks:        gt.ReceivePackHooks{PreReceive: pre, PostReceive: post},
 	})
 	if unlock != nil {

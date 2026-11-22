@@ -44,9 +44,20 @@ func Advertise(ctx context.Context, repo *storage.Repo, service, gitProtocol str
 // packs already hold deltas from the push, and recomputing them took 65 s for a
 // 200 MB clone versus 3.5 s (ADR 0003).
 func UploadPack(ctx context.Context, repo *storage.Repo, gitProtocol string, r io.Reader, w io.Writer) error {
+	return uploadPack(ctx, repo, gitProtocol, r, w, true)
+}
+
+// ServeUploadPack serves a whole fetch/clone conversation over one duplex stream (SSH):
+// it advertises the references itself and then continues on the same stream.
+// gitProtocol is the client's GIT_PROTOCOL environment value (for example "version=2").
+func ServeUploadPack(ctx context.Context, repo *storage.Repo, gitProtocol string, r io.Reader, w io.Writer) error {
+	return uploadPack(ctx, repo, gitProtocol, r, w, false)
+}
+
+func uploadPack(ctx context.Context, repo *storage.Repo, gitProtocol string, r io.Reader, w io.Writer, stateless bool) error {
 	st := repo.Storer()
 	defer st.Close()
-	return gt.UploadPack(ctx, st, io.NopCloser(r), nopCloser{w}, &gt.UploadPackRequest{GitProtocol: gitProtocol, StatelessRPC: true, SkipDeltaCompression: true})
+	return gt.UploadPack(ctx, st, io.NopCloser(r), nopCloser{w}, &gt.UploadPackRequest{GitProtocol: gitProtocol, StatelessRPC: stateless, SkipDeltaCompression: true})
 }
 
 // ErrPushTooLarge is returned while streaming when a push exceeds Limits.MaxPushSize.

@@ -23,15 +23,22 @@ type CloneOptions struct {
 	Token  string // Personal Access Token, sent as the HTTP Basic password
 	Branch string // optional: clone only this branch
 	Depth  int    // optional: shallow clone depth
-	Out    io.Writer
+	// SSH authenticates ssh:// URLs with an in-process key; required for them.
+	SSH *SSHAuth
+	Out io.Writer
 }
 
 // Clone clones a Repository into Dir (which must not exist or be empty).
 func Clone(ctx context.Context, o CloneOptions) error {
-	// Only HTTP(S) is supported here: go-git's file:// and ssh:// transports can spawn
-	// local programs, which clawhammer never does (SPEC §7.5).
-	if !strings.HasPrefix(o.URL, "http://") && !strings.HasPrefix(o.URL, "https://") {
-		return fmt.Errorf("unsupported clone URL %q: only http(s) is available (SSH arrives in a later milestone)", o.URL)
+	// Only http(s) and ssh:// are supported: go-git's file:// transport can spawn local
+	// programs, which clawhammer never does (SPEC §7.5). ssh:// uses go-git's native
+	// x/crypto/ssh client with the in-process key from o.SSH.
+	isSSH := strings.HasPrefix(o.URL, "ssh://")
+	if !isSSH && !strings.HasPrefix(o.URL, "http://") && !strings.HasPrefix(o.URL, "https://") {
+		return fmt.Errorf("unsupported clone URL %q: only http(s) and ssh are available", o.URL)
+	}
+	if isSSH && o.SSH == nil {
+		return fmt.Errorf("cloning %q needs an SSH key", o.URL)
 	}
 	if fi, err := os.Stat(o.Dir); err == nil && fi.IsDir() {
 		if ents, _ := os.ReadDir(o.Dir); len(ents) > 0 {
@@ -39,7 +46,9 @@ func Clone(ctx context.Context, o CloneOptions) error {
 		}
 	}
 	opts := &git.CloneOptions{URL: o.URL, Depth: o.Depth, Progress: o.Out}
-	if o.Token != "" {
+	if isSSH {
+		opts.ClientOptions = []client.Option{client.WithSSHAuth(o.SSH)}
+	} else if o.Token != "" {
 		opts.ClientOptions = []client.Option{client.WithHTTPAuth(&githttp.BasicAuth{Username: "clawhammer", Password: o.Token})}
 	}
 	if o.Branch != "" {

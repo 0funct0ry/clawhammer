@@ -19,8 +19,8 @@ func actor(c *gin.Context) *store.UserRow {
 	return nil
 }
 
-// cloneURLs builds the clone URLs shown in the UI and CLI.
-func (d *Deps) cloneURLs(c *gin.Context, r *domain.Repo) gin.H {
+// baseURL is the public base URL of the server as seen by this request.
+func (d *Deps) baseURL(c *gin.Context) string {
 	base := d.ServerURL
 	if v := d.Principal.PublicURL(c.Request.Context()); v != "" {
 		base = v
@@ -32,7 +32,16 @@ func (d *Deps) cloneURLs(c *gin.Context, r *domain.Repo) gin.H {
 		}
 		base = scheme + "://" + c.Request.Host
 	}
-	return gin.H{"http": strings.TrimRight(base, "/") + "/" + r.Owner + "/" + r.Name + ".git"}
+	return strings.TrimRight(base, "/")
+}
+
+// cloneURLs builds the clone URLs shown in the UI and CLI.
+func (d *Deps) cloneURLs(c *gin.Context, r *domain.Repo) gin.H {
+	out := gin.H{"http": d.baseURL(c) + "/" + r.Owner + "/" + r.Name + ".git"}
+	if host := d.sshCloneHost(c); host != "" {
+		out["ssh"] = "ssh://git@" + host + "/" + r.Owner + "/" + r.Name + ".git"
+	}
+	return out
 }
 
 func (d *Deps) repoJSON(c *gin.Context, r *domain.Repo) gin.H {

@@ -73,8 +73,12 @@ func (h *Handler) authorize(c *gin.Context, write bool) (*domain.Repo, *store.Us
 	var user *store.UserRow
 	var tok *domain.Token
 	secret := ""
-	if _, pass, ok := c.Request.BasicAuth(); ok {
-		secret = pass
+	if user, pass, ok := c.Request.BasicAuth(); ok {
+		// The token is normally the password. Like GitHub and Gitea, also accept it as
+		// the user name with an empty password (https://<token>@host/...).
+		if secret = pass; secret == "" {
+			secret = user
+		}
 	} else if b := c.GetHeader("Authorization"); strings.HasPrefix(b, "Bearer ") {
 		secret = strings.TrimSpace(strings.TrimPrefix(b, "Bearer "))
 	}

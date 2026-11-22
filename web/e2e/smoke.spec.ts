@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const b = "/northwind/atlas-api";
 const routes = [
-  "/", "/northwind", "/boss", "/settings", "/settings/password", "/admin/users", "/admin/invites", b, `${b}/blob/internal/retry/backoff.go`, `${b}/commits`, `${b}/branches`,
+  "/", "/northwind", "/boss", "/settings", "/settings/password", "/settings/keys", "/admin/users", "/admin/invites", b, `${b}/blob/internal/retry/backoff.go`, `${b}/commits`, `${b}/branches`,
   `${b}/issues`, `${b}/issues/42`, `${b}/pulls`, `${b}/pulls/57`, `${b}/pulls/57/files`, `${b}/pulls/57/trajectory`,
   `${b}/runs`, `${b}/runs/318`, `${b}/runs/318/jobs/test-1.22`, `${b}/releases`, `${b}/leases`, `${b}/settings/agents`,
   "/agents", "/northwind/-/agents/scout", "/admin", "/admin/runners",

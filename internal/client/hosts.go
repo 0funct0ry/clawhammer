@@ -18,6 +18,11 @@ type HostEntry struct {
 	Token       string `toml:"token"`
 	User        string `toml:"user,omitempty"`
 	GitProtocol string `toml:"git_protocol,omitempty"` // "https" (default) or "ssh"
+	// SSHKey is the private key used for SSH clones; when empty ~/.ssh/id_ed25519, id_ecdsa
+	// and id_rsa are tried in that order.
+	SSHKey string `toml:"ssh_key,omitempty"`
+	// SSHHostKeys maps an SSH host:port to the SHA256 fingerprint trusted on first use.
+	SSHHostKeys map[string]string `toml:"ssh_host_keys,omitempty"`
 }
 
 // Hosts is the content of ~/.config/clawhammer/hosts.toml.

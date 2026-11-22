@@ -13,6 +13,7 @@ import (
 	"testing/fstest"
 
 	"github.com/0funct0ry/clawhammer/internal/config"
+	"github.com/0funct0ry/clawhammer/internal/http/api"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
@@ -20,6 +21,8 @@ type env struct {
 	t   *testing.T
 	h   http.Handler
 	dir string
+	cfg *config.Config
+	dep *api.Deps
 }
 
 func newEnv(t *testing.T, registration string) *env {
@@ -43,7 +46,7 @@ func newEnv(t *testing.T, registration string) *env {
 		"assets/app.js": {Data: []byte("x")},
 	}
 	deps := NewDeps(BuildInfo{Version: "t1", Commit: "abc"}, cfg, st, nil)
-	return &env{t: t, h: NewRouter(deps, nil, ui), dir: cfg.Server.DataDir}
+	return &env{t: t, h: NewRouter(deps, nil, ui), dir: cfg.Server.DataDir, cfg: cfg, dep: deps}
 }
 
 type resp struct {

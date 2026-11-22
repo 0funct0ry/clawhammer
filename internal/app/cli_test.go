@@ -2,11 +2,16 @@ package app
 
 import (
 	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/pem"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	gossh "golang.org/x/crypto/ssh"
 
 	"github.com/0funct0ry/clawhammer/internal/client"
 	"github.com/0funct0ry/clawhammer/internal/output"
@@ -66,8 +71,8 @@ func TestCLIClientFlow(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(dir, "README.md")); !strings.Contains(string(b), "atlas-api") {
 		t.Fatalf("clone missing README: %q", b)
 	}
-	if err := client.RepoClone(ctx, "", "boss/atlas-api", dir, "", 0, true, &out); err == nil {
-		t.Fatal("--ssh is not available yet")
+	if err := client.RepoClone(ctx, "", "boss/atlas-api", filepath.Join(t.TempDir(), "s"), "", 0, true, &out); err == nil || !strings.Contains(err.Error(), "does not offer SSH") {
+		t.Fatalf("--ssh against a server without SSH must say so: %v", err)
 	}
 
 	if err := client.Logout("", &out); err != nil {
@@ -75,5 +80,76 @@ func TestCLIClientFlow(t *testing.T) {
 	}
 	if err := client.Status(ctx, "", &out); err == nil {
 		t.Fatal("status after logout must fail")
+	}
+}
+
+// `repo clone --ssh` and git_protocol = "ssh": built-in SSH client, trust on first use, no ssh binary.
+func TestCLICloneOverSSH(t *testing.T) {
+	e := newEnv(t, "invite")
+	e.cfg.SSH.Listen = "127.0.0.1:0"
+	srv, err := NewSSH(e.cfg, e.dep, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = srv.Serve() }()
+	t.Cleanup(func() { _ = srv.Shutdown(t.Context()) })
+	cookie, csrf := e.setup()
+	hs := httptest.NewServer(e.h)
+	defer hs.Close()
+	pat := e.newPAT(cookie, csrf, "cli", "repo:read", "repo:write")
+	hosts := filepath.Join(t.TempDir(), "cfg", "hosts.toml")
+	t.Setenv("CLAWHAMMER_HOSTS", hosts)
+	ctx := t.Context()
+	var out bytes.Buffer
+	if err := client.Login(ctx, hs.URL, pat, &out); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.RepoCreate(ctx, "", client.RepoCreateParams{Name: "atlas-api", Readme: true}, &out, output.Options{}); err != nil {
+		t.Fatal(err)
+	}
+
+	// A fresh ed25519 key, registered through the API and handed to the CLI via hosts.toml.
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	blk, _ := gossh.MarshalPrivateKey(priv, "")
+	keyFile := filepath.Join(t.TempDir(), "id_ed25519")
+	if err := os.WriteFile(keyFile, pem.EncodeToMemory(blk), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sp, _ := gossh.NewPublicKey(pub)
+	if w := e.do("POST", "/api/v1/user/keys", map[string]any{"title": "cli", "key": strings.TrimSpace(string(gossh.MarshalAuthorizedKey(sp)))}, cookie, csrf); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	t.Setenv("CLAWHAMMER_SSH_KEY", keyFile)
+	t.Setenv("HOME", t.TempDir()) // no ~/.ssh keys to fall back on
+
+	dir := filepath.Join(t.TempDir(), "clone")
+	if err := client.RepoClone(ctx, "", "boss/atlas-api", dir, "", 0, true, &out); err != nil {
+		t.Fatalf("ssh clone: %v\n%s", err, out.String())
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "README.md")); !strings.Contains(string(b), "atlas-api") {
+		t.Fatalf("clone missing README: %q", b)
+	}
+	if !strings.Contains(out.String(), "Trusting the SSH host key") {
+		t.Fatalf("first use must be announced: %s", out.String())
+	}
+	saved, _ := os.ReadFile(hosts)
+	if !strings.Contains(string(saved), srv.HostKeyFingerprint()) {
+		t.Fatalf("host key fingerprint not remembered:\n%s", saved)
+	}
+	// Second clone verifies against the remembered key silently.
+	out.Reset()
+	if err := client.RepoClone(ctx, "", "boss/atlas-api", filepath.Join(t.TempDir(), "again"), "", 0, true, &out); err != nil || strings.Contains(out.String(), "Trusting") {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	if err := client.RepoClone(ctx, "", "boss/atlas-api", filepath.Join(t.TempDir(), "shallow"), "", 1, true, &out); err != nil {
+		t.Fatalf("shallow ssh clone: %v", err)
+	}
+	// A changed host key is refused.
+	bad := strings.ReplaceAll(string(saved), srv.HostKeyFingerprint(), "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+	if err := os.WriteFile(hosts, []byte(bad), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.RepoClone(ctx, "", "boss/atlas-api", filepath.Join(t.TempDir(), "mitm"), "", 0, true, &out); err == nil || !strings.Contains(err.Error(), "host key changed") {
+		t.Fatalf("a changed host key must be refused: %v", err)
 	}
 }

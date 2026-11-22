@@ -2,7 +2,7 @@
 title: "Personal Access Tokens"
 ---
 
-A Personal Access Token (PAT, `cwh_pat_` followed by 32 characters) authenticates the CLI, the REST API and Git over HTTP (as the password).
+A Personal Access Token (PAT, `cwh_pat_` followed by 32 characters) authenticates the CLI, the REST API and Git over HTTP (as the password; the token is also accepted as the user name with an empty password, as in `https://<token>@host/owner/repo.git`).
 
 Create one under **Settings › Tokens**. The secret is shown once; only its SHA-256 and a short prefix are stored.
 

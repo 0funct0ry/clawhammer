@@ -27,3 +27,15 @@ export interface Token {
   last_used_at: string | null;
   created_at: string;
 }
+
+/** An SSH public key: a User's key or a Repository deploy key (GET /user/keys, GET /repos/{o}/{r}/deploy_keys). */
+export interface SshKey {
+  id: string;
+  title: string;
+  fingerprint: string;
+  public_key: string;
+  key_type: string;
+  read_only: boolean;
+  last_used_at: string | null;
+  created_at: string;
+}

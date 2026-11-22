@@ -49,3 +49,20 @@ func Fetch(ctx context.Context, dir, url, token string, depth int) error {
 	}
 	return err
 }
+
+// PushSSH is Push over an ssh:// URL with an in-process key.
+func PushSSH(ctx context.Context, dir, url string, ssh *SSHAuth, refspecs ...string) error {
+	r, err := git.PlainOpen(dir)
+	if err != nil {
+		return err
+	}
+	specs := make([]config.RefSpec, len(refspecs))
+	for i, s := range refspecs {
+		specs[i] = config.RefSpec(s)
+	}
+	err = r.PushContext(ctx, &git.PushOptions{RemoteURL: url, RefSpecs: specs, ClientOptions: []client.Option{client.WithSSHAuth(ssh)}, Progress: io.Discard})
+	if errors.Is(err, git.NoErrAlreadyUpToDate) {
+		return nil
+	}
+	return err
+}

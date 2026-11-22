@@ -107,6 +107,9 @@ table.t{width:100%;border-collapse:collapse}
 table.t th{font-weight:600;color:var(--muted);text-align:left;padding:7px 12px;border-bottom:1px solid var(--line);font-size:12px}
 table.t td{padding:8px 12px;border-bottom:1px solid var(--line2);vertical-align:middle}
 table.t tr:last-child td{border-bottom:0}
+table.t.t-actions th:last-child,table.t.t-actions td:last-child{text-align:right;white-space:nowrap;width:1%}
+table.t.t-actions code{font-size:12px;color:var(--muted)}
+table.t.t-actions tbody tr:hover td{background:var(--blue-bg)}
 /* code */
 .code{font:12px/1.6 var(--mono);overflow:auto;background:var(--panel)}
 .code table{border-collapse:collapse;width:100%}

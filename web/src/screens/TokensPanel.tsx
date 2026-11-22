@@ -32,7 +32,7 @@ export function TokensPanel() {
       {err && <p role="alert" style={{ color: "var(--err)", padding: "0 14px" }}>{err}</p>}
       {tokens && tokens.length === 0 && <EmptyState title="No tokens yet" hint="Create a token to push over HTTP or call the API." />}
       {tokens && tokens.length > 0 && (
-        <table className="tbl" style={{ width: "100%" }}>
+        <table className="t t-actions">
           <thead><tr><th>Name</th><th>Token</th><th>Scopes</th><th>Last used</th><th /></tr></thead>
           <tbody>{tokens.map((t) => (
             <tr key={t.id}><td>{t.name}</td><td><code>{t.prefix}…</code></td><td>{t.scopes.join(", ")}</td><td>{when(t.last_used_at)}</td>

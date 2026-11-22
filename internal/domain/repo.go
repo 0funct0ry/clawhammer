@@ -107,3 +107,22 @@ func (t *Token) AllowsRepo(repoID string) bool {
 	}
 	return false
 }
+
+// SSHKey is a stored SSH public key: a User's key (PrincipalID set) or a deploy key
+// bound to one Repository (RepoID set). Deploy keys are read-only unless ReadOnly is false.
+type SSHKey struct {
+	ID          string     `json:"id"`
+	PrincipalID string     `json:"-"`
+	RepoID      string     `json:"-"`
+	Title       string     `json:"title"`
+	Fingerprint string     `json:"fingerprint"`
+	PublicKey   string     `json:"public_key"`
+	KeyType     string     `json:"key_type"`
+	ReadOnly    bool       `json:"read_only"`
+	CreatedBy   string     `json:"-"`
+	LastUsedAt  *time.Time `json:"last_used_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+// IsDeploy reports whether the key is a per-Repository deploy key.
+func (k *SSHKey) IsDeploy() bool { return k.RepoID != "" }

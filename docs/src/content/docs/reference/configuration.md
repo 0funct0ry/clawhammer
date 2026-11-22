@@ -25,6 +25,6 @@ level  = "info"                           # debug | info | warn | error
 format = "text"                           # text | json
 ```
 
-The remaining sections of the reference (`[ssh]`, `[git]`, `[storage]`, `[runner.embedded]`, `[pipelines]`, `[agents]`, `[mcp]`, `[metrics]`) are accepted and validated now; each takes effect in the milestone that introduces its feature.
+The remaining sections of the reference (`[git]`, `[storage]`, `[runner.embedded]`, `[pipelines]`, `[agents]`, `[mcp]`, `[metrics]`) are accepted and validated now; each takes effect in the milestone that introduces its feature.
 
 Binding to a non-loopback address with `auth.registration = "open"`, or without an `https://` `server.url`, prints a warning at start.

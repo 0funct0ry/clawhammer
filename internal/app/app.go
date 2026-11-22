@@ -25,6 +25,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
+	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
@@ -37,7 +38,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	eng := gitengine.New(filepath.Join(cfg.Server.DataDir, "repos"), gitLimits(cfg))
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repo.New(st, eng, log), Tokens: token.New(st), ServerURL: cfg.Server.URL,
+		Repos: repo.New(st, eng, log), Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -120,17 +121,29 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 	}
 
 	deps := NewDeps(info, cfg, st, log)
+	sshSrv, err := NewSSH(cfg, deps, log)
+	if err != nil {
+		return err
+	}
 	go sweepSessions(ctx, st)
 	srv := &http.Server{
 		Addr:              cfg.Server.Listen,
 		Handler:           NewRouter(deps, cfg.Server.TrustedProxies, ui),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	errc := make(chan error, 1)
+	errc := make(chan error, 2)
 	go func() {
 		log.Info("clawhammer listening", "addr", cfg.Server.Listen, "version", info.Version, "db", st.Dialect)
 		errc <- srv.ListenAndServe()
 	}()
+	if sshSrv != nil {
+		go func() {
+			log.Info("ssh listening", "addr", sshSrv.Addr().String(), "host_key", sshSrv.HostKeyFingerprint())
+			if err := sshSrv.Serve(); err != nil {
+				errc <- fmt.Errorf("ssh: %w", err)
+			}
+		}()
+	}
 	select {
 	case err := <-errc:
 		if !errors.Is(err, http.ErrServerClosed) {
@@ -141,6 +154,9 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 		log.Info("shutting down")
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		if sshSrv != nil {
+			_ = sshSrv.Shutdown(sctx)
+		}
 		return srv.Shutdown(sctx)
 	}
 }

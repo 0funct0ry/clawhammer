@@ -15,6 +15,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
+	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
@@ -27,11 +28,14 @@ type Deps struct {
 	Principal       *principal.Service
 	Repos           *repo.Service
 	Tokens          *token.Service
-	ServerURL       string
-	Registration    string
-	SecureCookies   bool
-	Agents          bool
-	Log             *slog.Logger
+	SSHKeys         *sshkey.Service
+	// SSH describes the built-in SSH server; nil when it is disabled.
+	SSH           *SSHInfo
+	ServerURL     string
+	Registration  string
+	SecureCookies bool
+	Agents        bool
+	Log           *slog.Logger
 }
 
 // Meta is the /api/v1/meta response.
@@ -41,6 +45,7 @@ type Meta struct {
 	Features      Features `json:"features"`
 	SetupComplete bool     `json:"setup_complete"`
 	Registration  string   `json:"registration"`
+	SSH           *SSHMeta `json:"ssh,omitempty"`
 }
 
 // Features reports which optional feature sets are enabled.
@@ -126,6 +131,12 @@ func Register(r gin.IRouter, d *Deps) {
 	a.GET("/user/tokens", requireSession(), d.listTokens)
 	a.POST("/user/tokens", requireSession(), d.createToken)
 	a.DELETE("/user/tokens/:id", requireSession(), d.revokeToken)
+	a.GET("/user/keys", requireSession(), d.listSSHKeys)
+	a.POST("/user/keys", requireSession(), d.addSSHKey)
+	a.DELETE("/user/keys/:id", requireSession(), d.removeSSHKey)
+	a.GET("/repos/:owner/:name/deploy_keys", d.listDeployKeys)
+	a.POST("/repos/:owner/:name/deploy_keys", d.addDeployKey)
+	a.DELETE("/repos/:owner/:name/deploy_keys/:id", d.removeDeployKey)
 
 	adm := a.Group("/admin", d.requireAdmin())
 	adm.GET("/invites", d.listInvites)
@@ -155,6 +166,6 @@ func (d *Deps) readyz(c *gin.Context) {
 func (d *Deps) meta(c *gin.Context) {
 	c.JSON(http.StatusOK, Meta{
 		Version: d.Version, Commit: d.Commit, Features: Features{Agents: d.Agents},
-		SetupComplete: true, Registration: d.Registration,
+		SetupComplete: true, Registration: d.Registration, SSH: d.sshMeta(c),
 	})
 }

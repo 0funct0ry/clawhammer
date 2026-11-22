@@ -7,6 +7,7 @@ import { toast } from "../components/toastBus";
 import { useShowAgents } from "../lib/agentFeatures";
 import { RepoHead } from "../parts/RepoHead";
 import { Link } from "../router/Link";
+import { DeployKeysPanel } from "./DeployKeysPanel";
 import { NotFound } from "./NotFound";
 import { SettingsPolicy } from "./SettingsPolicy";
 
@@ -40,7 +41,7 @@ export function RepoSettings({ owner, repo, section = "general" }: { owner: stri
               <div>Archive this Repository <span className="hint">Read-only everywhere</span><span className="end"><Button sm onClick={() => toast("Archive arrives in M11")}>Archive</Button></span></div>
             </div></Box>
           </>}
-          {section === "access" && <Box title="Access" right="Users, Teams and deploy keys"><Table rows={[["Daniel Brooks", "admin"], ["Team backend", "write"], ["Tom Reed", "write"], ["Team platform", "read"]]} columns={[{ key: "w", header: "Who", render: (r) => r[0] }, { key: "r", header: "Role", render: (r) => <Chip>{r[1]}</Chip> }]} /></Box>}
+          {section === "access" && <><Box title="Access" right="Users and Teams"><Table rows={[["Daniel Brooks", "admin"], ["Team backend", "write"], ["Tom Reed", "write"], ["Team platform", "read"]]} columns={[{ key: "w", header: "Who", render: (r) => r[0] }, { key: "r", header: "Role", render: (r) => <Chip>{r[1]}</Chip> }]} /></Box><Box title="Deploy keys" right="SSH keys for one Repository"><DeployKeysPanel owner={owner} repo={repo} /></Box></>}
           {section === "protection" && <Box title="Protection rules"><div className="list"><div><code>main</code><span className="hint">require Pull Request, 1 approval, signed commits, required check ci / test</span><span className="end"><Chip tone="bronze">matches main</Chip></span></div><div><code>release/*</code><span className="hint">no force push, no deletion</span><span className="end"><Chip tone="bronze">matches release/1.4</Chip></span></div></div></Box>}
           {section === "pipelines" && <Box title="Secrets and Variables"><Table rows={[["Secret", "DEPLOY_TOKEN", "updated 3 days ago"], ["Variable", "GO_VERSION", "1.23"]]} columns={[{ key: "k", header: "Kind", render: (r) => <Chip>{r[0]}</Chip> }, { key: "n", header: "Name", render: (r) => <code>{r[1]}</code> }, { key: "v", header: "Value", render: (r) => <span className="hint">{r[2]}</span> }]} /></Box>}
           {section === "mirrors" && <Box title="Mirrors"><div className="empty">No Mirrors yet. Add a push or pull Mirror to keep another remote in sync.</div></Box>}
