@@ -23,6 +23,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/http/gitsmart"
 	"github.com/0funct0ry/clawhammer/internal/http/web"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
+	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
@@ -38,7 +39,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	eng := gitengine.New(filepath.Join(cfg.Server.DataDir, "repos"), gitLimits(cfg))
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repo.New(st, eng, log), Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
+		Repos: repo.New(st, eng, log), Browse: browse.New(eng), Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,

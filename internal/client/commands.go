@@ -210,16 +210,20 @@ func fetchRepo(ctx context.Context, s *Session, slug string) (*RepoResponse, err
 	return &r, nil
 }
 
-// RepoView prints a Repository's description, default branch and last push. (`--web` arrives
-// with the code browser in M5; opening a browser would need to run a program, which the
-// binary never does, so it will print the URL instead.)
-func RepoView(ctx context.Context, hostFlag, slug string, w io.Writer, o output.Options) error {
+// RepoView prints a Repository's description, default branch and last push. With web it
+// prints the browser URL instead: opening a browser would need to run a program, which the
+// binary never does.
+func RepoView(ctx context.Context, hostFlag, slug string, web bool, w io.Writer, o output.Options) error {
 	s, err := Connect(hostFlag, false)
 	if err != nil {
 		return err
 	}
 	r, err := fetchRepo(ctx, s, slug)
 	if err != nil {
+		return err
+	}
+	if web {
+		_, err := fmt.Fprintln(w, strings.TrimSuffix(r.Clone.HTTP, ".git"))
 		return err
 	}
 	return output.Print(w, o, r, func(w io.Writer) {

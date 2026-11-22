@@ -20,9 +20,10 @@ var repoViewCmd = &cobra.Command{
 		if len(args) == 1 {
 			slug = args[0]
 		}
+		web, _ := f.GetBool("web")
 		asJSON, _ := f.GetBool("json")
 		jq, _ := f.GetString("jq")
-		return client.RepoView(cmd.Context(), host, slug, cmd.OutOrStdout(), output.Options{JSON: asJSON, JQ: jq})
+		return client.RepoView(cmd.Context(), host, slug, web, cmd.OutOrStdout(), output.Options{JSON: asJSON, JQ: jq})
 	},
 }
 
@@ -31,6 +32,7 @@ func init() {
 	f := repoViewCmd.Flags()
 	flagreg.String(f, "host", "clawhammer server to talk to")
 	flagreg.String(f, "repo", "Repository, owner/name")
+	flagreg.Bool(f, "web", "Print the browser URL instead of the details (the binary never launches a browser)")
 	flagreg.Bool(f, "json", "JSON output")
 	flagreg.String(f, "jq", "Filter JSON output with a jq expression")
 }

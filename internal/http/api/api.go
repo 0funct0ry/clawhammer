@@ -13,6 +13,7 @@ import (
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
+	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
@@ -27,6 +28,7 @@ type Deps struct {
 	Auth            *auth.Service
 	Principal       *principal.Service
 	Repos           *repo.Service
+	Browse          *browse.Service
 	Tokens          *token.Service
 	SSHKeys         *sshkey.Service
 	// SSH describes the built-in SSH server; nil when it is disabled.
@@ -120,6 +122,16 @@ func Register(r gin.IRouter, d *Deps) {
 	g.GET("/repos", d.optionalAuth(), d.listRepos)
 	g.GET("/repos/:owner/:name", d.optionalAuth(), d.getRepo)
 	g.GET("/repo-templates", d.repoTemplates)
+	rb := g.Group("/repos/:owner/:name", d.optionalAuth())
+	rb.GET("/tree/*rest", d.browseTree)
+	rb.GET("/blob/*rest", d.browseBlob)
+	rb.GET("/blame/*rest", d.browseBlame)
+	rb.GET("/files/*rest", d.browseFiles)
+	rb.GET("/commits", d.browseCommits)
+	rb.GET("/commits/:sha", d.browseCommit)
+	rb.GET("/compare/*range", d.browseCompare)
+	rb.GET("/refs/:kind", d.browseRefs)
+	r.GET("/:owner/:repo/raw/*rest", d.requireSetup(), d.optionalAuth(), d.raw)
 
 	a := g.Group("", d.requireAuth())
 	a.POST("/auth/sign-out", d.signOut)

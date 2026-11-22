@@ -60,8 +60,12 @@ func TestCLIClientFlow(t *testing.T) {
 		t.Fatal(err, out.String())
 	}
 	out.Reset()
-	if err := client.RepoView(ctx, "", "boss/atlas-api", &out, output.Options{JSON: true}); err != nil || !strings.Contains(out.String(), `"default_branch": "main"`) {
+	if err := client.RepoView(ctx, "", "boss/atlas-api", false, &out, output.Options{JSON: true}); err != nil || !strings.Contains(out.String(), `"default_branch": "main"`) {
 		t.Fatal(err, out.String())
+	}
+	out.Reset()
+	if err := client.RepoView(ctx, "", "boss/atlas-api", true, &out, output.Options{}); err != nil || strings.TrimSpace(out.String()) != strings.TrimSuffix(strings.TrimSpace(out.String()), ".git") || !strings.HasSuffix(strings.TrimSpace(out.String()), "/boss/atlas-api") {
+		t.Fatalf("--web must print the browser URL, got %q (%v)", out.String(), err)
 	}
 
 	dir := filepath.Join(t.TempDir(), "clone")

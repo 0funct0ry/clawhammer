@@ -23,6 +23,31 @@ type (
 	Hooks = transport.Hooks
 	// CommitInfo is a commit as recorded in commit_index.
 	CommitInfo = storage.CommitInfo
+	// Reader is the read-side handle on one repository (tree, blob, log, diff, blame).
+	Reader = storage.Repo
+	// Person is a commit author or committer.
+	Person = storage.Person
+	// CommitDetail is a commit with its message.
+	CommitDetail = storage.CommitDetail
+	// Ref is a branch or tag.
+	Ref = storage.Ref
+	// Entry is a directory entry.
+	Entry = storage.Entry
+	// BlobData is a file read with a size cap.
+	BlobData = storage.BlobData
+	// BlameLine is one blamed line.
+	BlameLine = storage.BlameLine
+	// FileDiff is one changed file between two commits.
+	FileDiff = storage.FileDiff
+	// DiffOptions tune Diff.
+	DiffOptions = storage.DiffOptions
+)
+
+// Read-side errors.
+var (
+	ErrRevNotFound  = storage.ErrRevNotFound
+	ErrPathNotFound = storage.ErrPathNotFound
+	ErrNotBlob      = storage.ErrNotBlob
 )
 
 // Service names.
@@ -109,3 +134,6 @@ func (e *Engine) DiskSize(ownerID, repoID string) int64 { return e.repo(ownerID,
 
 // SweepStale removes leftover quarantine directories (crash recovery).
 func (e *Engine) SweepStale(ownerID, repoID string) { e.repo(ownerID, repoID).SweepStale() }
+
+// Reader returns the read-side handle for a repository (code browser).
+func (e *Engine) Reader(ownerID, repoID string) *Reader { return e.repo(ownerID, repoID) }

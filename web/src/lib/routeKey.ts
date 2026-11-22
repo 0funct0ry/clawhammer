@@ -7,6 +7,6 @@ export function railKey(path: string): string {
   if (s[1] === "-" && s[2] === "agents") return "agents";
   if (s.length === 1) return "repo";
   const sec = s[2];
-  if (!sec || ["tree", "blob", "commits", "commit", "branches", "settings"].includes(sec)) return "repo";
+  if (!sec || ["tree", "blob", "blame", "commits", "commit", "compare", "branches", "tags", "settings"].includes(sec)) return "repo";
   return ({ issues: "issues", pulls: "pulls", runs: "runs", releases: "releases", leases: "leases" } as Record<string, string>)[sec] ?? "repo";
 }

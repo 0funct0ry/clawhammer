@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { CommandPalette, type Command } from "../components/CommandPalette";
 import { Toast } from "../components/Toast";
 import { toggleAgents, useShowAgents } from "../lib/agentFeatures";
+import { api } from "../lib/api";
+import { encodePath, repoApi, type RefDoc } from "../lib/browse";
 import { startRunStream } from "../lib/runStream";
 import { useTheme } from "../lib/useTheme";
 import { useNavigate, usePath } from "../router/hooks";
-import { BRANCHES, TREE, repoBase } from "../mock/data";
+import { BRANCHES, ORG, TREE, repoBase } from "../mock/data";
 import { NewOrgDialog } from "./NewOrgDialog";
 import { NewRepoDialog } from "./NewRepoDialog";
 import { Rail } from "./Rail";
@@ -14,6 +16,13 @@ import { TopBar } from "./TopBar";
 import { useKeyboard } from "./useKeyboard";
 
 type Mode = "palette" | "files" | "refs" | null;
+const TOP = new Set(["settings", "admin", "issues", "pulls", "runs", "agents", "leases", "setup", "sign-in", "register"]);
+
+/** `{owner, repo}` when the path is inside a Repository (`/{owner}/{repo}/…`), else null. */
+export function repoOf(path: string): { owner: string; repo: string } | null {
+  const s = path.split("/").filter(Boolean);
+  return s.length >= 2 && !TOP.has(s[0]) && s[1] !== "-" ? { owner: s[0], repo: s[1] } : null;
+}
 const GO: Record<string, [string, boolean?]> = {
   h: ["/"], i: [`${repoBase}/issues`], p: [`${repoBase}/pulls`], r: [`${repoBase}/runs`], c: [repoBase],
   a: ["/agents", true], l: [`${repoBase}/leases`, true],
@@ -33,13 +42,31 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [help, setHelp] = useState(false);
   const [create, setCreate] = useState(false);
   const [createOrg, setCreateOrg] = useState(false);
+  const [dyn, setDyn] = useState<Command[] | null>(null);
+  const ctx = repoOf(path);
   useEffect(() => { startRunStream(); }, []);
+  // The file finder and ref switcher read the real Repository you are inside (the demo Organization keeps its mock lists).
+  useEffect(() => {
+    setDyn(null);
+    if ((mode !== "files" && mode !== "refs") || !ctx || ctx.owner === ORG) return;
+    const b = `/${ctx.owner}/${ctx.repo}`;
+    let live = true;
+    if (mode === "files") {
+      api<{ files: string[] }>("GET", `${repoApi(ctx.owner, ctx.repo)}/files/`).then((r) => live && setDyn(r.files.map((f) => ({ id: f, group: "Files", label: f, run: () => navigate(`${b}/blob/HEAD/${encodePath(f)}`) })))).catch(() => live && setDyn([]));
+    } else {
+      Promise.all([api<{ items: RefDoc[] }>("GET", `${repoApi(ctx.owner, ctx.repo)}/refs/branches`), api<{ items: RefDoc[] }>("GET", `${repoApi(ctx.owner, ctx.repo)}/refs/tags`)])
+        .then(([br, tg]) => live && setDyn([...br.items.map((r) => ({ id: `b:${r.name}`, group: "Branches", label: r.name, run: () => navigate(`${b}/tree/${encodePath(r.name)}`) })), ...tg.items.map((r) => ({ id: `t:${r.name}`, group: "Tags", label: r.name, run: () => navigate(`${b}/tree/${encodePath(r.name)}`) }))]))
+        .catch(() => live && setDyn([]));
+    }
+    return () => { live = false; };
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = useCallback(() => { setMode(null); setHelp(false); }, []);
-  const go = (k: string) => { const t = GO[k]; if (t && (!t[1] || agents)) navigate(t[0]); };
+  const go = (k: string) => { if (k === "c" && ctx) { navigate(`/${ctx.owner}/${ctx.repo}`); return; } const t = GO[k]; if (t && (!t[1] || agents)) navigate(t[0]); };
 
   useKeyboard({ palette: () => setMode("palette"), help: () => setHelp(true), close, go, fileFinder: () => setMode("files"), refSwitcher: () => setMode("refs") }, path);
 
   const commands = useMemo<Command[]>(() => {
+    if ((mode === "files" || mode === "refs") && ctx && ctx.owner !== ORG) return dyn ?? [];
     if (mode === "files") return [...TREE.filter((t) => t[0] === "f").map((t) => ({ id: t[1], group: "Files on main", label: t[1], run: () => navigate(`${repoBase}/blob/${t[1]}`) })),
       { id: "backoff", group: "Files on main", label: "internal/retry/backoff.go", run: () => navigate(`${repoBase}/blob/internal/retry/backoff.go`) }];
     if (mode === "refs") return BRANCHES.map((b) => ({ id: b.name, group: "Branches", label: b.name, run: () => navigate(`${repoBase}/tree/${b.name}`) }));
@@ -68,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       { id: "keys", group: "Action", label: "Show keyboard shortcuts", hint: "?", run: () => setHelp(true) },
     ];
     return all.filter((c) => !c.agent || agents);
-  }, [mode, agents, navigate, toggleTheme]);
+  }, [mode, agents, navigate, toggleTheme, dyn, ctx?.owner]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="app">

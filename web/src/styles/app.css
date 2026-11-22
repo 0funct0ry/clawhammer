@@ -293,3 +293,9 @@ table.t tr[data-row].sel td{background:var(--blue-bg)}
 .tipw{position:relative;display:inline-flex}.tipw:hover .tip,.tipw:focus-within .tip{display:block}
 .nav.ghosted{cursor:default}
 .sheet{max-height:calc(100vh - 12vh - 16px);overflow:auto}
+.diff td.a{background:var(--add)}.diff td.d{background:var(--del)}
+.diff.split td:not(.ln){width:50%;max-width:0;overflow:hidden;text-overflow:ellipsis}
+.code .chroma{background:transparent}
+.md img{max-width:100%}
+.md table{border-collapse:collapse}.md th,.md td{border:1px solid var(--line);padding:4px 10px}
+.md a{color:var(--blue)}

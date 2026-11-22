@@ -1,0 +1,12 @@
+// Minimal typings for the few Node APIs the e2e specs use (the project has no @types/node).
+declare module "node:child_process" {
+  export function execFileSync(file: string, args: string[], opts?: { cwd?: string; env?: Record<string, string | undefined> }): unknown;
+}
+declare module "node:fs" {
+  export function mkdtempSync(prefix: string): string;
+  export function mkdirSync(path: string): void;
+  export function writeFileSync(path: string, data: string): void;
+}
+declare module "node:os" { export function tmpdir(): string }
+declare module "node:path" { export function join(...p: string[]): string }
+declare const process: { env: Record<string, string | undefined> };

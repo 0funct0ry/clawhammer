@@ -12,10 +12,12 @@ import { OwnerPage } from "./screens/OwnerPage";
 import { PullDetail } from "./screens/PullDetail";
 import { PullList } from "./screens/PullList";
 import { Releases } from "./screens/Releases";
+import { RepoBlame } from "./screens/RepoBlame";
 import { RepoBlob } from "./screens/RepoBlob";
 import { RepoBranches } from "./screens/RepoBranches";
 import { RepoCode } from "./screens/RepoCode";
 import { RepoCommit } from "./screens/RepoCommit";
+import { RepoCompare } from "./screens/RepoCompare";
 import { RepoCommits } from "./screens/RepoCommits";
 import { RepoSettings } from "./screens/RepoSettings";
 import { RunDetail } from "./screens/RunDetail";
@@ -48,11 +50,15 @@ export const routes: Route[] = [
   { pattern: "/:owner/-/agents/:slug", render: (p) => <AgentProfile owner={p.owner} slug={p.slug} /> },
   { pattern: "/:owner", render: (p) => <OwnerPage owner={p.owner} /> },
   { pattern: "/:owner/:repo", render: (p) => <RepoCode {...o(p)} /> },
-  { pattern: "/:owner/:repo/tree/*", render: (p) => <RepoCode {...o(p)} /> },
-  { pattern: "/:owner/:repo/blob/*", render: (p) => <RepoBlob {...o(p)} path={p["*"]} /> },
+  { pattern: "/:owner/:repo/tree/*", render: (p) => <RepoCode {...o(p)} rest={p["*"]} /> },
+  { pattern: "/:owner/:repo/blob/*", render: (p) => <RepoBlob {...o(p)} rest={p["*"]} /> },
+  { pattern: "/:owner/:repo/blame/*", render: (p) => <RepoBlame {...o(p)} rest={p["*"]} /> },
   { pattern: "/:owner/:repo/commits", render: (p) => <RepoCommits {...o(p)} /> },
+  { pattern: "/:owner/:repo/commits/*", render: (p) => <RepoCommits {...o(p)} rest={p["*"]} /> },
   { pattern: "/:owner/:repo/commit/:sha", render: (p) => <RepoCommit {...o(p)} sha={p.sha} /> },
+  { pattern: "/:owner/:repo/compare/*", render: (p) => <RepoCompare {...o(p)} range={p["*"]} /> },
   { pattern: "/:owner/:repo/branches", render: (p) => <RepoBranches {...o(p)} /> },
+  { pattern: "/:owner/:repo/tags", render: (p) => <RepoBranches {...o(p)} kind="tags" /> },
   { pattern: "/:owner/:repo/issues", render: (p) => <IssueList {...o(p)} /> },
   { pattern: "/:owner/:repo/issues/:n", render: (p) => <IssueDetail {...o(p)} n={Number(p.n)} /> },
   { pattern: "/:owner/:repo/pulls", render: (p) => <PullList {...o(p)} /> },
