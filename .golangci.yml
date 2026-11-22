@@ -8,6 +8,7 @@ linters-settings:
         list-mode: lax
         files:
           - "!**/internal/runner/executor/shell/**"
+          - "!$test"
         deny:
           - pkg: os/exec
             desc: os/exec is allowed only in internal/runner/executor/shell

@@ -1,0 +1,179 @@
+// Package gitsmart is the smart HTTP adapter over the built-in Git engine
+// (SPEC §7.3): /{owner}/{repo}.git/info/refs, git-upload-pack, git-receive-pack.
+// Basic auth carries a Personal Access Token as the password; public
+// Repositories can be read anonymously. Dumb HTTP is not supported.
+package gitsmart
+
+import (
+	"compress/gzip"
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/0funct0ry/clawhammer/internal/domain"
+	"github.com/0funct0ry/clawhammer/internal/gitengine"
+	"github.com/0funct0ry/clawhammer/internal/service/repo"
+	"github.com/0funct0ry/clawhammer/internal/service/token"
+	"github.com/0funct0ry/clawhammer/internal/store"
+)
+
+// Handler serves Git over HTTP.
+type Handler struct {
+	Repos  *repo.Service
+	Tokens *token.Service
+	Engine *gitengine.Engine
+	Log    *slog.Logger
+	// Ready reports whether first-run setup has completed; until then Git is 503.
+	Ready func(c *gin.Context) bool
+}
+
+// Register mounts the three Git endpoints.
+func (h *Handler) Register(r gin.IRouter) {
+	r.GET("/:owner/:repo/info/refs", h.infoRefs)
+	r.POST("/:owner/:repo/git-upload-pack", func(c *gin.Context) { h.rpc(c, gitengine.UploadPackService) })
+	r.POST("/:owner/:repo/git-receive-pack", func(c *gin.Context) { h.rpc(c, gitengine.ReceivePackService) })
+}
+
+func noCache(c *gin.Context) {
+	c.Header("Cache-Control", "no-cache, max-age=0, must-revalidate")
+	c.Header("Pragma", "no-cache")
+	c.Header("Expires", "Fri, 01 Jan 1980 00:00:00 GMT")
+}
+
+func (h *Handler) challenge(c *gin.Context) {
+	c.Header("WWW-Authenticate", `Basic realm="clawhammer"`)
+	c.String(http.StatusUnauthorized, "authentication required: use a Personal Access Token as the password\n")
+	c.Abort()
+}
+
+func (h *Handler) refuse(c *gin.Context, status int, msg string) {
+	c.String(status, msg+"\n")
+	c.Abort()
+}
+
+// authorize resolves the Repository and the caller and applies M3's permission check
+// (the full effective-permission function arrives in M6). It returns nil after
+// writing the response when access is refused.
+func (h *Handler) authorize(c *gin.Context, write bool) (*domain.Repo, *store.UserRow) {
+	if h.Ready != nil && !h.Ready(c) {
+		h.refuse(c, http.StatusServiceUnavailable, "clawhammer has not been set up yet")
+		return nil, nil
+	}
+	name := c.Param("repo")
+	if !strings.HasSuffix(name, ".git") {
+		h.refuse(c, http.StatusNotFound, "not found")
+		return nil, nil
+	}
+	name = strings.TrimSuffix(name, ".git")
+
+	var user *store.UserRow
+	var tok *domain.Token
+	secret := ""
+	if _, pass, ok := c.Request.BasicAuth(); ok {
+		secret = pass
+	} else if b := c.GetHeader("Authorization"); strings.HasPrefix(b, "Bearer ") {
+		secret = strings.TrimSpace(strings.TrimPrefix(b, "Bearer "))
+	}
+	if secret != "" {
+		var err error
+		if tok, user, err = h.Tokens.Authenticate(c.Request.Context(), secret); err != nil {
+			h.challenge(c)
+			return nil, nil
+		}
+	}
+
+	r, err := h.Repos.Resolve(c.Request.Context(), c.Param("owner"), name)
+	if user == nil {
+		// Anonymous: only reads of public Repositories pass. Everything else gets a
+		// credentials challenge, so a private Repository looks the same as a missing one.
+		if err != nil || write || r.Visibility != domain.VisPublic {
+			h.challenge(c)
+			return nil, nil
+		}
+		return r, nil
+	}
+	if err != nil || !repo.Can(user, r, repo.Read) {
+		h.refuse(c, http.StatusNotFound, "repository not found")
+		return nil, nil
+	}
+	scope := domain.ScopeRepoRead
+	if write {
+		scope = domain.ScopeRepoWrite
+	}
+	if !tok.HasScope(scope) || !tok.AllowsRepo(r.ID) {
+		h.refuse(c, http.StatusForbidden, "this token needs the "+scope+" scope for this Repository")
+		return nil, nil
+	}
+	if write {
+		if r.IsArchived {
+			h.refuse(c, http.StatusForbidden, "this Repository is archived and read-only")
+			return nil, nil
+		}
+		if !repo.Can(user, r, repo.Write) {
+			h.refuse(c, http.StatusForbidden, "you do not have write access to this Repository")
+			return nil, nil
+		}
+	}
+	return r, user
+}
+
+func (h *Handler) infoRefs(c *gin.Context) {
+	svc := c.Query("service")
+	if svc != gitengine.UploadPackService && svc != gitengine.ReceivePackService {
+		h.refuse(c, http.StatusForbidden, "dumb HTTP is not supported; use a Git client with smart HTTP")
+		return
+	}
+	r, _ := h.authorize(c, svc == gitengine.ReceivePackService)
+	if r == nil {
+		return
+	}
+	noCache(c)
+	c.Header("Content-Type", "application/x-"+svc+"-advertisement")
+	if err := h.Engine.Advertise(c.Request.Context(), r.OwnerID, r.ID, svc, c.GetHeader("Git-Protocol"), c.Writer); err != nil {
+		h.fail(c, "advertise", err)
+	}
+}
+
+func (h *Handler) rpc(c *gin.Context, svc string) {
+	r, user := h.authorize(c, svc == gitengine.ReceivePackService)
+	if r == nil {
+		return
+	}
+	var body io.Reader = c.Request.Body
+	if strings.EqualFold(c.GetHeader("Content-Encoding"), "gzip") {
+		z, err := gzip.NewReader(body)
+		if err != nil {
+			h.refuse(c, http.StatusBadRequest, "invalid gzip body")
+			return
+		}
+		defer z.Close()
+		body = z
+	}
+	noCache(c)
+	c.Header("Content-Type", "application/x-"+svc+"-result")
+	ctx := c.Request.Context()
+	var err error
+	if svc == gitengine.UploadPackService {
+		err = h.Engine.UploadPack(ctx, r.OwnerID, r.ID, c.GetHeader("Git-Protocol"), body, c.Writer)
+	} else {
+		err = h.Engine.ReceivePack(ctx, r.OwnerID, r.ID, body, c.Writer, gitengine.Hooks{
+			After: func(ctx context.Context, cmds []gitengine.Command) { h.Repos.PushAccepted(ctx, r, user.ID, cmds) },
+		})
+	}
+	if err != nil {
+		h.fail(c, svc, err)
+	}
+}
+
+func (h *Handler) fail(c *gin.Context, what string, err error) {
+	if h.Log != nil {
+		h.Log.Warn("git request failed", "op", what, "path", c.Request.URL.Path, "err", err)
+	}
+	if !c.Writer.Written() {
+		c.String(http.StatusInternalServerError, "internal error\n")
+	}
+}

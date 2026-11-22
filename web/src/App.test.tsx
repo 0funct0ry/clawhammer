@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { mockFetch } from "./test-utils/mockFetch";
 import { App } from "./App";
 import { Router } from "./router/Router";
@@ -30,13 +30,14 @@ function visit(p: string) {
   return render(<Router><App /></Router>);
 }
 
-beforeEach(() => { signInAs(); });
+beforeEach(() => { signInAs(); mockFetch({}); });
 
 describe("with agent features on (mockup default)", () => {
-  it.each([...pages, ...agentPages])("%s shows %s", (p, text) => {
+  it.each([...pages, ...agentPages])("%s shows %s", async (p, text) => {
     setShowAgents(true);
     const { unmount } = visit(p);
-    expect(document.body.textContent).toContain(text);
+    // The Repository home first asks the API whether this is a real Repository, then falls back to the mock page.
+    await waitFor(() => expect(document.body.textContent).toContain(text));
     unmount();
   });
 });

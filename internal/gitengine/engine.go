@@ -1,0 +1,96 @@
+package gitengine
+
+import (
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/0funct0ry/clawhammer/internal/gitengine/storage"
+	"github.com/0funct0ry/clawhammer/internal/gitengine/transport"
+)
+
+// Re-exported pipeline types so callers never import the subpackages' go-git surface.
+type (
+	// Limits are the git.* push limits.
+	Limits = transport.Limits
+	// Command is one ref update in a push.
+	Command = transport.Command
+	// Denial is a policy refusal rendered to the pusher.
+	Denial = transport.Denial
+	// Hooks are the receive-pack pipeline's evaluate and after-accept callbacks.
+	Hooks = transport.Hooks
+	// CommitInfo is a commit as recorded in commit_index.
+	CommitInfo = storage.CommitInfo
+)
+
+// Service names.
+const (
+	UploadPackService  = transport.UploadPackService
+	ReceivePackService = transport.ReceivePackService
+)
+
+// ErrPushTooLarge is returned when a push exceeds Limits.MaxPushSize.
+var ErrPushTooLarge = transport.ErrPushTooLarge
+
+// Engine owns the bare repositories under <data>/repos.
+type Engine struct {
+	root   string
+	limits Limits
+	locker storage.Locker
+}
+
+// New returns an Engine rooted at root (normally <data_dir>/repos).
+func New(root string, limits Limits) *Engine { return &Engine{root: root, limits: limits} }
+
+func (e *Engine) repo(ownerID, repoID string) *storage.Repo {
+	// Repositories are resolved by ID from the database, never from user-supplied paths (§21.1).
+	return e.locker.Open(filepath.Join(e.root, ownerID, repoID+".git"))
+}
+
+// Init creates an empty bare repository with HEAD on defaultBranch.
+func (e *Engine) Init(ownerID, repoID, defaultBranch string) error {
+	return storage.Init(e.repo(ownerID, repoID).Path, defaultBranch)
+}
+
+// Seed creates the first commit on branch from flat files and returns its SHA.
+func (e *Engine) Seed(ownerID, repoID, branch string, files map[string]string, name, email, message string, when time.Time) (string, error) {
+	return e.repo(ownerID, repoID).Seed(branch, files, name, email, message, when)
+}
+
+// SetHead points HEAD at a branch.
+func (e *Engine) SetHead(ownerID, repoID, branch string) error {
+	return e.repo(ownerID, repoID).SetHead(branch)
+}
+
+// Remove deletes a repository from disk.
+func (e *Engine) Remove(ownerID, repoID string) error {
+	return os.RemoveAll(e.repo(ownerID, repoID).Path)
+}
+
+// Advertise writes the smart-HTTP advertisement for service.
+func (e *Engine) Advertise(ctx context.Context, ownerID, repoID, service, gitProtocol string, w io.Writer) error {
+	return transport.Advertise(ctx, e.repo(ownerID, repoID), service, gitProtocol, w)
+}
+
+// UploadPack serves a fetch/clone request.
+func (e *Engine) UploadPack(ctx context.Context, ownerID, repoID, gitProtocol string, r io.Reader, w io.Writer) error {
+	return transport.UploadPack(ctx, e.repo(ownerID, repoID), gitProtocol, r, w)
+}
+
+// ReceivePack runs the receive-pack pipeline for a push.
+func (e *Engine) ReceivePack(ctx context.Context, ownerID, repoID string, r io.Reader, w io.Writer, h Hooks) error {
+	return transport.ReceivePack(ctx, e.repo(ownerID, repoID), r, w, e.limits, h)
+}
+
+// NewCommits lists unindexed commits reachable from tips, parents first.
+func (e *Engine) NewCommits(ownerID, repoID string, tips []string, known func(string) (int, bool)) ([]CommitInfo, error) {
+	return e.repo(ownerID, repoID).NewCommits(tips, known)
+}
+
+// DiskSize returns the repository's size on disk in bytes.
+func (e *Engine) DiskSize(ownerID, repoID string) int64 { return e.repo(ownerID, repoID).DiskSize() }
+
+// SweepStale removes leftover quarantine directories (crash recovery).
+func (e *Engine) SweepStale(ownerID, repoID string) { e.repo(ownerID, repoID).SweepStale() }

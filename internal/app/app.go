@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -17,10 +18,14 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/0funct0ry/clawhammer/internal/config"
+	"github.com/0funct0ry/clawhammer/internal/gitengine"
 	"github.com/0funct0ry/clawhammer/internal/http/api"
+	"github.com/0funct0ry/clawhammer/internal/http/gitsmart"
 	"github.com/0funct0ry/clawhammer/internal/http/web"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
+	"github.com/0funct0ry/clawhammer/internal/service/repo"
+	"github.com/0funct0ry/clawhammer/internal/service/token"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
@@ -29,8 +34,10 @@ type BuildInfo struct{ Version, Commit string }
 
 // NewDeps builds the handler dependencies on an open store.
 func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logger) *api.Deps {
+	eng := gitengine.New(filepath.Join(cfg.Server.DataDir, "repos"), gitLimits(cfg))
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
+		Repos: repo.New(st, eng, log), Tokens: token.New(st), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -46,8 +53,17 @@ func NewRouter(deps *api.Deps, trustedProxies []string, ui fs.FS) *gin.Engine {
 	_ = r.SetTrustedProxies(trustedProxies) // nil: trust no proxy header
 	r.Use(gin.Recovery(), web.SecurityHeaders())
 	api.Register(r, deps)
+	(&gitsmart.Handler{Repos: deps.Repos, Tokens: deps.Tokens, Engine: deps.Repos.Engine, Log: deps.Log,
+		Ready: func(c *gin.Context) bool { ok, _ := deps.Principal.SetupComplete(c.Request.Context()); return ok }}).Register(r)
 	web.Register(r, ui)
 	return r
+}
+
+// gitLimits converts the git.* config into engine limits.
+func gitLimits(cfg *config.Config) gitengine.Limits {
+	push, _ := config.ParseSize(cfg.Git.MaxPushSize)
+	obj, _ := config.ParseSize(cfg.Git.MaxObjectSize)
+	return gitengine.Limits{MaxPushSize: push, MaxObjects: int64(cfg.Git.MaxObjects), MaxObjectSize: obj}
 }
 
 // NewLogger builds the slog logger for cfg.

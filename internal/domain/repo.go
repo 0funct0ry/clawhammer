@@ -1,0 +1,109 @@
+package domain
+
+import (
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Repository visibilities (SPEC §6.3). "internal" arrives in M6.
+const (
+	VisPublic   = "public"
+	VisInternal = "internal"
+	VisPrivate  = "private"
+)
+
+// Owner kinds of a Repository.
+const (
+	OwnerUser = "user"
+	OwnerOrg  = "org"
+)
+
+// Repo is a Repository row joined with its Owner's slug.
+type Repo struct {
+	ID            string     `json:"id"`
+	OwnerKind     string     `json:"owner_kind"`
+	OwnerID       string     `json:"owner_id"`
+	Owner         string     `json:"owner"`
+	Name          string     `json:"name"`
+	Description   string     `json:"description"`
+	Visibility    string     `json:"visibility"`
+	DefaultBranch string     `json:"default_branch"`
+	IsArchived    bool       `json:"is_archived"`
+	IsTemplate    bool       `json:"is_template"`
+	SizeBytes     int64      `json:"size_bytes"`
+	Empty         bool       `json:"empty"`
+	PushedAt      *time.Time `json:"pushed_at"`
+	CreatedAt     time.Time  `json:"created_at"`
+}
+
+var repoNameRE = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}$`)
+
+// ValidateRepoName checks Repository naming rules.
+func ValidateRepoName(n string) error {
+	if !repoNameRE.MatchString(n) || n == "." || n == ".." || strings.HasSuffix(strings.ToLower(n), ".git") || strings.HasPrefix(n, ".") {
+		return Err(ErrInvalid, "repo.invalid_name", "Repository names use letters, digits, '.', '-' and '_' (up to 100 chars), cannot start with '.' or end in .git")
+	}
+	return nil
+}
+
+// Token kinds and PAT scopes (SPEC §6.4).
+const (
+	TokenPAT = "pat"
+
+	ScopeRepoRead     = "repo:read"
+	ScopeRepoWrite    = "repo:write"
+	ScopeRepoAdmin    = "repo:admin"
+	ScopeIssuesWrite  = "issues:write"
+	ScopePipelines    = "pipelines:write"
+	ScopeSecretsWrite = "secrets:write"
+	ScopeOrgAdmin     = "org:admin"
+	ScopeAdmin        = "admin"
+	ScopeMCP          = "mcp"
+)
+
+// AllScopes lists every PAT scope in display order.
+var AllScopes = []string{ScopeRepoRead, ScopeRepoWrite, ScopeRepoAdmin, ScopeIssuesWrite, ScopePipelines, ScopeSecretsWrite, ScopeOrgAdmin, ScopeAdmin, ScopeMCP}
+
+// Token is a stored credential (never includes the secret).
+type Token struct {
+	ID          string     `json:"id"`
+	PrincipalID string     `json:"-"`
+	Kind        string     `json:"kind"`
+	Name        string     `json:"name"`
+	Prefix      string     `json:"prefix"`
+	Scopes      []string   `json:"scopes"`
+	RepoIDs     []string   `json:"repo_ids"`
+	ExpiresAt   *time.Time `json:"expires_at"`
+	LastUsedAt  *time.Time `json:"last_used_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+// HasScope reports whether the token grants scope (repo:admin implies write and read; repo:write implies read).
+func (t *Token) HasScope(scope string) bool {
+	for _, s := range t.Scopes {
+		if s == scope || s == ScopeAdmin {
+			return true
+		}
+		if scope == ScopeRepoRead && (s == ScopeRepoWrite || s == ScopeRepoAdmin) {
+			return true
+		}
+		if scope == ScopeRepoWrite && s == ScopeRepoAdmin {
+			return true
+		}
+	}
+	return false
+}
+
+// AllowsRepo reports whether the token may be used on the Repository.
+func (t *Token) AllowsRepo(repoID string) bool {
+	if len(t.RepoIDs) == 0 {
+		return true
+	}
+	for _, id := range t.RepoIDs {
+		if id == repoID {
+			return true
+		}
+	}
+	return false
+}

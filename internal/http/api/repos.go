@@ -1,0 +1,183 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/0funct0ry/clawhammer/internal/domain"
+	"github.com/0funct0ry/clawhammer/internal/service/repo"
+	"github.com/0funct0ry/clawhammer/internal/store"
+)
+
+func actor(c *gin.Context) *store.UserRow {
+	if s := session(c); s != nil {
+		return s.User
+	}
+	return nil
+}
+
+// cloneURLs builds the clone URLs shown in the UI and CLI.
+func (d *Deps) cloneURLs(c *gin.Context, r *domain.Repo) gin.H {
+	base := d.ServerURL
+	if v := d.Principal.PublicURL(c.Request.Context()); v != "" {
+		base = v
+	}
+	if base == "" {
+		scheme := "http"
+		if c.Request.TLS != nil {
+			scheme = "https"
+		}
+		base = scheme + "://" + c.Request.Host
+	}
+	return gin.H{"http": strings.TrimRight(base, "/") + "/" + r.Owner + "/" + r.Name + ".git"}
+}
+
+func (d *Deps) repoJSON(c *gin.Context, r *domain.Repo) gin.H {
+	return gin.H{"repo": r, "clone": d.cloneURLs(c, r)}
+}
+
+type createRepoReq struct {
+	Owner         string `json:"owner"`
+	Name          string `json:"name"`
+	Description   string `json:"description"`
+	Visibility    string `json:"visibility"`
+	DefaultBranch string `json:"default_branch"`
+	Readme        bool   `json:"readme"`
+	Gitignore     string `json:"gitignore"`
+	License       string `json:"license"`
+	AgentsMD      bool   `json:"agents_md"`
+}
+
+func (d *Deps) createRepo(c *gin.Context) {
+	var req createRepoReq
+	if c.ShouldBindJSON(&req) != nil {
+		bad(c)
+		return
+	}
+	if !scopeOK(c, domain.ScopeRepoWrite, "") {
+		return
+	}
+	r, err := d.Repos.Create(c.Request.Context(), actor(c), repo.CreateParams{Owner: req.Owner, Name: req.Name,
+		Description: req.Description, Visibility: req.Visibility, DefaultBranch: req.DefaultBranch, Readme: req.Readme,
+		Gitignore: req.Gitignore, License: req.License, AgentsMD: req.AgentsMD})
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, d.repoJSON(c, r))
+}
+
+func (d *Deps) listRepos(c *gin.Context) {
+	owner := c.Query("owner")
+	a := actor(c)
+	if owner == "" {
+		if a == nil {
+			Problem(c, http.StatusUnauthorized, "auth.required", "Sign in required", "pass ?owner= or sign in")
+			return
+		}
+		owner = a.Username
+	}
+	if !scopeOK(c, domain.ScopeRepoRead, "") {
+		return
+	}
+	rs, err := d.Repos.ListByOwner(c.Request.Context(), a, owner)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	if rs == nil {
+		rs = []*domain.Repo{}
+	}
+	c.JSON(http.StatusOK, gin.H{"repos": rs})
+}
+
+func (d *Deps) getRepo(c *gin.Context) {
+	r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	if !scopeOK(c, domain.ScopeRepoRead, r.ID) {
+		return
+	}
+	c.JSON(http.StatusOK, d.repoJSON(c, r))
+}
+
+type updateRepoReq struct {
+	Description   *string `json:"description"`
+	DefaultBranch *string `json:"default_branch"`
+	Visibility    *string `json:"visibility"`
+}
+
+func (d *Deps) updateRepo(c *gin.Context) {
+	var req updateRepoReq
+	if c.ShouldBindJSON(&req) != nil {
+		bad(c)
+		return
+	}
+	r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	if !scopeOK(c, domain.ScopeRepoAdmin, r.ID) {
+		return
+	}
+	r, err = d.Repos.Update(c.Request.Context(), actor(c), r, req.Description, req.DefaultBranch, req.Visibility)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, d.repoJSON(c, r))
+}
+
+func (d *Deps) repoTemplates(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"gitignore": repo.GitignoreNames(), "license": repo.LicenseNames()})
+}
+
+// ---- tokens ----
+
+func (d *Deps) listTokens(c *gin.Context) {
+	ts, err := d.Tokens.List(c.Request.Context(), actor(c).ID)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	if ts == nil {
+		ts = []*domain.Token{}
+	}
+	c.JSON(http.StatusOK, gin.H{"tokens": ts, "scopes": domain.AllScopes})
+}
+
+type createTokenReq struct {
+	Name      string     `json:"name"`
+	Scopes    []string   `json:"scopes"`
+	RepoIDs   []string   `json:"repo_ids"`
+	ExpiresAt *time.Time `json:"expires_at"`
+}
+
+func (d *Deps) createToken(c *gin.Context) {
+	var req createTokenReq
+	if c.ShouldBindJSON(&req) != nil {
+		bad(c)
+		return
+	}
+	t, secret, err := d.Tokens.Create(c.Request.Context(), actor(c).ID, req.Name, req.Scopes, req.RepoIDs, req.ExpiresAt)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	// The secret is shown exactly once.
+	c.JSON(http.StatusCreated, gin.H{"token": t, "secret": secret})
+}
+
+func (d *Deps) revokeToken(c *gin.Context) {
+	if err := d.Tokens.Revoke(c.Request.Context(), actor(c).ID, c.Param("id")); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}

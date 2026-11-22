@@ -1,0 +1,280 @@
+// Package repo is the Repository service: creation, lookup, access and the
+// bookkeeping after an accepted push (SPEC §6, §7).
+package repo
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/0funct0ry/clawhammer/internal/domain"
+	"github.com/0funct0ry/clawhammer/internal/gitengine"
+	"github.com/0funct0ry/clawhammer/internal/store"
+)
+
+// Actions checked by Can.
+const (
+	Read  = "read"
+	Write = "write"
+	Admin = "admin"
+)
+
+// Service manages Repositories.
+type Service struct {
+	Store  *store.Store
+	Engine *gitengine.Engine
+	Now    func() time.Time
+	Log    *slog.Logger
+}
+
+// New returns a Repository service.
+func New(st *store.Store, e *gitengine.Engine, log *slog.Logger) *Service {
+	return &Service{Store: st, Engine: e, Now: time.Now, Log: log}
+}
+
+// CreateParams are the inputs of Create.
+type CreateParams struct {
+	Owner         string // slug; empty means the actor's personal account
+	Name          string
+	Description   string
+	Visibility    string // public | private
+	DefaultBranch string
+	Readme        bool
+	Gitignore     string
+	License       string
+	AgentsMD      bool
+}
+
+// Can implements the M3 slice of the effective-permission function (SPEC §6.5): the owner of a
+// personal account has every right; anyone may read a public Repository. The full matrix
+// (Organizations, Teams, collaborators, internal, token scopes) arrives in M6.
+func Can(actor *store.UserRow, r *domain.Repo, action string) bool {
+	if actor != nil && actor.DisabledAt == nil && r.OwnerKind == domain.OwnerUser && r.OwnerID == actor.ID {
+		return true
+	}
+	return action == Read && r.Visibility == domain.VisPublic
+}
+
+// Create makes a Repository in the actor's personal account and initialises its bare repository,
+// optionally with a first commit holding README, .gitignore, license and AGENTS.md.
+func (s *Service) Create(ctx context.Context, actor *store.UserRow, p CreateParams) (*domain.Repo, error) {
+	owner := strings.ToLower(strings.TrimSpace(p.Owner))
+	if owner == "" {
+		owner = actor.Username
+	}
+	if owner != actor.Username {
+		return nil, domain.Err(domain.ErrDenied, "repo.owner_denied", "you can only create Repositories in your own account")
+	}
+	if err := domain.ValidateRepoName(p.Name); err != nil {
+		return nil, err
+	}
+	switch p.Visibility {
+	case "":
+		p.Visibility = domain.VisPrivate
+	case domain.VisPublic, domain.VisPrivate:
+	case domain.VisInternal:
+		return nil, domain.Err(domain.ErrInvalid, "repo.visibility_unavailable", "internal visibility needs an Organization")
+	default:
+		return nil, domain.Err(domain.ErrInvalid, "repo.visibility", "visibility must be public or private")
+	}
+	branch := p.DefaultBranch
+	if branch == "" {
+		branch = "main"
+	}
+	if !validBranch(branch) {
+		return nil, domain.Err(domain.ErrInvalid, "repo.branch", "invalid default branch name")
+	}
+	files := map[string]string{}
+	if p.Readme {
+		files["README.md"] = readmeText(p.Name, p.Description)
+	}
+	if p.Gitignore != "" {
+		g, ok := gitignoreTemplates[strings.ToLower(p.Gitignore)]
+		if !ok {
+			return nil, domain.Err(domain.ErrInvalid, "repo.gitignore", "unknown .gitignore template")
+		}
+		files[".gitignore"] = g
+	}
+	now := s.Now()
+	if p.License != "" {
+		holder := actor.DisplayName
+		if holder == "" {
+			holder = actor.Username
+		}
+		t, ok := licenseText(p.License, holder, now.Year())
+		if !ok {
+			return nil, domain.Err(domain.ErrInvalid, "repo.license", "unknown license template")
+		}
+		files["LICENSE"] = t
+	}
+	if p.AgentsMD {
+		files["AGENTS.md"] = agentsMDStub
+	}
+
+	r := &domain.Repo{ID: domain.NewID(), OwnerKind: domain.OwnerUser, OwnerID: actor.ID, Name: p.Name,
+		Description: strings.TrimSpace(p.Description), Visibility: p.Visibility, DefaultBranch: branch}
+	if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.CreateRepo(ctx, r, now) }); err != nil {
+		return nil, err
+	}
+	fail := func(err error) (*domain.Repo, error) {
+		_ = s.Engine.Remove(r.OwnerID, r.ID)
+		_ = s.Store.Tx(ctx, func(q *store.Q) error { return q.DeleteRepoHard(ctx, r.ID) })
+		return nil, err
+	}
+	if err := s.Engine.Init(r.OwnerID, r.ID, branch); err != nil {
+		return fail(err)
+	}
+	if len(files) > 0 {
+		email := actor.Email
+		sha, err := s.Engine.Seed(r.OwnerID, r.ID, branch, files, displayOr(actor), email, "Initial commit", now)
+		if err != nil {
+			return fail(err)
+		}
+		if err := s.index(ctx, r, []string{sha}); err != nil {
+			return fail(err)
+		}
+		if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.MarkPushed(ctx, r.ID, s.Engine.DiskSize(r.OwnerID, r.ID), now) }); err != nil {
+			return fail(err)
+		}
+	}
+	return s.Store.Q().RepoByID(ctx, r.ID)
+}
+
+func displayOr(u *store.UserRow) string {
+	if u.DisplayName != "" {
+		return u.DisplayName
+	}
+	return u.Username
+}
+
+func validBranch(b string) bool {
+	if b == "" || len(b) > 100 || strings.HasPrefix(b, "-") || strings.HasPrefix(b, "/") || strings.HasSuffix(b, "/") ||
+		strings.HasSuffix(b, ".") || strings.HasSuffix(b, ".lock") || strings.Contains(b, "..") || strings.Contains(b, "//") ||
+		strings.Contains(b, "@{") {
+		return false
+	}
+	for _, c := range b {
+		if c < 0x21 || c == 0x7f || strings.ContainsRune("~^:?*[\\", c) {
+			return false
+		}
+	}
+	return true
+}
+
+// Get returns the Repository if the actor (nil for anonymous) may read it. Repositories
+// the actor cannot read are reported as not found so existence is not leaked.
+func (s *Service) Get(ctx context.Context, actor *store.UserRow, owner, name string) (*domain.Repo, error) {
+	r, err := s.Store.Q().RepoByPath(ctx, strings.ToLower(owner), name)
+	if err != nil || !Can(actor, r, Read) {
+		return nil, domain.Err(domain.ErrNotFound, "repo.not_found", "repository not found")
+	}
+	return r, nil
+}
+
+// Resolve loads a Repository without checking access (the caller decides how to answer).
+func (s *Service) Resolve(ctx context.Context, owner, name string) (*domain.Repo, error) {
+	return s.Store.Q().RepoByPath(ctx, strings.ToLower(owner), name)
+}
+
+// ListByOwner lists the Repositories of a user slug that the actor may see.
+func (s *Service) ListByOwner(ctx context.Context, actor *store.UserRow, owner string) ([]*domain.Repo, error) {
+	q := s.Store.Q()
+	u, err := q.UserByUsername(ctx, strings.ToLower(owner))
+	if err != nil {
+		return nil, err
+	}
+	all, err := q.ListReposByOwner(ctx, u.ID, false, 500)
+	if err != nil {
+		return nil, err
+	}
+	out := all[:0]
+	for _, r := range all {
+		if Can(actor, r, Read) {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+// Update changes description, default branch and visibility.
+func (s *Service) Update(ctx context.Context, actor *store.UserRow, r *domain.Repo, description, branch, visibility *string) (*domain.Repo, error) {
+	if !Can(actor, r, Admin) {
+		return nil, domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
+	}
+	d, b, v := r.Description, r.DefaultBranch, r.Visibility
+	if description != nil {
+		d = strings.TrimSpace(*description)
+	}
+	if branch != nil {
+		if !validBranch(*branch) {
+			return nil, domain.Err(domain.ErrInvalid, "repo.branch", "invalid default branch name")
+		}
+		b = *branch
+	}
+	if visibility != nil {
+		if *visibility != domain.VisPublic && *visibility != domain.VisPrivate {
+			return nil, domain.Err(domain.ErrInvalid, "repo.visibility", "visibility must be public or private")
+		}
+		v = *visibility
+	}
+	if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.UpdateRepo(ctx, r.ID, d, b, v, s.Now()) }); err != nil {
+		return nil, err
+	}
+	if b != r.DefaultBranch {
+		if err := s.Engine.SetHead(r.OwnerID, r.ID, b); err != nil {
+			return nil, err
+		}
+	}
+	return s.Store.Q().RepoByID(ctx, r.ID)
+}
+
+// index records unindexed commits reachable from tips in commit_index.
+func (s *Service) index(ctx context.Context, r *domain.Repo, tips []string) error {
+	q := s.Store.Q()
+	commits, err := s.Engine.NewCommits(r.OwnerID, r.ID, tips, func(sha string) (int, bool) {
+		g, ok, err := q.CommitGeneration(ctx, r.ID, sha)
+		return g, ok && err == nil
+	})
+	if err != nil {
+		return err
+	}
+	return s.Store.Tx(ctx, func(q *store.Q) error {
+		for _, c := range commits {
+			if err := q.UpsertCommit(ctx, r.ID, store.CommitRow{SHA: c.SHA, Parents: strings.Join(c.Parents, " "), Generation: c.Generation, CommittedAt: c.CommittedAt}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// PushAccepted runs after refs moved (SPEC §7.4 step 7): update pushed_at and
+// size, fill commit_index and emit one `push` Event per ref into the outbox.
+func (s *Service) PushAccepted(ctx context.Context, r *domain.Repo, actorID string, cmds []gitengine.Command) {
+	var tips []string
+	for _, c := range cmds {
+		if !c.IsDelete() {
+			tips = append(tips, c.New)
+		}
+	}
+	if err := s.index(ctx, r, tips); err != nil && s.Log != nil {
+		s.Log.Error("commit_index update failed", "repo", r.ID, "err", err)
+	}
+	now := s.Now()
+	err := s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.MarkPushed(ctx, r.ID, s.Engine.DiskSize(r.OwnerID, r.ID), now); err != nil {
+			return err
+		}
+		for _, c := range cmds {
+			if err := q.InsertEvent(ctx, "push", r.OwnerID, r.ID, actorID,
+				map[string]string{"ref": c.Ref, "before": c.Old, "after": c.New}, now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil && s.Log != nil {
+		s.Log.Error("post-push bookkeeping failed", "repo", r.ID, "err", err)
+	}
+}

@@ -21,7 +21,7 @@ GOLINT=golangci-lint
 # Linker flags
 LDFLAGS=-ldflags "-X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).BuildTime=$(BUILD_TIME)"
 
-.PHONY: all web build clean test vet fmt lint help dev schema check-no-exec check-layout check
+.PHONY: all web build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic
 
 all: help
 
@@ -44,6 +44,11 @@ check-no-exec:
 ## check-layout: Run the cmd/ layout and flag convention tests
 check-layout:
 	$(GOTEST) ./cmd -run 'Layout|MainShape|Flags'
+
+## hermetic: Run TestHermetic in a distroless image with no git, shell or PATH (needs Docker)
+hermetic:
+	docker build -f Dockerfile.hermetic -t clawhammer-hermetic .
+	docker run --rm clawhammer-hermetic
 
 ## check: All checks
 check: check-no-exec check-layout

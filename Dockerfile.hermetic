@@ -1,0 +1,17 @@
+# Hermetic test image (SPEC §7.5): the final stage is distroless, so it contains no git, no shell
+# and no tools. It runs the server with an empty PATH and drives it with the built-in Git client.
+FROM golang:1.26 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ENV CGO_ENABLED=0
+RUN go build -o /out/clawhammer . && go test -c -o /out/hermetic.test ./internal/gitengine/client
+
+FROM gcr.io/distroless/static-debian12
+# The working directory must not contain a file named "clawhammer": config discovery would read it.
+COPY --from=build /out/clawhammer /app/clawhammer
+COPY --from=build /out/hermetic.test /app/hermetic.test
+WORKDIR /work
+ENV CLAWHAMMER_BIN=/app/clawhammer
+ENTRYPOINT ["/app/hermetic.test", "-test.run", "TestHermetic", "-test.v"]

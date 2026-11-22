@@ -14,8 +14,8 @@ import { Link } from "../router/Link";
 import { useNavigate } from "../router/hooks";
 import { REPOS, TREE } from "../mock/data";
 
-/** Repository code page (mockup `V.repo`): ref and file buttons, last commit header, tree, README, and the About / Agent context* / Latest Release / Pipelines sidebar. */
-export function RepoCode({ owner, repo }: { owner: string; repo: string }) {
+/** Mock Repository code page for the still-fake Organization Repositories (mockup `V.repo`): ref and file buttons, last commit header, tree, README, and the About / Agent context* / Latest Release / Pipelines sidebar. */
+export function RepoCodeMock({ owner, repo }: { owner: string; repo: string }) {
   const [agents] = useShowAgents();
   const navigate = useNavigate();
   const b = `/${owner}/${repo}`;

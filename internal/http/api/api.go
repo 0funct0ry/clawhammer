@@ -14,6 +14,8 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
+	"github.com/0funct0ry/clawhammer/internal/service/repo"
+	"github.com/0funct0ry/clawhammer/internal/service/token"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
@@ -23,6 +25,9 @@ type Deps struct {
 	Store           *store.Store
 	Auth            *auth.Service
 	Principal       *principal.Service
+	Repos           *repo.Service
+	Tokens          *token.Service
+	ServerURL       string
 	Registration    string
 	SecureCookies   bool
 	Agents          bool
@@ -107,12 +112,20 @@ func Register(r gin.IRouter, d *Deps) {
 	g.GET("/auth/invite", d.inviteCheck)
 	g.GET("/users/:user", d.optionalAuth(), d.profile)
 	g.GET("/principals/:slug", d.optionalAuth(), d.principalProfile)
+	g.GET("/repos", d.optionalAuth(), d.listRepos)
+	g.GET("/repos/:owner/:name", d.optionalAuth(), d.getRepo)
+	g.GET("/repo-templates", d.repoTemplates)
 
 	a := g.Group("", d.requireAuth())
 	a.POST("/auth/sign-out", d.signOut)
 	a.GET("/user", d.currentUser)
 	a.PATCH("/user", d.updateUser)
 	a.PUT("/user/password", d.changePassword)
+	a.POST("/repos", d.createRepo)
+	a.PATCH("/repos/:owner/:name", d.updateRepo)
+	a.GET("/user/tokens", requireSession(), d.listTokens)
+	a.POST("/user/tokens", requireSession(), d.createToken)
+	a.DELETE("/user/tokens/:id", requireSession(), d.revokeToken)
 
 	adm := a.Group("/admin", d.requireAdmin())
 	adm.GET("/invites", d.listInvites)
