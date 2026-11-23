@@ -39,7 +39,7 @@ title: CLI flags
 | `--follow` | `-f` | Follow live output | run logs |
 | `--force` | `-f` | Skip safety checks | restore |
 | `--format` | `-F` | Output format | run failures |
-| `--from` | `-F` | Migration source: github, gitea or forgejo | repo migrate |
+| `--from` | `-F` | Migration source (github, gitea, forgejo) or the ref a branch starts from | repo migrate, branch create |
 | `--generate-notes` | `-g` | Generate notes from merged PRs | release create |
 | `--gitignore` | `-g` | .gitignore template | repo create |
 | `--head` | `-e` | Head branch | pr create |
@@ -62,6 +62,7 @@ title: CLI flags
 | `--log-format` | `-g` | Log format: text or json | server |
 | `--log-level` | `-e` | Log level | server |
 | `--milestone` | `-m` | Milestone | issue create, issue list |
+| `--mode` | `-G` | Watch mode: participating, all, ignore or custom | repo watch |
 | `--model` | `-m` | Agent model | agent create |
 | `--name` | `-n` | Name | repo fork, run artifacts download, runner register |
 | `--no-descriptions` | `-N` | Omit completion descriptions | completion |
@@ -107,7 +108,7 @@ title: CLI flags
 | `--target` | `-T` | Target ref | release create |
 | `--template` | `-T` | Template | repo create, issue create |
 | `--title` | `-t` | Title | issue create, pr create, release create |
-| `--to` | `-t` | Destination | repo fork, repo transfer, pipeline convert |
+| `--to` | `-t` | Destination, or the new branch name | repo fork, repo transfer, pipeline convert +1 |
 | `--token` | `-T` | Token | auth login, repo migrate, runner register |
 | `--ttl` | `-T` | Lease duration | lease claim |
 | `--url` | `-u` | URL (public base URL, or server URL) | server, runner register |

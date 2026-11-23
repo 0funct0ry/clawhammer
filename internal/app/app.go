@@ -23,7 +23,9 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/http/gitsmart"
 	"github.com/0funct0ry/clawhammer/internal/http/web"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
+	"github.com/0funct0ry/clawhammer/internal/service/activity"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
+	"github.com/0funct0ry/clawhammer/internal/service/branch"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/explore"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
@@ -58,10 +60,12 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	protection.Dismiss = reviews.DismissApprovals
 	pulls.Protect = protection
 	br.Verify = protection.CommitState
+	br.Protected = protection.IsProtected
 	reviews.Protect = protection
+	branches := branch.New(repos, protection)
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
+		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,

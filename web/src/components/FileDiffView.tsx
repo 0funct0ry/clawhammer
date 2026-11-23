@@ -1,4 +1,6 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
+import { DropdownMenu } from "./ui/DropdownMenu";
+import { toast } from "./toastBus";
 import type { DiffLine, FileDoc, Hunk } from "../lib/browse";
 import { Button } from "./Button";
 import { threadsAt, type Thread } from "../lib/reviews";
@@ -49,6 +51,7 @@ export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, ow
   composer?: Anchor | null; renderComposer?: (a: Anchor, selected: string[]) => ReactNode; onLineClick?: (line: number, side: "left" | "right", shift: boolean) => void;
 }) {
   const span = 4;
+  const [collapsed, setCollapsed] = useState(false);
   const num = (n: number | null | undefined, side: "left" | "right") => {
     if (n === undefined || n === null) return "";
     if (!onLineClick) return n;
@@ -70,12 +73,16 @@ export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, ow
   return (
     <div className={`box diff${split ? " split" : ""}`} style={{ overflow: "hidden", marginBottom: 14 }} aria-label={file.path} id={`file-${file.path}`}>
       <div className="fh">
+        <button type="button" aria-expanded={!collapsed} aria-label={`${collapsed ? "Expand" : "Collapse"} ${file.path}`} onClick={() => setCollapsed((c) => !c)} className="linklike" style={{ font: "inherit", color: "inherit" }}>{collapsed ? "▸" : "▾"}</button>
         <input type="checkbox" title="Viewed" aria-label={`Viewed ${file.path}`} checked={viewed ?? false} onChange={(e) => onViewed?.(e.target.checked)} />
         <code>{file.old_path ? `${file.old_path} → ${file.path}` : file.path}</code>
         {owners && owners.length > 0 && <span className="hint" title="CODEOWNERS">owner: {owners.map((o) => `@${o}`).join(", ")}</span>}
         {status && <Chip>{status}</Chip>}
         <Chip tone="ok">+{file.added}</Chip><Chip tone="err">−{file.deleted}</Chip>
+        <DropdownMenu label={`Actions for ${file.path}`} align="end" triggerClassName="rounded-md px-1.5 hover:bg-accent" trigger={<span aria-hidden>⋯</span>}
+          items={[{ label: "Copy path", onSelect: () => { void navigator.clipboard?.writeText(file.path).then(() => toast("Copied path")); } }, { label: viewed ? "Mark as not viewed" : "Mark as viewed", onSelect: () => onViewed?.(!viewed) }]} />
       </div>
+      {!collapsed && <>
       {file.binary && <p className="hint" style={{ padding: 12 }}>Binary file not shown.</p>}
       {!file.binary && !file.hunks?.length && file.lazy && (
         <div style={{ padding: 12 }}><Button sm onClick={onLoad}>Load diff</Button> <span className="hint">Large change: loaded on demand.</span></div>
@@ -114,6 +121,7 @@ export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, ow
           </tbody>
         </table>
       )}
+      </>}
     </div>
   );
 }

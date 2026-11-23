@@ -22,6 +22,7 @@ import { PullList } from "./screens/PullList";
 import { Releases } from "./screens/Releases";
 import { RepoBlame } from "./screens/RepoBlame";
 import { RepoBlob } from "./screens/RepoBlob";
+import { RepoActivity } from "./screens/RepoActivity";
 import { RepoBranches } from "./screens/RepoBranches";
 import { RepoCode } from "./screens/RepoCode";
 import { RepoCommit } from "./screens/RepoCommit";
@@ -75,9 +76,11 @@ export const routes: Route[] = [
   { pattern: "/:owner/:repo/blob/*", render: (p) => <RepoBlob {...o(p)} rest={p["*"]} /> },
   { pattern: "/:owner/:repo/blame/*", render: (p) => <RepoBlame {...o(p)} rest={p["*"]} /> },
   { pattern: "/:owner/:repo/commits", render: (p) => <RepoCommits {...o(p)} /> },
-  { pattern: "/:owner/:repo/commits/*", render: (p) => <RepoCommits {...o(p)} rest={p["*"]} /> },
+  { pattern: "/:owner/:repo/commits/*", render: (p) => <RepoCommits {...o(p)} rest={p["*"]} path={new URLSearchParams(window.location.search).get("path") ?? ""} /> },
   { pattern: "/:owner/:repo/commit/:sha", render: (p) => <RepoCommit {...o(p)} sha={p.sha} /> },
+  { pattern: "/:owner/:repo/compare", render: (p) => <RepoCompare {...o(p)} /> },
   { pattern: "/:owner/:repo/compare/*", render: (p) => <RepoCompare {...o(p)} range={p["*"]} /> },
+  { pattern: "/:owner/:repo/activity", render: (p) => <RepoActivity {...o(p)} /> },
   { pattern: "/:owner/:repo/branches", render: (p) => <RepoBranches {...o(p)} /> },
   { pattern: "/:owner/:repo/tags", render: (p) => <RepoBranches {...o(p)} kind="tags" /> },
   { pattern: "/:owner/:repo/issues", render: (p) => <IssueList {...o(p)} /> },

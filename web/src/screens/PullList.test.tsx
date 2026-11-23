@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { Router } from "../router/Router";
 import { mockFetch } from "../test-utils/mockFetch";
 import { signInAs } from "../test-utils/session";
@@ -27,11 +27,11 @@ it("shows an empty state", async () => {
   expect(await screen.findByText(/No open Pull Requests yet/)).toBeInTheDocument();
 });
 
-it("opens the dialog from the c shortcut event for signed-in users", async () => {
+it("goes to Compare from the c shortcut event for signed-in users", async () => {
   signInAs({ username: "bob" });
   mockFetch(routes(page([])));
   render(<Router><PullList owner="bob" repo="atlas-api" /></Router>);
   await screen.findByText(/No open Pull Requests yet/);
   act(() => { window.dispatchEvent(new Event("cwh:new-pull")); });
-  expect(await screen.findByRole("dialog", { name: "Open Pull Request" })).toBeInTheDocument();
+  await waitFor(() => expect(window.location.pathname).toBe("/bob/atlas-api/compare"));
 });

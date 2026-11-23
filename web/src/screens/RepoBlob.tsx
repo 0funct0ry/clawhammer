@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { Box } from "../components/Box";
 import { BrowseError } from "../components/BrowseError";
-import { Button } from "../components/Button";
 import { CodeView } from "../components/CodeView";
-import { Kbd } from "../components/Kbd";
 import { Markdown } from "../components/Markdown";
-import { PathCrumbs } from "../components/PathCrumbs";
 import { Tabs } from "../components/Tabs";
-import { Icon } from "../icons/Icon";
+import { FileCommitCard } from "../components/repo/FileCommitCard";
+import { FileToolbar } from "../components/repo/FileToolbar";
 import { encodePath, humanSize, repoApi, repoBase, type BlobDoc } from "../lib/browse";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
@@ -57,14 +55,8 @@ function BlobBody({ owner, repo, rest, visibility }: { owner: string; repo: stri
       {s.error && <BrowseError error={s.error} home={base} />}
       {doc && (
         <>
-          <div className="row" style={{ marginBottom: 10 }}>
-            <Button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "w" }))}><Icon name="branch" size={14} />{doc.ref}<Kbd>w</Kbd></Button>
-            <PathCrumbs base={base} repo={repo} refName={doc.ref} path={doc.path} />
-            <span style={{ flex: 1 }} />
-            <a className="btn sm" href={`${base}/blame/${doc.ref}/${encodePath(doc.path)}`}>Blame</a>
-            <a className="btn sm" href={raw}>Raw</a>
-            <a className="btn sm" href={`${raw}?download=1`}>Download</a>
-          </div>
+          <FileToolbar base={base} repo={repo} refName={doc.ref} sha={doc.commit ?? doc.ref} path={doc.path} mode="code" raw={raw} />
+          <FileCommitCard owner={owner} repo={repo} base={base} commit={doc.commit ?? doc.ref} path={doc.path} />
           <Box plain title={<span className="hint">{doc.name}</span>} right={`${doc.kind === "text" ? `${doc.line_count} lines, ` : ""}${humanSize(doc.size)}${doc.lang ? `, ${doc.lang}` : ""}`}>
             {md && <Tabs variant="tabs" active={tab} onSelect={setTab} items={[{ id: "preview", label: "Preview" }, { id: "code", label: "Code" }]} />}
             {doc.kind === "text" && md && tab === "preview" && <Markdown html={doc.markdown} />}

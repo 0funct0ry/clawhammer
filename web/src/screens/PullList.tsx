@@ -4,11 +4,9 @@ import { BrowseError } from "../components/BrowseError";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import { Kbd } from "../components/Kbd";
-import { NewPullDialog } from "../components/NewPullDialog";
 import { PullRow } from "../components/PullRow";
 import { api } from "../lib/api";
 import { issuesApi, toggleFilter, withState, type IssuePage } from "../lib/issues";
-import { pullPath } from "../lib/pulls";
 import { useUser } from "../lib/session";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
@@ -31,17 +29,16 @@ function ListBody({ owner, repo, visibility }: { owner: string; repo: string; vi
   const [q, setQ] = useState("is:open");
   const [more, setMore] = useState<IssuePage["issues"]>([]);
   const [cursor, setCursor] = useState("");
-  const [creating, setCreating] = useState(false);
   const base = `${issuesApi(owner, repo)}/pulls`;
   const s = useApiGet<IssuePage>(`${base}?q=${encodeURIComponent(q)}`);
 
   useEffect(() => { const t = setTimeout(() => setQ(text), 250); return () => clearTimeout(t); }, [text]);
   useEffect(() => { setMore([]); setCursor(""); }, [q]);
   useEffect(() => {
-    const open = () => user && setCreating(true);
+    const open = () => user && nav(`/${owner}/${repo}/compare`);
     window.addEventListener("cwh:new-pull", open);
     return () => window.removeEventListener("cwh:new-pull", open);
-  }, [user]);
+  }, [user, owner, repo, nav]);
 
   const next = cursor || s.data?.next_cursor || "";
   const loadMore = async () => {
@@ -60,7 +57,7 @@ function ListBody({ owner, repo, visibility }: { owner: string; repo: string; vi
         <Input style={{ maxWidth: 520 }} aria-label="Filter Pull Requests" value={text} onChange={(e) => setText(e.target.value)} />
         <Button onClick={() => apply(toggleFilter(q, "author", "@me"))}>Mine</Button>
         <span style={{ flex: 1 }} />
-        {user && <Button variant="pri" onClick={() => setCreating(true)}>Open Pull Request<Kbd style={{ background: "transparent", color: "#fff", borderColor: "#ffffff66" }}>c</Kbd></Button>}
+        {user && <Button variant="pri" onClick={() => nav(`/${owner}/${repo}/compare`)}>New Pull Request<Kbd style={{ background: "transparent", color: "#fff", borderColor: "#ffffff66" }}>c</Kbd></Button>}
       </div>
       <Box plain title={<>
         <button type="button" className="linklike" aria-pressed={isOpen} style={{ fontWeight: isOpen ? 700 : 400 }} onClick={() => apply(withState(q, "open"))}>{s.data?.open_count ?? 0} open</button>
@@ -76,7 +73,6 @@ function ListBody({ owner, repo, visibility }: { owner: string; repo: string; vi
         )}
         {next && <div style={{ padding: 10, textAlign: "center" }}><Button onClick={loadMore}>Load more</Button></div>}
       </Box>
-      <NewPullDialog open={creating} owner={owner} repo={repo} onClose={() => setCreating(false)} onCreated={(i) => { setCreating(false); nav(pullPath(owner, repo, i.number)); }} />
     </div>
   );
 }

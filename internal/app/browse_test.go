@@ -41,7 +41,7 @@ func TestBrowseAPI(t *testing.T) {
 		t.Fatalf("etag want 304 got %d", w.Code)
 	}
 
-	if b := e.do("GET", base+"/blob/main/README.md", nil, cookie, ""); b.Code != 200 || b.json()["kind"] != "text" || b.json()["markdown"] == nil {
+	if b := e.do("GET", base+"/blob/main/README.md", nil, cookie, ""); b.Code != 200 || b.json()["kind"] != "text" || len(b.json()["commit"].(string)) != 40 || b.json()["markdown"] == nil {
 		t.Fatal(b.Code, b.Body.String())
 	}
 	if b := e.do("GET", base+"/blob/main/nope.txt", nil, cookie, ""); b.Code != 404 || b.json()["rule"] != "repo.path_not_found" {
@@ -59,6 +59,16 @@ func TestBrowseAPI(t *testing.T) {
 		t.Fatal(cs.Code, cs.Body.String())
 	}
 	sha := items[0].(map[string]any)["sha"].(string)
+	// Search: SHA prefix matches, a miss returns an empty, graph-less page.
+	if r := e.do("GET", base+"/commits?ref=main&q="+sha[:7], nil, cookie, ""); r.Code != 200 || len(r.json()["items"].([]any)) != 1 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	if r := e.do("GET", base+"/commits?ref=main&q=zzz-no-such-commit", nil, cookie, ""); r.Code != 200 || r.json()["items"] != nil && len(r.json()["items"].([]any)) != 0 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	if r := e.do("GET", base+"/commits?ref=main&author=zzz-nobody", nil, cookie, ""); r.Code != 200 || r.json()["items"] != nil && len(r.json()["items"].([]any)) != 0 {
+		t.Fatal(r.Code, r.Body.String())
+	}
 	if c := e.do("GET", base+"/commits/"+sha, nil, cookie, ""); c.Code != 200 || len(c.json()["files"].([]any)) < 2 {
 		t.Fatal(c.Code, c.Body.String())
 	}

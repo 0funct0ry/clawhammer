@@ -40,7 +40,7 @@ test("Repository header, settings, Home and /pulls show real data only", async (
   git("commit", "-qm", "Add main");
   git("push", "-q", remote, "feature");
   await page.goto("/boss/truth/compare/main...feature");
-  await page.getByRole("button", { name: "Open Pull Request" }).click();
+  await expect(page.getByText("Able to merge")).toBeVisible();
   await page.getByLabel("Pull Request title").fill("Add main");
   await page.getByRole("button", { name: "Create Pull Request" }).click();
   await expect(page.getByRole("heading", { name: /Add main/ })).toBeVisible();

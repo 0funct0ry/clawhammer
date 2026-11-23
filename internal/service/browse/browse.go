@@ -30,6 +30,8 @@ type Service struct {
 	Engine *gitengine.Engine
 	// Verify returns the signature verdict ("verified"/"unverified") of a signed commit; optional.
 	Verify func(ctx context.Context, r *domain.Repo, sha string) string
+	// Protected reports whether a protection rule covers the branch or tag; optional.
+	Protected func(ctx context.Context, r *domain.Repo, kind, name string) bool
 
 	mu    sync.Mutex
 	last  map[string]map[string]CommitRef
@@ -262,6 +264,7 @@ type BlobDoc struct {
 	Ref       string   `json:"ref"`
 	Kind      string   `json:"kind"` // text | image | binary | toolarge
 	SHA       string   `json:"sha"`
+	Commit    string   `json:"commit"` // the commit the ref resolved to (for permalinks)
 	Path      string   `json:"path"`
 	Name      string   `json:"name"`
 	Size      int64    `json:"size"`
@@ -292,7 +295,7 @@ func (v *View) Blob(rest string) (*BlobDoc, error) {
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	doc := &BlobDoc{Ref: res.Ref, SHA: b.SHA, Path: res.Path, Name: path.Base(res.Path), Size: b.Size, Mode: b.Mode}
+	doc := &BlobDoc{Ref: res.Ref, Commit: res.SHA, SHA: b.SHA, Path: res.Path, Name: path.Base(res.Path), Size: b.Size, Mode: b.Mode}
 	switch {
 	case IsImage(doc.Name):
 		doc.Kind = "image"

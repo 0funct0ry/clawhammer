@@ -66,3 +66,14 @@ it("keeps line numbers and the +/− marker out of the code cell", () => {
   expect(cells).toEqual(["", "43", "+", "package main"]);
   expect(container.textContent).not.toContain("43package");
 });
+
+it("collapses the body from the header button and offers Copy path in the menu", async () => {
+  const { default: userEvent } = await import("@testing-library/user-event");
+  const { container } = render(<FileDiffView file={file} />);
+  expect(container.querySelector("tr.a")).not.toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Collapse a.go" }));
+  expect(container.querySelector("tr.a")).toBeNull();
+  expect(screen.getByRole("button", { name: "Expand a.go" })).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(screen.getByRole("button", { name: "Actions for a.go" }));
+  expect(screen.getByRole("menuitem", { name: /Copy path/ })).toBeInTheDocument();
+});

@@ -2,6 +2,7 @@ package browse
 
 import (
 	"context"
+	"io"
 	"regexp"
 	"sort"
 	"strings"
@@ -114,6 +115,12 @@ type CommitsDoc struct {
 // Commits returns a page of history (cursor = numeric offset). The lane graph
 // is computed for the first graphCommits commits of an unfiltered history.
 func (v *View) Commits(rest, path, cursor string, limit int) (*CommitsDoc, error) {
+	return v.CommitsFiltered(rest, path, cursor, limit, gitengine.LogFilter{})
+}
+
+// CommitsFiltered is Commits restricted by a search filter (message/author/SHA, author, dates).
+// Filtered history carries no lane graph.
+func (v *View) CommitsFiltered(rest, path, cursor string, limit int, f gitengine.LogFilter) (*CommitsDoc, error) {
 	res, err := v.Resolve(rest)
 	if err != nil {
 		return nil, err
@@ -130,7 +137,7 @@ func (v *View) Commits(rest, path, cursor string, limit int) (*CommitsDoc, error
 	}
 	// For the graph, always walk from the start so lane state is right.
 	fetch := skip + limit
-	withGraph := path == "" && skip < graphCommits
+	withGraph := path == "" && skip < graphCommits && f == (gitengine.LogFilter{})
 	var all []gitengine.CommitDetail
 	var more bool
 	if withGraph {
@@ -140,7 +147,7 @@ func (v *View) Commits(rest, path, cursor string, limit int) (*CommitsDoc, error
 		}
 		all, more, err = v.R.Log(res.SHA, "", 0, n)
 	} else {
-		all, more, err = v.R.Log(res.SHA, path, skip, limit)
+		all, more, err = v.R.LogFiltered(res.SHA, path, f, skip, limit)
 	}
 	if err != nil {
 		return nil, mapErr(err)
@@ -329,6 +336,10 @@ type CompareDoc struct {
 	Behind    int         `json:"behind"`
 	Commits   []CommitDoc `json:"commits"`
 	Files     []FileDoc   `json:"files"`
+	// Mergeable is "clean", "conflicts" or "unknown" for a head ahead of base; empty when nothing to merge.
+	Mergeable string `json:"mergeable,omitempty"`
+	// Contributors are the distinct commit authors in the range, in order of first appearance.
+	Contributors []string `json:"contributors"`
 }
 
 // Compare compares head against base (three-dot semantics: from the merge base).
@@ -358,8 +369,25 @@ func (v *View) Compare(base, head string, opt DiffOptions) (*CompareDoc, error) 
 		return nil, mapErr(err)
 	}
 	doc := &CompareDoc{Base: b.Ref, Head: h.Ref, BaseSHA: b.SHA, HeadSHA: h.SHA, MergeBase: mb, Ahead: ahead, Behind: behind, Files: fileDocs(files)}
+	seen := map[string]bool{}
+	doc.Contributors = []string{}
 	for _, c := range cs {
 		doc.Commits = append(doc.Commits, v.commitDoc(c))
+		if !seen[c.Author.Name] {
+			seen[c.Author.Name] = true
+			doc.Contributors = append(doc.Contributors, c.Author.Name)
+		}
+	}
+	if ahead > 0 && opt.Path == "" {
+		doc.Mergeable = "unknown"
+		if res, _, err := v.s.Engine.Mergeability(v.Repo.OwnerID, v.Repo.ID, b.SHA, h.SHA); err == nil {
+			switch {
+			case res.Clean():
+				doc.Mergeable = "clean"
+			case !res.Unknown:
+				doc.Mergeable = "conflicts"
+			}
+		}
 	}
 	return doc, nil
 }
@@ -394,6 +422,9 @@ func (v *View) Refs() (branches, tags []RefDoc, err error) {
 	for _, b := range bs {
 		d := conv(b)
 		d.Default = b.Name == v.Repo.DefaultBranch
+		if v.s.Protected != nil {
+			d.Protected = v.s.Protected(context.Background(), v.Repo, "branch", b.Name)
+		}
 		if defSHA != "" && !d.Default {
 			d.Ahead, d.Behind, _ = v.R.AheadBehind(defSHA, b.SHA)
 		}
@@ -441,6 +472,7 @@ type BlameGroup struct {
 // BlameDoc is the blame view document.
 type BlameDoc struct {
 	Ref    string       `json:"ref"`
+	SHA    string       `json:"sha"`
 	Path   string       `json:"path"`
 	Groups []BlameGroup `json:"groups"`
 }
@@ -491,5 +523,22 @@ func (v *View) Blame(rest string) (*BlameDoc, error) {
 		v.s.blame[key] = groups
 		v.s.mu.Unlock()
 	}
-	return &BlameDoc{Ref: res.Ref, Path: res.Path, Groups: groups}, nil
+	return &BlameDoc{Ref: res.Ref, SHA: res.SHA, Path: res.Path, Groups: groups}, nil
+}
+
+// Archive streams the tree at rest (a branch, tag or commit) as zip or tar.gz, every entry under
+// <repo>-<ref>/. It returns the file name for Content-Disposition.
+func (v *View) Archive(rest, format string, w io.Writer) (string, error) {
+	if format != gitengine.ArchiveZip && format != gitengine.ArchiveTarGz {
+		return "", domain.Err(domain.ErrInvalid, "archive.format", "archive format must be zip or tar.gz")
+	}
+	res, err := v.Resolve(rest)
+	if err != nil {
+		return "", err
+	}
+	base := v.Repo.Name + "-" + strings.ReplaceAll(res.Ref, "/", "-")
+	if err := v.R.Archive(res.SHA, base, format, w); err != nil {
+		return "", mapErr(err)
+	}
+	return base + "." + format, nil
 }

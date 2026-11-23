@@ -528,20 +528,24 @@ func (q *Q) ReindexIssue(ctx context.Context, issueID string) error {
 
 // IssueFilter is the parsed form of a search query (SPEC §9.2).
 type IssueFilter struct {
-	RepoID    string   // restrict to one Repository
-	Kind      string   // issue | pr | "" (any)
-	State     string   // open | closed | "" (any)
-	Labels    []string // all must match
-	Assignee  string   // slug
-	Author    string   // slug
-	Involves  string   // principal ID: author or assignee
-	Milestone string   // title
-	Terms     []string // free-text words (all must match)
-	Phrases   []string // quoted phrases (all must match)
-	Sort      string   // updated | created | comments, optionally with -asc
-	Empty     bool     // filters on features not built yet (lease:, plan:) match nothing
-	Limit     int
-	Offset    int
+	RepoID          string   // restrict to one Repository
+	Kind            string   // issue | pr | "" (any)
+	State           string   // open | closed | "" (any)
+	Labels          []string // all must match
+	Assignee        string   // slug
+	Author          string   // slug
+	Involves        string   // principal ID: author or assignee
+	Milestone       string   // title
+	Mentions        string   // slug: "@slug" appears in the body
+	ReviewRequested string   // slug: has an open review request
+	ReviewedBy      string   // slug: submitted a review
+	RepoPath        string   // owner/name
+	Terms           []string // free-text words (all must match)
+	Phrases         []string // quoted phrases (all must match)
+	Sort            string   // updated | created | comments, optionally with -asc
+	Empty           bool     // filters on features not built yet (lease:, plan:) match nothing
+	Limit           int
+	Offset          int
 }
 
 func (f IssueFilter) where(d Dialect) (string, []any) {
@@ -573,6 +577,22 @@ func (f IssueFilter) where(d Dialect) (string, []any) {
 	if f.Involves != "" {
 		w = append(w, `(i.author_id = ? OR EXISTS (SELECT 1 FROM issue_assignees ia WHERE ia.issue_id = i.id AND ia.principal_id = ?))`)
 		a = append(a, f.Involves, f.Involves)
+	}
+	if f.Mentions != "" {
+		w = append(w, `lower(i.body) LIKE ? ESCAPE '\'`)
+		a = append(a, likeArg("@"+f.Mentions))
+	}
+	if f.ReviewRequested != "" {
+		w = append(w, `EXISTS (SELECT 1 FROM review_requests rr JOIN principals p ON p.id = rr.principal_id WHERE rr.issue_id = i.id AND p.slug = ?)`)
+		a = append(a, f.ReviewRequested)
+	}
+	if f.ReviewedBy != "" {
+		w = append(w, `EXISTS (SELECT 1 FROM reviews rv JOIN principals p ON p.id = rv.author_id WHERE rv.issue_id = i.id AND rv.state <> 'pending' AND p.slug = ?)`)
+		a = append(a, f.ReviewedBy)
+	}
+	if f.RepoPath != "" {
+		w = append(w, `i.repo_id IN (SELECT r.id FROM repos r LEFT JOIN principals rp ON r.owner_kind = 'user' AND rp.id = r.owner_id LEFT JOIN orgs ro ON r.owner_kind = 'org' AND ro.id = r.owner_id WHERE lower(COALESCE(rp.slug, ro.slug) || '/' || r.name) = ?)`)
+		a = append(a, f.RepoPath)
 	}
 	if f.Milestone != "" {
 		w = append(w, `EXISTS (SELECT 1 FROM milestones m WHERE m.id = i.milestone_id AND m.title = ?)`)

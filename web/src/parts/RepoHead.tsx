@@ -1,33 +1,52 @@
-import { Chip } from "../components/Chip";
-import { Tabs } from "../components/Tabs";
+import { RepoActions } from "../components/repo/RepoActions";
+import { HeaderBand } from "../components/layout/HeaderBand";
+import { Badge } from "../components/ui/Badge";
 import { useShowAgents } from "../lib/agentFeatures";
+import { ago } from "../lib/browse";
 import { useRepo } from "../lib/useRepo";
 import { Link } from "../router/Link";
+import { useNavigate } from "../router/hooks";
 
 /**
- * Mockup `repoHead()`: owner/repo crumbs with the real visibility chip, then the Repository
- * sub-nav. Tab counts (open Issues, open Pull Requests, Releases) come from GET /repos/{o}/{r}
- * `counts`; zero counts are omitted. `visibility` overrides the loaded value right after a change.
- * Leases appear only with agent features on.
+ * Repository header band (mockup `bandRepo`): repo mark, owner/name, visibility and archived badges, Watch / Star / Fork
+ * (Fork stays disabled until M11), description with topics, website and "updated" time, then the sub-nav tabs
+ * Code · Issues · Pull Requests · Runs · Releases · Activity · Leases* · Settings. Counts come from GET /repos/{o}/{r}
+ * (`counts`); zero counts are omitted. `visibility` overrides the loaded value right after a change. Leases appear only
+ * with agent features on.
  */
 export function RepoHead({ owner, repo, tab, visibility }: { owner: string; repo: string; tab: string; visibility?: string }) {
   const [agents] = useShowAgents();
   const info = useRepo(owner, repo);
-  const c = info.data?.counts;
+  const nav = useNavigate();
+  const d = info.data;
+  const c = d?.counts;
   const n = (v?: number) => (v ? v : undefined);
   const b = `/${owner}/${repo}`;
-  const vis = visibility ?? info.data?.repo.visibility;
+  const vis = visibility ?? d?.repo.visibility;
   const items = [
     { id: "code", label: "Code", to: b }, { id: "issues", label: "Issues", to: `${b}/issues`, count: n(c?.open_issues) },
     { id: "pulls", label: "Pull Requests", to: `${b}/pulls`, count: n(c?.open_pulls) }, { id: "runs", label: "Runs", to: `${b}/runs` },
-    { id: "releases", label: "Releases", to: `${b}/releases`, count: n(c?.releases) },
+    { id: "releases", label: "Releases", to: `${b}/releases`, count: n(c?.releases) }, { id: "activity", label: "Activity", to: `${b}/activity` },
     ...(agents ? [{ id: "leases", label: "Leases", to: `${b}/leases` }] : []),
     { id: "settings", label: "Settings", to: `${b}/settings` },
   ];
+  const soc = d?.social;
+  const description = d && (d.repo.description || soc?.topics.length || soc?.website || d.repo.pushed_at) ? (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {d.repo.description && <span>{d.repo.description}</span>}
+      {soc?.topics.map((t) => <Link key={t} to={`/explore/repos?topic=${encodeURIComponent(t)}`} className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary no-underline">{t}</Link>)}
+      {soc?.website && <a href={soc.website} rel="noopener noreferrer" className="text-primary">{soc.website.replace(/^https?:\/\//, "")}</a>}
+      {d.repo.pushed_at && <span className="text-subtle">updated {ago(d.repo.pushed_at)}</span>}
+    </span>
+  ) : undefined;
   return (
-    <>
-      <div className="crumbs"><Link to={`/${owner}`}>{owner}</Link>/<b>{repo}</b>{vis && <Chip>{vis}</Chip>}</div>
-      <Tabs items={items} active={tab} />
-    </>
+    <HeaderBand
+      leading={<span aria-hidden className="grid size-8 flex-none place-items-center rounded-md bg-primary text-sm font-bold uppercase text-primary-foreground">{repo[0]}</span>}
+      title={<span className="flex flex-wrap items-center gap-2"><Link to={`/${owner}`} className="font-medium text-muted-foreground no-underline">{owner}</Link><span className="text-subtle">/</span><Link to={b} className="text-foreground no-underline">{repo}</Link>
+        {vis && <Badge variant="outline">{vis}</Badge>}{d?.repo.is_archived && <Badge variant="warning">archived</Badge>}</span>}
+      actions={d && <RepoActions owner={owner} repo={repo} social={soc} />}
+      description={description}
+      tabs={items.map(({ id, label, count }) => ({ id, label, count }))} tab={tab} onTab={(id) => nav(items.find((i) => i.id === id)?.to ?? b)} tabsLabel="Repository"
+    />
   );
 }

@@ -33,6 +33,10 @@ type (
 	Person = storage.Person
 	// CommitDetail is a commit with its message.
 	CommitDetail = storage.CommitDetail
+	// LogFilter narrows a commit walk (search, author, dates).
+	LogFilter = storage.LogFilter
+	// LangStat is a language and its byte count.
+	LangStat = storage.LangStat
 	// Ref is a branch or tag.
 	Ref = storage.Ref
 	// Entry is a directory entry.
@@ -154,3 +158,9 @@ func (e *Engine) Move(oldOwnerID, newOwnerID, repoID string) error {
 	}
 	return os.Rename(filepath.Join(e.root, oldOwnerID, repoID+".git"), filepath.Join(dst, repoID+".git"))
 }
+
+// Archive formats.
+const (
+	ArchiveZip   = storage.ArchiveZip
+	ArchiveTarGz = storage.ArchiveTarGz
+)

@@ -416,10 +416,50 @@ func touches(st storer.EncodedObjectStorer, c *object.Commit, path string) bool 
 	return true
 }
 
+// LogFilter narrows a Log walk. Q matches the message, author name/email or a SHA prefix
+// (case-insensitive); Author matches the author name or email; Since/Until bound the author date.
+type LogFilter struct {
+	Q, Author    string
+	Since, Until time.Time
+}
+
+func (f LogFilter) empty() bool {
+	return f.Q == "" && f.Author == "" && f.Since.IsZero() && f.Until.IsZero()
+}
+
+func (f LogFilter) match(c CommitDetail) bool {
+	lc := strings.ToLower
+	if f.Q != "" {
+		q := lc(f.Q)
+		if !strings.Contains(lc(c.Message), q) && !strings.Contains(lc(c.Author.Name), q) &&
+			!strings.Contains(lc(c.Author.Email), q) && !strings.HasPrefix(c.SHA, q) {
+			return false
+		}
+	}
+	if f.Author != "" {
+		a := lc(f.Author)
+		if !strings.Contains(lc(c.Author.Name), a) && !strings.Contains(lc(c.Author.Email), a) {
+			return false
+		}
+	}
+	if !f.Since.IsZero() && c.Author.When.Before(f.Since) {
+		return false
+	}
+	if !f.Until.IsZero() && c.Author.When.After(f.Until) {
+		return false
+	}
+	return true
+}
+
 // Log returns up to limit commits reachable from start (newest first), after
 // skipping skip of them. A non-empty path keeps only commits that changed it.
 // more reports whether further commits exist.
 func (r *Repo) Log(start, path string, skip, limit int) (out []CommitDetail, more bool, err error) {
+	return r.LogFiltered(start, path, LogFilter{}, skip, limit)
+}
+
+// LogFiltered is Log restricted by f.
+func (r *Repo) LogFiltered(start, path string, f LogFilter, skip, limit int) (out []CommitDetail, more bool, err error) {
 	st := r.Storer()
 	defer st.Close()
 	path = strings.Trim(path, "/")
@@ -428,12 +468,22 @@ func (r *Repo) Log(start, path string, skip, limit int) (out []CommitDetail, mor
 		if path != "" && !touches(st, c, path) {
 			return true
 		}
+		var d CommitDetail
+		if !f.empty() {
+			d = detail(c)
+			if !f.match(d) {
+				return true
+			}
+		}
 		if i >= skip+limit {
 			more = true
 			return false
 		}
 		if i >= skip {
-			out = append(out, detail(c))
+			if f.empty() {
+				d = detail(c)
+			}
+			out = append(out, d)
 		}
 		i++
 		return true

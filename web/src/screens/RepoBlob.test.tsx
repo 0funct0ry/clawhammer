@@ -18,7 +18,9 @@ it("renders highlighted source and raw/blame links", async () => {
   render(<Router><RepoBlob owner="bob" repo="atlas-api" rest="main/src/a.go" /></Router>);
   expect(await screen.findByText("package")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Raw" })).toHaveAttribute("href", "/bob/atlas-api/raw/main/src/a.go");
-  expect(screen.getByRole("link", { name: "Blame" })).toHaveAttribute("href", "/bob/atlas-api/blame/main/src/a.go");
+  expect(screen.getByRole("radio", { name: "Blame" })).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Code" })).toBeChecked();
+  expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("href", "/bob/atlas-api/commits/main?path=src%2Fa.go");
 });
 
 it("previews images and explains binary files", async () => {

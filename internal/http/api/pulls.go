@@ -8,6 +8,7 @@ import (
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
+	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	"github.com/0funct0ry/clawhammer/internal/service/pull"
 )
 
@@ -43,6 +44,11 @@ type createPullReq struct {
 	Head  string `json:"head"`
 	Base  string `json:"base"`
 	Draft bool   `json:"draft"`
+	// Optional pickers applied right after creation (the Compare / New Pull Request page).
+	Labels    []string `json:"labels"`
+	Assignees []string `json:"assignees"`
+	Reviewers []string `json:"reviewers"`
+	Milestone string   `json:"milestone"`
 }
 
 func (d *Deps) createPull(c *gin.Context) {
@@ -60,7 +66,36 @@ func (d *Deps) createPull(c *gin.Context) {
 		d.fail(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, i)
+	// Apply the creation-time pickers. The Pull Request exists either way, so a failure is
+	// reported as a warning instead of failing the request.
+	var warnings []string
+	ctx := c.Request.Context()
+	if len(req.Labels) > 0 || len(req.Assignees) > 0 || req.Milestone != "" {
+		p := issue.Patch{}
+		if len(req.Labels) > 0 {
+			p.Labels = &req.Labels
+		}
+		if len(req.Assignees) > 0 {
+			p.Assignees = &req.Assignees
+		}
+		if req.Milestone != "" {
+			p.Milestone = &req.Milestone
+		}
+		if upd, err := d.Issues.Update(ctx, actor(c), r, i.Number, p); err != nil {
+			warnings = append(warnings, err.Error())
+		} else {
+			i = upd
+		}
+	}
+	if len(req.Reviewers) > 0 && d.Reviews != nil {
+		if _, err := d.Reviews.RequestReviewers(ctx, actor(c), r, i.Number, req.Reviewers); err != nil {
+			warnings = append(warnings, err.Error())
+		}
+	}
+	c.JSON(http.StatusCreated, struct {
+		*domain.Issue
+		Warnings []string `json:"warnings,omitempty"`
+	}{i, warnings})
 }
 
 func (d *Deps) pullTemplate(c *gin.Context) {

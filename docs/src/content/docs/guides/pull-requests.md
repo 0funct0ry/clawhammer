@@ -61,3 +61,8 @@ Comments, reactions, labels and assignees use the `/issues/{n}` routes, because 
 ## Keyboard
 
 `g p` Pull Requests, `c` open a Pull Request, `j`/`k` move, `o` open, `[` / `]` previous/next file in the Files tab, `r` reply.
+
+
+## New Pull Request from Compare
+
+The **Compare** page (`/{owner}/{repo}/compare/<base>...<head>`) is where Pull Requests are opened. Pick the base and compare branches, check the *Able to merge* status and the commits / files / contributors strip, then write a title (taken from the first commit when empty), a description (prefilled from `.clawhammer/pull_request_template.md`), choose *Create as draft* if wanted and pick reviewers, assignees, labels and a Milestone in the sidebar. `POST /api/v1/repos/{owner}/{repo}/pulls` accepts `labels`, `assignees`, `reviewers` and `milestone` alongside the title and branches; if one of those cannot be applied the Pull Request is still created and the response carries `warnings`.

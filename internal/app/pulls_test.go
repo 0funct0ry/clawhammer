@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 
 	"github.com/0funct0ry/clawhammer/internal/client"
@@ -173,6 +174,20 @@ func TestPullRequestsAPI(t *testing.T) {
 	}
 	cmp := e.do("GET", base+"/pulls/3/compare", nil, cookie, "")
 	if cmp.Code != 200 {
+		t.Fatal(cmp.Code, cmp.Body.String())
+	}
+	// M10.4: pickers at creation time.
+	branch("feat-p", map[string]string{"p.txt": "p\n"}, "add p")
+	pk := e.do("POST", base+"/pulls", map[string]any{"head": "feat-p", "title": "with pickers", "labels": []string{"bug"}, "assignees": []string{"boss"}}, cookie, csrf)
+	if pk.Code != 201 || len(pk.json()["labels"].([]any)) != 1 || len(pk.json()["assignees"].([]any)) != 1 || pk.json()["warnings"] != nil {
+		t.Fatal(pk.Code, pk.Body.String())
+	}
+	if r := e.do("PATCH", base+"/pulls/"+fmt.Sprint(pk.json()["number"]), map[string]any{"state": "closed"}, cookie, csrf); r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	// M10.4: Compare reports mergeability and the distinct authors.
+	cmp = e.do("GET", base+"/compare/main...feat-conflict", nil, cookie, csrf)
+	if cmp.Code != 200 || (cmp.json()["mergeable"] != "clean" && cmp.json()["mergeable"] != "conflicts") || len(cmp.json()["contributors"].([]any)) < 1 {
 		t.Fatal(cmp.Code, cmp.Body.String())
 	}
 }

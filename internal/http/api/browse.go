@@ -8,10 +8,12 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
+	"github.com/0funct0ry/clawhammer/internal/gitengine"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
 )
 
@@ -96,7 +98,14 @@ func (d *Deps) browseCommits(c *gin.Context) {
 		return
 	}
 	limit, _ := strconv.Atoi(c.Query("limit"))
-	doc, err := v.Commits(c.Query("ref"), c.Query("path"), c.Query("cursor"), limit)
+	f := gitengine.LogFilter{Q: strings.TrimSpace(c.Query("q")), Author: strings.TrimSpace(c.Query("author"))}
+	if t, err := time.Parse("2006-01-02", c.Query("since")); err == nil {
+		f.Since = t
+	}
+	if t, err := time.Parse("2006-01-02", c.Query("until")); err == nil {
+		f.Until = t.Add(24*time.Hour - time.Second)
+	}
+	doc, err := v.CommitsFiltered(c.Query("ref"), c.Query("path"), c.Query("cursor"), limit, f)
 	if err != nil {
 		d.fail(c, err)
 		return
@@ -216,4 +225,68 @@ func isText(b []byte) bool {
 		}
 	}
 	return true
+}
+
+func (d *Deps) browseArchive(c *gin.Context) {
+	v, ok := d.browseView(c)
+	if !ok {
+		return
+	}
+	rest := strings.Trim(c.Param("ref"), "/")
+	format, typ := "", ""
+	switch {
+	case strings.HasSuffix(rest, ".tar.gz"):
+		rest, format, typ = strings.TrimSuffix(rest, ".tar.gz"), "tar.gz", "application/gzip"
+	case strings.HasSuffix(rest, ".zip"):
+		rest, format, typ = strings.TrimSuffix(rest, ".zip"), "zip", "application/zip"
+	default:
+		d.fail(c, domain.Err(domain.ErrInvalid, "archive.format", "archive format must be zip or tar.gz"))
+		return
+	}
+	// Resolve first so an unknown ref answers with a JSON error before any byte is streamed.
+	if _, err := v.Resolve(rest); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Header("Content-Type", typ)
+	c.Header("Cache-Control", "private, no-cache")
+	var name string
+	buf := c.Writer
+	name = v.Repo.Name + "-" + strings.ReplaceAll(rest, "/", "-") + "." + format
+	c.Header("Content-Disposition", `attachment; filename="`+name+`"`)
+	if _, err := v.Archive(rest, format, buf); err != nil && d.Log != nil {
+		d.Log.Error("archive failed", "repo", v.Repo.ID, "err", err)
+	}
+}
+
+func (d *Deps) repoLanguages(c *gin.Context) {
+	r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	langs, err := d.Repos.Languages(c.Request.Context(), r)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"languages": langs})
+}
+
+func (d *Deps) repoActivity(c *gin.Context) {
+	r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	if !scopeOK(c, domain.ScopeRepoRead, r.ID) {
+		return
+	}
+	period := c.DefaultQuery("period", "week")
+	rep, err := d.Activity.Get(c.Request.Context(), r, period)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, rep)
 }

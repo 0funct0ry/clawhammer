@@ -1,10 +1,7 @@
 import { BlameTable } from "../components/BlameTable";
 import { Box } from "../components/Box";
 import { BrowseError } from "../components/BrowseError";
-import { Button } from "../components/Button";
-import { Kbd } from "../components/Kbd";
-import { PathCrumbs } from "../components/PathCrumbs";
-import { Icon } from "../icons/Icon";
+import { FileToolbar } from "../components/repo/FileToolbar";
 import { encodePath, repoApi, repoBase, type BlameDoc } from "../lib/browse";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
@@ -26,12 +23,7 @@ function BlameBody({ owner, repo, rest, visibility }: { owner: string; repo: str
       {s.error && <BrowseError error={s.error} home={base} />}
       {doc && (
         <>
-          <div className="row" style={{ marginBottom: 10 }}>
-            <Button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "w" }))}><Icon name="branch" size={14} />{doc.ref}<Kbd>w</Kbd></Button>
-            <PathCrumbs base={base} repo={repo} refName={doc.ref} path={doc.path} />
-            <span style={{ flex: 1 }} />
-            <a className="btn sm" href={`${base}/blob/${doc.ref}/${encodePath(doc.path)}`}>File</a>
-          </div>
+          <FileToolbar base={base} repo={repo} refName={doc.ref} sha={doc.sha} path={doc.path} mode="blame" raw={`/${owner}/${repo}/raw/${doc.ref}/${encodePath(doc.path)}`} />
           <Box plain title={<span className="hint">Blame</span>}><BlameTable groups={doc.groups} base={base} /></Box>
         </>
       )}

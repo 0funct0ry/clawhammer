@@ -79,7 +79,7 @@ export function Menu({ trigger, items, label, triggerClass = "btn", header }: { 
               <div key={it.id}>
                 {it.divider && <div className="sep" role="separator" />}
                 {hd}
-                <button role="menuitem" className={it.danger ? "danger" : ""} onClick={() => { setOpen(false); it.onSelect(); }}>
+                <button type="button" role="menuitem" className={it.danger ? "danger" : ""} onClick={() => { setOpen(false); it.onSelect(); }}>
                   {it.icon && <span className="mi" aria-hidden="true">{it.icon}</span>}
                   <span className="ml">{it.label}</span>
                   {it.shortcut && <Kbd>{it.shortcut}</Kbd>}

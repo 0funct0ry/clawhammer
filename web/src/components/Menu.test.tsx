@@ -65,3 +65,11 @@ it("opens when the trigger's icon child is clicked and reports aria-expanded", a
   expect(btn).toHaveAttribute("aria-expanded", "true");
   expect(btn).toHaveAttribute("aria-controls", screen.getByRole("menu").id);
 });
+
+it("menu items never submit an enclosing form", async () => {
+  const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+  render(<form onSubmit={onSubmit}><Menu label="Pick" trigger="Pick" items={[{ id: "a", label: "Alpha", onSelect: () => {} }]} /></form>);
+  await userEvent.click(screen.getByRole("button", { name: "Pick" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Alpha" }));
+  expect(onSubmit).not.toHaveBeenCalled();
+});

@@ -14,7 +14,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
+	"github.com/0funct0ry/clawhammer/internal/service/activity"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
+	"github.com/0funct0ry/clawhammer/internal/service/branch"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/explore"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
@@ -41,6 +43,8 @@ type Deps struct {
 	Pulls           *pull.Service
 	Reviews         *review.Service
 	Protect         *protect.Service
+	Branches        *branch.Service
+	Activity        *activity.Service
 	Sigs            *signature.Service
 	Browse          *browse.Service
 	Tokens          *token.Service
@@ -150,6 +154,10 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/commits/:sha", d.browseCommit)
 	rb.GET("/compare/*range", d.browseCompare)
 	rb.GET("/refs/:kind", d.browseRefs)
+	rb.GET("/archive/*ref", d.browseArchive)
+	rb.GET("/languages", d.repoLanguages)
+	rb.GET("/activity", d.repoActivity)
+	rb.GET("/branches/trash", d.trashedBranches)
 	rb.GET("/issues", d.listIssues)
 	rb.GET("/issues/:n", d.getIssue)
 	rb.GET("/pulls", d.listPulls)
@@ -177,6 +185,16 @@ func Register(r gin.IRouter, d *Deps) {
 	a.PATCH("/user", d.updateUser)
 	a.PUT("/user/password", d.changePassword)
 	a.POST("/repos", d.createRepo)
+	a.POST("/repos/:owner/:name/branches", d.createBranch)
+	a.POST("/repos/:owner/:name/branches/restore", d.restoreBranch)
+	a.PATCH("/repos/:owner/:name/branches/*branch", d.renameBranch)
+	a.DELETE("/repos/:owner/:name/branches/*branch", d.deleteBranch)
+	a.GET("/user/starred", d.listStarred)
+	a.PUT("/user/starred/:owner/:name", d.starRepo(true))
+	a.DELETE("/user/starred/:owner/:name", d.starRepo(false))
+	a.GET("/repos/:owner/:name/subscription", d.getSubscription)
+	a.PUT("/repos/:owner/:name/subscription", d.putSubscription)
+	a.DELETE("/repos/:owner/:name/subscription", d.deleteSubscription)
 	a.GET("/mentionables", d.mentionables)
 	a.POST("/markdown", d.renderMarkdown)
 	a.POST("/repos/:owner/:name/issues", d.createIssue)

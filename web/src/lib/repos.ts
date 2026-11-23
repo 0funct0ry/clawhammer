@@ -21,7 +21,22 @@ export interface Repo {
 /** Open totals shown in the Repository header (GET /repos/{o}/{r}). */
 export interface RepoCounts { open_issues: number; open_pulls: number; releases: number }
 
-export interface RepoResponse { repo: Repo; clone: { http: string; ssh?: string }; counts?: RepoCounts }
+/** Header data from GET /repos/{o}/{r} `social`: topics, website, counts and the viewer's own star/watch state. */
+export interface RepoSocial {
+  topics: string[];
+  website: string;
+  stars: number;
+  watchers: number;
+  forks: number;
+  starred: boolean;
+  /** The viewer's watch mode, "" when not watching. */
+  watching: "" | "participating" | "all" | "ignore" | "custom";
+}
+
+/** Summary-bar numbers of the Code view (GET /repos/{o}/{r} `stats`). */
+export interface RepoStats { commits: number; branches: number; tags: number }
+
+export interface RepoResponse { repo: Repo; clone: { http: string; ssh?: string }; counts?: RepoCounts; social?: RepoSocial; stats?: RepoStats }
 
 /** A Personal Access Token as listed by GET /user/tokens (the secret is only returned at creation). */
 export interface Token {

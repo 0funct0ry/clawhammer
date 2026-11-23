@@ -3,18 +3,21 @@ import { Avatar } from "../components/Avatar";
 import { Box } from "../components/Box";
 import { BrowseError } from "../components/BrowseError";
 import { Button } from "../components/Button";
-import { Chip } from "../components/Chip";
 import { Kbd } from "../components/Kbd";
-import { Markdown } from "../components/Markdown";
 import { PathCrumbs } from "../components/PathCrumbs";
 import { TreeTable } from "../components/TreeTable";
 import { Icon } from "../icons/Icon";
-import { ago, encodePath, humanSize, repoApi, repoBase, short, type TreeDoc } from "../lib/browse";
+import { AboutCard } from "../components/repo/AboutCard";
+import { CodeMenu } from "../components/repo/CodeMenu";
+import { ReadmeCard } from "../components/repo/ReadmeCard";
+import { SummaryBar } from "../components/repo/SummaryBar";
+import type { LangStat } from "../components/repo/LanguagesBar";
+import { ago, encodePath, repoApi, repoBase, short, type TreeDoc } from "../lib/browse";
+import { useUser } from "../lib/session";
 import type { RepoResponse } from "../lib/repos";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
 import { Link } from "../router/Link";
-import { ClonePopover } from "./ClonePopover";
 
 /**
  * Directory view of a non-empty Repository (SPEC §8.1): ref button (`w`), file finder (`t`), clone
@@ -26,6 +29,9 @@ export function RepoTree({ data, rest }: { data: RepoResponse; rest: string }) {
   const base = repoBase(repo.owner, repo.name);
   const s = useApiGet<TreeDoc>(`${repoApi(repo.owner, repo.name)}/tree/${encodePath(rest)}`);
   const doc = s.data;
+  const user = useUser();
+  const atRoot = doc ? doc.path === "" : false;
+  const langs = useApiGet<{ languages: LangStat[] }>(atRoot ? `${repoApi(repo.owner, repo.name)}/languages` : null);
   return (
     <div className="page">
       <RepoHead owner={repo.owner} repo={repo.name} tab="code" visibility={repo.visibility} />
@@ -39,8 +45,9 @@ export function RepoTree({ data, rest }: { data: RepoResponse; rest: string }) {
             <PathCrumbs base={base} repo={repo.name} refName={doc.ref} path={doc.path} />
             <span style={{ flex: 1 }} />
             <Button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "t" }))}>Go to file<Kbd>t</Kbd></Button>
-            <ClonePopover clone={clone} />
+            <CodeMenu owner={repo.owner} repo={repo.name} refName={doc.ref} clone={clone} />
           </div>
+          {atRoot && <SummaryBar base={base} refName={doc.ref} stats={data.stats} size={repo.size_bytes} />}
           <div className="grid2">
             <div>
               <Box plain title={doc.head ? <><Avatar who={doc.head.author} sm /><b>{doc.head.author}</b><Link to={`${base}/commit/${doc.head.sha}`} className="hint">{doc.head.subject}</Link></> : undefined}
@@ -48,11 +55,10 @@ export function RepoTree({ data, rest }: { data: RepoResponse; rest: string }) {
                 <TreeTable entries={doc.entries} base={base} refName={doc.ref} dir={doc.path} />
                 {doc.entries.length === 0 && <p className="hint" style={{ padding: 12 }}>This directory is empty.</p>}
               </Box>
-              {doc.readme && <Box title={doc.readme.path} style={{ marginTop: 14 }}><Markdown html={doc.readme.html} /></Box>}
+              {doc.readme && <ReadmeCard owner={repo.owner} repo={repo.name} refName={doc.ref} readme={doc.readme} files={atRoot ? doc.entries.filter((e) => e.type !== "tree").map((e) => e.name) : []} />}
             </div>
             <aside className="side">
-              <section><h5>About</h5><p style={{ margin: "0 0 8px" }}>{repo.description || "No description."}</p>
-                <div className="row hint" style={{ flexWrap: "wrap", gap: 6 }}><Chip>{repo.visibility}</Chip><Chip>{humanSize(repo.size_bytes)}</Chip></div></section>
+              <AboutCard repo={repo} social={data.social} languages={langs.data?.languages ?? []} canEdit={!!user} />
               {doc.agents && <section><h5>Agent context</h5><AgentContextCard card={doc.agents} base={base} refName={doc.ref} /></section>}
             </aside>
           </div>

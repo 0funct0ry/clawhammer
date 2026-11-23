@@ -36,3 +36,13 @@ func TestClosingNumbersAndTemplate(t *testing.T) {
 		t.Fatalf("%+v", tpl)
 	}
 }
+
+func TestParseQueryDashboardTokens(t *testing.T) {
+	f := ParseQuery("is:open review-requested:@me reviewed-by:bob mentions:@me repo:Acme/Demo", "sarah")
+	if f.ReviewRequested != "sarah" || f.ReviewedBy != "bob" || f.Mentions != "sarah" || f.RepoPath != "acme/demo" || len(f.Terms) != 0 {
+		t.Fatalf("%+v", f)
+	}
+	if f := ParseQuery("mentions:@me", ""); !f.Empty {
+		t.Fatal("anonymous @me must match nothing")
+	}
+}

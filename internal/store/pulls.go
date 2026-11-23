@@ -189,3 +189,15 @@ func (q *Q) SetPullSettings(ctx context.Context, repoID string, s domain.PullSet
 		repoID, strings.Join(s.MergeStrategies, ","), Bool(s.DeleteBranchOnMerge))
 	return err
 }
+
+// RenamePullRefs follows a branch rename in open Pull Requests: head refs of PRs whose head is
+// repoID/old and base refs of PRs targeting repoID/old.
+func (q *Q) RenamePullRefs(ctx context.Context, repoID, old, name string) error {
+	if _, err := q.exec(ctx, `UPDATE pull_requests SET head_ref = ? WHERE head_repo_id = ? AND head_ref = ?
+ AND issue_id IN (SELECT id FROM issues WHERE state = 'open')`, name, repoID, old); err != nil {
+		return err
+	}
+	_, err := q.exec(ctx, `UPDATE pull_requests SET base_ref = ? WHERE base_ref = ?
+ AND issue_id IN (SELECT id FROM issues WHERE state = 'open' AND repo_id = ?)`, name, old, repoID)
+	return err
+}

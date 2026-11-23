@@ -47,6 +47,26 @@ func ParseQuery(q, me string) store.IssueFilter {
 				}
 				f.Author = strings.TrimPrefix(val, "@")
 				continue
+			case "mentions", "review-requested", "reviewed-by":
+				if val == "@me" {
+					if me == "" {
+						f.Empty = true
+					}
+					val = me
+				}
+				val = strings.ToLower(strings.TrimPrefix(val, "@"))
+				switch strings.ToLower(key) {
+				case "mentions":
+					f.Mentions = val
+				case "review-requested":
+					f.ReviewRequested = val
+				default:
+					f.ReviewedBy = val
+				}
+				continue
+			case "repo":
+				f.RepoPath = strings.ToLower(val)
+				continue
 			case "milestone":
 				f.Milestone = val
 				continue

@@ -113,6 +113,12 @@ func (d *Deps) getRepo(c *gin.Context) {
 		return
 	}
 	out := d.repoJSON(c, r)
+	if soc, err := d.Repos.SocialOf(c.Request.Context(), actor(c), r); err == nil {
+		out["social"] = soc
+	}
+	if st, err := d.Repos.StatsOf(c.Request.Context(), r); err == nil {
+		out["stats"] = st
+	}
 	if d.Issues != nil {
 		counts, err := d.Issues.RepoCounts(c.Request.Context(), r)
 		if err != nil {
@@ -125,9 +131,11 @@ func (d *Deps) getRepo(c *gin.Context) {
 }
 
 type updateRepoReq struct {
-	Description   *string `json:"description"`
-	DefaultBranch *string `json:"default_branch"`
-	Visibility    *string `json:"visibility"`
+	Description   *string   `json:"description"`
+	DefaultBranch *string   `json:"default_branch"`
+	Visibility    *string   `json:"visibility"`
+	Website       *string   `json:"website"`
+	Topics        *[]string `json:"topics"`
 }
 
 func (d *Deps) updateRepo(c *gin.Context) {
@@ -144,12 +152,87 @@ func (d *Deps) updateRepo(c *gin.Context) {
 	if !scopeOK(c, domain.ScopeRepoAdmin, r.ID) {
 		return
 	}
+	if err = d.Repos.UpdateDetails(c.Request.Context(), actor(c), r, req.Website, req.Topics); err != nil {
+		d.fail(c, err)
+		return
+	}
 	r, err = d.Repos.Update(c.Request.Context(), actor(c), r, req.Description, req.DefaultBranch, req.Visibility)
 	if err != nil {
 		d.fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, d.repoJSON(c, r))
+	out := d.repoJSON(c, r)
+	if soc, err := d.Repos.SocialOf(c.Request.Context(), actor(c), r); err == nil {
+		out["social"] = soc
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+func (d *Deps) starRepo(on bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+		if err != nil {
+			d.fail(c, err)
+			return
+		}
+		if err := d.Repos.SetStar(c.Request.Context(), actor(c), r, on); err != nil {
+			d.fail(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	}
+}
+
+func (d *Deps) listStarred(c *gin.Context) {
+	rs, err := d.Repos.Starred(c.Request.Context(), actor(c))
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"repos": rs})
+}
+
+func (d *Deps) getSubscription(c *gin.Context) {
+	r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	soc, err := d.Repos.SocialOf(c.Request.Context(), actor(c), r)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"mode": soc.Watching, "watchers": soc.Watchers})
+}
+
+func (d *Deps) putSubscription(c *gin.Context) {
+	var req struct {
+		Mode string `json:"mode"`
+	}
+	if c.ShouldBindJSON(&req) != nil {
+		bad(c)
+		return
+	}
+	if req.Mode == "" {
+		req.Mode = "all"
+	}
+	d.setWatch(c, req.Mode)
+}
+
+func (d *Deps) deleteSubscription(c *gin.Context) { d.setWatch(c, "") }
+
+func (d *Deps) setWatch(c *gin.Context, mode string) {
+	r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	if err := d.Repos.SetWatch(c.Request.Context(), actor(c), r, mode); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"mode": mode})
 }
 
 func (d *Deps) repoTemplates(c *gin.Context) {

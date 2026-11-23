@@ -374,3 +374,28 @@ func (s *Service) OnHeadMoved(ctx context.Context, r *domain.Repo, i *domain.Iss
 		s.Dismiss(ctx, i, "new commits were pushed")
 	}
 }
+
+// CheckBranchOp evaluates a branch create or delete made through the web, API or CLI
+// (rather than a push) against the effective protection rules. op is "create" or "delete".
+func (s *Service) CheckBranchOp(ctx context.Context, r *domain.Repo, actorID, name, op string) error {
+	rules, ok, err := s.Effective(ctx, r.ID, "branch", name)
+	if err != nil {
+		return err
+	}
+	if !ok || s.bypasses(ctx, rules, actorID) {
+		return nil
+	}
+	switch {
+	case op == "delete" && rules.BlockDeletion:
+		return domain.Err(domain.ErrDenied, "protection.deletion", fmt.Sprintf("branch %q is protected and cannot be deleted.", name))
+	case op == "create" && rules.RequirePR:
+		return domain.Err(domain.ErrDenied, "protection.require_pr", fmt.Sprintf("branch %q is protected; create it through a Pull Request.", name))
+	}
+	return nil
+}
+
+// IsProtected reports whether any protection rule covers the branch or tag.
+func (s *Service) IsProtected(ctx context.Context, r *domain.Repo, kind, name string) bool {
+	_, ok, err := s.Effective(ctx, r.ID, kind, name)
+	return err == nil && ok
+}

@@ -14,14 +14,26 @@ describe("RepoHead", () => {
     setShowAgents(false);
     mockFetch({ "GET /api/v1/repos/acme/demo": { body: repoDoc("public", { open_issues: 3, open_pulls: 1, releases: 0 }) } });
     render(<Router><RepoHead owner="acme" repo="demo" tab="issues" /></Router>);
-    expect(await screen.findByText("public")).toHaveClass("chip");
+    expect(await screen.findByText("public")).toHaveAttribute("data-variant", "outline");
     expect(screen.getByRole("tab", { name: /Issues/ })).toHaveTextContent("Issues3");
     expect(screen.getByRole("tab", { name: /Pull Requests/ })).toHaveTextContent("Pull Requests1");
     expect(screen.getByRole("tab", { name: /Releases/ })).toHaveTextContent(/^Releases$/);
-    expect(screen.getByRole("tab", { name: /Issues/ })).toHaveClass("on");
+    expect(screen.getByRole("tab", { name: /Activity/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Issues/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("tab", { name: /Leases/ })).toBeNull();
     expect(screen.queryByText("private")).toBeNull();
     setShowAgents(true);
+  });
+
+  it("shows topics, website, Watch/Star counts and a disabled Fork when the server sends social data", async () => {
+    const doc = repoDoc("public", { open_issues: 0, open_pulls: 0, releases: 0 }) as { social?: object };
+    doc.social = { topics: ["go", "git"], website: "https://demo.dev", stars: 12, watchers: 4, forks: 1, starred: false, watching: "" };
+    mockFetch({ "GET /api/v1/repos/acme/demo": { body: doc } });
+    render(<Router><RepoHead owner="acme" repo="demo" tab="code" /></Router>);
+    expect(await screen.findByText("go")).toBeInTheDocument();
+    expect(screen.getByText("demo.dev")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Fork/ })).toBeDisabled();
+    expect(screen.getByText("12")).toBeInTheDocument();
   });
 
   it("omits every count when they are zero", async () => {
