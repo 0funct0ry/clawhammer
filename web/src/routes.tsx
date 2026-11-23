@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import type { Params } from "./router/match";
 import { Admin } from "./screens/Admin";
 import { AgentProfile } from "./screens/AgentProfile";
@@ -30,6 +30,9 @@ import { UserSettings } from "./screens/UserSettings";
 import { Setup } from "./screens/Setup";
 import { SignIn } from "./screens/SignIn";
 
+// Dev-only gallery: its own chunk, so the editors and every primitive stay out of the initial bundle.
+const ComponentGallery = lazy(() => import("./gallery/ComponentGallery").then((m) => ({ default: m.ComponentGallery })));
+
 export interface Route { pattern: string; bare?: boolean; render: (p: Params) => ReactNode }
 const o = (p: Params) => ({ owner: p.owner, repo: p.repo });
 
@@ -48,6 +51,7 @@ export const routes: Route[] = [
   { pattern: "/runs", render: () => <RunList /> },
   { pattern: "/agents", render: () => <AgentsList /> },
   { pattern: "/leases", render: () => <Leases /> },
+  { pattern: "/-/components", render: () => <Suspense fallback={null}><ComponentGallery /></Suspense> },
   { pattern: "/:owner/-/agents", render: () => <AgentsList /> },
   { pattern: "/:owner/-/agents/:slug", render: (p) => <AgentProfile owner={p.owner} slug={p.slug} /> },
   { pattern: "/:owner/-/settings", render: (p) => <OrgSettings org={p.owner} /> },

@@ -24,6 +24,8 @@ jobs:
         with: { node-version: 22 }
       - run: make web
       - run: pnpm -C web lint
+      - run: pnpm -C web test
+      - run: pnpm -C web size
       - run: make test
       - uses: golangci/golangci-lint-action@v6
         with: { version: v1.64 }

@@ -1,8 +1,8 @@
 import { ago, encodePath, type TreeEntry } from "../lib/browse";
 import { Link } from "../router/Link";
 
-const Folder = () => <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z" fill="var(--blue)" opacity=".85" /></svg>;
-const File = () => <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z" fill="none" stroke="var(--muted)" strokeWidth="1.6" /></svg>;
+const Folder = () => <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z" fill="var(--primary)" opacity=".85" /></svg>;
+const File = () => <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z" fill="none" stroke="var(--muted-foreground)" strokeWidth="1.6" /></svg>;
 
 /**
  * Directory listing (mockup `.tree`): folder/file icon, name, last-commit subject and age per entry.

@@ -21,7 +21,7 @@ export function OrgPage({ info }: { info: OrgInfo }) {
   return (
     <div className="page">
       <div className="row" style={{ gap: 12 }}>
-        <span className="av" style={{ width: 40, height: 40, borderRadius: 8, background: "var(--blue)", fontSize: 16 }}>{o.slug[0]?.toUpperCase()}</span>
+        <span className="av" style={{ width: 40, height: 40, borderRadius: 8, background: "var(--primary)", fontSize: 16 }}>{o.slug[0]?.toUpperCase()}</span>
         <div><h1 className="h1">{o.display_name || o.slug}</h1><p className="sub">Organization{o.description ? `, ${o.description}` : ""}</p></div>
         {info.can_manage && <span style={{ marginLeft: "auto" }}><Link to={`/${o.slug}/-/settings`}>Settings</Link></span>}
       </div>

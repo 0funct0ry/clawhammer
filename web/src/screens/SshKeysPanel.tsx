@@ -27,7 +27,7 @@ export function SshKeysPanel() {
         <span className="hint">SSH keys let you clone and push over SSH without a password.</span>
         <Button variant="pri" onClick={() => setAdding(true)}>Add SSH key</Button>
       </div>
-      {err && <p role="alert" style={{ color: "var(--err)", padding: "0 14px" }}>{err}</p>}
+      {err && <p role="alert" style={{ color: "var(--destructive)", padding: "0 14px" }}>{err}</p>}
       {keys && keys.length === 0 && <EmptyState title="No SSH keys yet" hint="Add a public key to use Git over SSH." />}
       {keys && keys.length > 0 && (
         <table className="t t-actions">

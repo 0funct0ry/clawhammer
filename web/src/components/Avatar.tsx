@@ -9,7 +9,7 @@ const hue = (s: string) => PALETTE[[...s].reduce((a, c) => a + c.charCodeAt(0), 
 export function Avatar({ who, sm, size, name, agent }: { who: string; sm?: boolean; size?: number; name?: string; agent?: boolean }) {
   const full = name || who;
   const ini = agent ? who.slice(0, 2).toUpperCase() : full.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  const style: React.CSSProperties = { background: agent ? "var(--violet)" : hue(who) };
+  const style: React.CSSProperties = { background: agent ? "var(--agent)" : hue(who) };
   if (size) Object.assign(style, { width: size, height: size, fontSize: Math.round(size * 0.38) });
   return <span className={`av${sm ? " sm" : ""}${agent ? " agent" : ""}`} style={style} title={full}>{ini}</span>;
 }

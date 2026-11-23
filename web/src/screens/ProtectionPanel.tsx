@@ -29,7 +29,7 @@ export function ProtectionPanel({ owner, repo }: { owner: string; repo: string }
         <span className="hint">When several rules match a ref, the strictest value of each setting applies.</span>
         <Button variant="pri" onClick={() => setAdding(true)}>Add rule</Button>
       </div>
-      {err && <p role="alert" style={{ color: "var(--err)", padding: "0 14px" }}>{err}</p>}
+      {err && <p role="alert" style={{ color: "var(--destructive)", padding: "0 14px" }}>{err}</p>}
       {rules && rules.length === 0 && <EmptyState title="No protection rules" hint="Protect main to require reviews, signatures and checks before changes land." />}
       {rules && rules.length > 0 && (
         <div className="list">{rules.map((r) => (

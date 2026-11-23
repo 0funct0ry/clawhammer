@@ -13,10 +13,10 @@ export function LaneGraph({ graph, agent = false }: { graph?: Graph; agent?: boo
   return (
     <svg width={w} height={H} aria-hidden="true" data-testid="lane-graph">
       {graph.edges.map((e, i) => (
-        <path key={i} d={`M${x(e.from)} ${H / 2}L${x(e.to)} ${H}`} stroke="var(--line)" strokeWidth={2} fill="none" />
+        <path key={i} d={`M${x(e.from)} ${H / 2}L${x(e.to)} ${H}`} stroke="var(--border)" strokeWidth={2} fill="none" />
       ))}
-      <path d={`M${x(graph.col)} 0V${H / 2}`} stroke="var(--line)" strokeWidth={2} />
-      <circle cx={x(graph.col)} cy={H / 2} r={4.5} fill="var(--panel)" stroke={agent ? "var(--violet)" : "var(--blue)"} strokeWidth={2} />
+      <path d={`M${x(graph.col)} 0V${H / 2}`} stroke="var(--border)" strokeWidth={2} />
+      <circle cx={x(graph.col)} cy={H / 2} r={4.5} fill="var(--card)" stroke={agent ? "var(--agent)" : "var(--primary)"} strokeWidth={2} />
     </svg>
   );
 }

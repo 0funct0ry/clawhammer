@@ -16,7 +16,7 @@ export function PlanCard() {
       <div className="hd"><Icon name="plan" />Plan r2 by scout<Chip tone="ok" style={{ marginLeft: "auto" }}>Approved by Daniel Brooks</Chip></div>
       <div className="bd">
         <p style={{ margin: "0 0 8px", fontWeight: 600 }}>Make retry backoff respect max_attempts</p>
-        <p style={{ margin: "0 0 10px", color: "var(--muted)" }}>Loop runs <code>attempt := 1; attempt &lt; MaxAttempts</code>. Switch to counting from 0 with <code>&lt;=</code> semantics explained in a doc comment; treat 0 as “one attempt, no retry”. Write the table test first so it fails on main.</p>
+        <p style={{ margin: "0 0 10px", color: "var(--muted-foreground)" }}>Loop runs <code>attempt := 1; attempt &lt; MaxAttempts</code>. Switch to counting from 0 with <code>&lt;=</code> semantics explained in a doc comment; treat 0 as “one attempt, no retry”. Write the table test first so it fails on main.</p>
         <div className="files">{FILES.map(([c, p, r]) => <div key={p}><span className={`chg ${c}`}>{c}</span><code>{p}</code><span className="hint">{r}</span></div>)}</div>
         <dl className="kv" style={{ marginTop: 10 }}>
           <dt>Tests</dt><dd><code>go test ./internal/retry/...</code></dd>

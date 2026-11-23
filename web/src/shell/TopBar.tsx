@@ -24,7 +24,7 @@ export function TopBar({ onPalette, onNewRepo, onNewOrg, onTheme }: { onPalette:
   const me = user.username;
   return (
     <header className="top">
-      <Link to="/" className="brand" style={{ color: "var(--text)", textDecoration: "none" }}><Brand />clawhammer</Link>
+      <Link to="/" className="brand" style={{ color: "var(--foreground)", textDecoration: "none" }}><Brand />clawhammer</Link>
       <Menu label="Switch account or Organization" triggerClass="ws" trigger={<><span className="sq">{me[0]?.toUpperCase()}</span>{me}<Icon name="chevron" size={12} /></>} items={[
         { id: "me", group: "Personal account", icon: <Icon name="user" />, label: user.display_name, onSelect: () => navigate(`/${me}`) },
         ...orgs.map((o) => ({ id: `org-${o.slug}`, group: "Organizations", icon: <Icon name="org" />, label: o.display_name || o.slug, onSelect: () => navigate(`/${o.slug}`) })),

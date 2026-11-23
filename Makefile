@@ -21,7 +21,7 @@ GOLINT=golangci-lint
 # Linker flags
 LDFLAGS=-ldflags "-X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).BuildTime=$(BUILD_TIME)"
 
-.PHONY: all web build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic
+.PHONY: all web web-size build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic
 
 all: help
 
@@ -52,6 +52,10 @@ hermetic:
 
 ## check: All checks
 check: check-no-exec check-layout
+
+## web-size: Check the UI bundle budgets (initial JS <= 180 KB gzip, CodeMirror lazy chunk)
+web-size: web
+	@cd web && pnpm size
 
 ## build: Build the binary (run `make web` first to embed the UI)
 build:

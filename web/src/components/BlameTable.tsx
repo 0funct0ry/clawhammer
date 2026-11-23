@@ -21,7 +21,7 @@ export function BlameTable({ groups, base }: { groups: BlameGroup[]; base: strin
         <tbody>
           {groups.flatMap((g) => g.lines.map((l, i) => (
             <tr key={`${g.sha}-${g.start + i}`} id={`L${g.start + i}`}>
-              <td className="ln" style={{ textAlign: "left", width: 260, borderLeft: `4px solid color-mix(in srgb, var(--blue) ${Math.round(15 + 85 * heat(g.when, min, max))}%, transparent)`, whiteSpace: "nowrap", overflow: "hidden" }}>
+              <td className="ln" style={{ textAlign: "left", width: 260, borderLeft: `4px solid color-mix(in srgb, var(--primary) ${Math.round(15 + 85 * heat(g.when, min, max))}%, transparent)`, whiteSpace: "nowrap", overflow: "hidden" }}>
                 {i === 0 && <><Link to={`${base}/commit/${g.sha}`}><code>{short(g.sha)}</code></Link> <span title={g.subject}>{g.author}</span> <span className="hint">{ago(g.when)}</span></>}
               </td>
               <td className="ln">{g.start + i}</td>

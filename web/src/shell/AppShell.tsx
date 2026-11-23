@@ -16,7 +16,7 @@ import { TopBar } from "./TopBar";
 import { useKeyboard } from "./useKeyboard";
 
 type Mode = "palette" | "files" | "refs" | null;
-const TOP = new Set(["settings", "admin", "issues", "pulls", "runs", "agents", "leases", "setup", "sign-in", "register"]);
+const TOP = new Set(["settings", "admin", "issues", "pulls", "runs", "agents", "leases", "setup", "sign-in", "register", "-"]);
 
 /** `{owner, repo}` when the path is inside a Repository (`/{owner}/{repo}/…`), else null. */
 export function repoOf(path: string): { owner: string; repo: string } | null {

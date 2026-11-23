@@ -11,5 +11,5 @@ it("renders an empty placeholder without graph data and a violet dot for agents"
   const { container, rerender } = render(<LaneGraph />);
   expect(container.querySelector("circle")).toBeNull();
   rerender(<LaneGraph graph={{ col: 0, cols: 1, edges: [] }} agent />);
-  expect(container.querySelector("circle")).toHaveAttribute("stroke", "var(--violet)");
+  expect(container.querySelector("circle")).toHaveAttribute("stroke", "var(--agent)");
 });

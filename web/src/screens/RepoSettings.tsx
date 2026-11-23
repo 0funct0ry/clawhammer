@@ -59,7 +59,7 @@ export function RepoSettings({ owner, repo, section = "general" }: { owner: stri
               <div className="field"><label>Default branch</label><code>{info.data?.repo.default_branch ?? "main"}</code></div>
               <div><Button variant="pri" disabled={desc === null || desc === saved || saving} onClick={save}>Save</Button></div>
             </div>
-            <Box title="Danger zone" style={{ marginTop: 18, borderColor: "var(--err)" }}><div className="list">
+            <Box title="Danger zone" style={{ marginTop: 18, borderColor: "var(--destructive)" }}><div className="list">
               <div>Change visibility <span className="hint">Currently {visibility}</span><span className="end"><Button sm onClick={() => setVisOpen(true)}>Change</Button></span></div>
               <div>Transfer or rename <span className="hint">Old URLs redirect for 90 days</span><span className="end"><Button sm onClick={() => setMoveOpen(true)}>Transfer</Button></span></div>
               <div>Archive this Repository <span className="hint">Read-only everywhere</span><span className="end"><Button sm onClick={() => toast("Archive arrives in M11")}>Archive</Button></span></div>

@@ -33,7 +33,7 @@ export function DeployKeysPanel({ owner, repo }: { owner: string; repo: string }
         <span className="hint">Deploy keys give a server or CI system SSH access to this Repository only. Read-only unless you allow writes.</span>
         <Button variant="pri" onClick={() => setAdding(true)}>Add deploy key</Button>
       </div>
-      {err && <p role="alert" style={{ color: "var(--err)", padding: "0 14px" }}>{err}</p>}
+      {err && <p role="alert" style={{ color: "var(--destructive)", padding: "0 14px" }}>{err}</p>}
       {keys && keys.length === 0 && <EmptyState title="No deploy keys" hint="Add a public key to let a machine clone this Repository over SSH." />}
       {keys && keys.length > 0 && (
         <table className="t t-actions">

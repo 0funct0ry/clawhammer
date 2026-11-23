@@ -29,7 +29,7 @@ export function TokensPanel() {
         <span className="hint">Use a token as the password for Git over HTTP or as a Bearer token for the API and CLI.</span>
         <Button variant="pri" onClick={() => setCreating(true)}>New token</Button>
       </div>
-      {err && <p role="alert" style={{ color: "var(--err)", padding: "0 14px" }}>{err}</p>}
+      {err && <p role="alert" style={{ color: "var(--destructive)", padding: "0 14px" }}>{err}</p>}
       {tokens && tokens.length === 0 && <EmptyState title="No tokens yet" hint="Create a token to push over HTTP or call the API." />}
       {tokens && tokens.length > 0 && (
         <table className="t t-actions">
