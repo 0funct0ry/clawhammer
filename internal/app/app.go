@@ -27,6 +27,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	"github.com/0funct0ry/clawhammer/internal/service/org"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
+	"github.com/0funct0ry/clawhammer/internal/service/pull"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
@@ -42,9 +43,11 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	repos := repo.New(st, eng, log)
 	issues := issue.New(st, eng)
 	repos.Closer = issues
+	br := browse.New(eng)
+	pulls := pull.New(st, eng, issues, repos, br, log)
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Issues: issues, Orgs: org.New(st), Browse: browse.New(eng), Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
+		Repos: repos, Issues: issues, Pulls: pulls, Orgs: org.New(st), Browse: br, Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,

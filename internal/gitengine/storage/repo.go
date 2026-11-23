@@ -80,3 +80,26 @@ func (r *Repo) DiskSize() int64 {
 }
 
 var _ gstorage.Storer = (*filesystem.Storage)(nil)
+
+// ErrRefMoved is returned by UpdateRef when the ref no longer holds the expected value.
+var ErrRefMoved = fmt.Errorf("ref moved")
+
+// UpdateRef moves ref from old to new with compare-and-swap under the Repository lock.
+// old "" means the ref must not exist; new "" deletes it.
+func (r *Repo) UpdateRef(ref, old, new string) error {
+	defer r.Lock()()
+	st := r.Storer()
+	defer st.Close()
+	name := plumbing.ReferenceName(ref)
+	cur, err := st.Reference(name)
+	switch {
+	case err != nil && old != "":
+		return ErrRefMoved
+	case err == nil && (old == "" || cur.Hash().String() != old):
+		return ErrRefMoved
+	}
+	if new == "" {
+		return st.RemoveReference(name)
+	}
+	return st.SetReference(plumbing.NewHashReference(name, plumbing.NewHash(new)))
+}

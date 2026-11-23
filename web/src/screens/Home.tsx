@@ -7,12 +7,13 @@ import { greeting } from "../lib/greeting";
 import { runStore } from "../lib/runStream";
 import { useUser } from "../lib/session";
 import { AssignedIssues } from "../parts/AssignedIssues";
+import { MyPulls } from "../parts/MyPulls";
 import { Link } from "../router/Link";
-import { PULLS, person, repoBase } from "../mock/data";
+import { repoBase } from "../mock/data";
 
 const SPARK = [18, 20, 16, 22, 19, 21, 20, 8, 22, 20, 19, 21, 22, 20, 18, 21, 22, 20, 21, 22];
 
-/** Home (mockup `V.home`): greeting, Review queue, Plans awaiting your decision*, Running now with the main sparkline, assigned Issues and Agent activity*. */
+/** Home (mockup `V.home`): greeting, My PRs (real, from the search API), Plans awaiting your decision*, Running now with the main sparkline, assigned Issues and Agent activity*. */
 export function Home() {
   const user = useUser();
   const [agents] = useShowAgents();
@@ -21,13 +22,9 @@ export function Home() {
   return (
     <div className="page">
       <h1 className="h1">{g.hello}, {user?.display_name.split(" ")[0] ?? "there"}</h1>
-      <p className="sub">{g.date}. Two reviews{agents ? " and one Plan are" : " are"} waiting on you.</p>
+      <p className="sub">{g.date}. Your open Pull Requests and assigned Issues are below.</p>
       <div className="grid3" style={{ marginTop: 18 }}>
-        <Box title="Review queue" right="2"><div className="list">
-          {PULLS.slice(0, 2).map((p) => (
-            <Link key={p.n} to={`${repoBase}/pulls/${p.n}`} data-row=""><StatusIcon s={p.draft ? "draft" : "pr"} /><div><div className="t">{p.t}</div><div className="m">atlas-api #{p.n}, {p.agent ? `by agent ${p.by}` : `by ${person(p.by)?.name}`}</div></div></Link>
-          ))}
-        </div></Box>
+        <MyPulls title="My PRs" />
         {agents && <Box title="Plans awaiting your decision" right="1"><div className="list">
           <Link to={`${repoBase}/issues/51`} data-row=""><StatusIcon s="open" /><div><div className="t">Token overrides for rate limiter</div><div className="m">atlas-api #51, proposed by fixer, 6 files</div></div><span className="end"><Chip tone="violet">Plan r1</Chip></span></Link>
           <div className="m" style={{ padding: "10px 12px", color: "var(--muted)" }}>Plans approved this week: 4 (1 by policy)</div>

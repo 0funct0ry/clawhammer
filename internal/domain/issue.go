@@ -74,6 +74,8 @@ type Issue struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 	ClosedAt     *time.Time `json:"closed_at"`
+	// Pull is set for kind "pr".
+	Pull *PullRequest `json:"pull,omitempty"`
 }
 
 // Reaction is a count of one emoji on a subject; Mine is set when the viewer reacted.
@@ -107,4 +109,65 @@ var DefaultLabels = []Label{
 	{Name: "help wanted", Color: "008672", Description: "Extra attention is needed"},
 	{Name: "duplicate", Color: "cfd3d7", Description: "This issue already exists"},
 	{Name: "wontfix", Color: "ffffff", Description: "This will not be worked on"},
+}
+
+// Pull Request mergeability values (SPEC §5.2).
+const (
+	MergeClean    = "clean"
+	MergeConflict = "conflict"
+	MergeUnknown  = "unknown"
+)
+
+// Merge strategies (SPEC §9.3).
+const (
+	StrategyMerge  = "merge"
+	StrategySquash = "squash"
+	StrategyRebase = "rebase"
+	StrategyFF     = "ff"
+)
+
+// MergeStrategies lists every strategy in menu order.
+var MergeStrategies = []string{StrategyMerge, StrategySquash, StrategyRebase, StrategyFF}
+
+// ValidStrategy reports whether s names a merge strategy.
+func ValidStrategy(s string) bool {
+	for _, v := range MergeStrategies {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+// PullConflict is one path the merge engine could not merge (SPEC §9.5).
+type PullConflict struct {
+	Path   string `json:"path"`
+	Kind   string `json:"kind"`
+	Base   string `json:"base,omitempty"`
+	Ours   string `json:"ours,omitempty"`
+	Theirs string `json:"theirs,omitempty"`
+}
+
+// PullRequest is the pull-request half of an Issue row of kind "pr".
+type PullRequest struct {
+	HeadRepoID    string         `json:"head_repo_id"`
+	HeadRef       string         `json:"head_ref"`
+	HeadSHA       string         `json:"head_sha"`
+	BaseRef       string         `json:"base_ref"`
+	BaseSHA       string         `json:"base_sha"`
+	MergeBase     string         `json:"merge_base"`
+	IsDraft       bool           `json:"is_draft"`
+	MergedAt      *time.Time     `json:"merged_at"`
+	MergedBy      *Person        `json:"merged_by"`
+	MergeSHA      string         `json:"merge_sha"`
+	MergeStrategy string         `json:"merge_strategy"`
+	Mergeable     string         `json:"mergeable"`
+	MergeReason   string         `json:"mergeable_reason,omitempty"`
+	Conflicts     []PullConflict `json:"conflicts"`
+}
+
+// PullSettings are a Repository's pull-request settings.
+type PullSettings struct {
+	MergeStrategies     []string `json:"merge_strategies"`
+	DeleteBranchOnMerge bool     `json:"delete_branch_on_merge"`
 }

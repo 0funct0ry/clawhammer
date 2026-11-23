@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-git/go-git/v6"
 	"github.com/go-git/go-git/v6/config"
+	"github.com/go-git/go-git/v6/plumbing"
 	"github.com/go-git/go-git/v6/plumbing/client"
 	githttp "github.com/go-git/go-git/v6/plumbing/transport/http"
 )
@@ -65,4 +66,48 @@ func PushSSH(ctx context.Context, dir, url string, ssh *SSHAuth, refspecs ...str
 		return nil
 	}
 	return err
+}
+
+// CurrentBranch returns the branch checked out in the repository containing dir ("" when
+// HEAD is detached).
+func CurrentBranch(dir string) (string, error) {
+	r, err := git.PlainOpenWithOptions(dir, &git.PlainOpenOptions{DetectDotGit: true})
+	if err != nil {
+		return "", err
+	}
+	h, err := r.Reference(plumbing.HEAD, false)
+	if err != nil {
+		return "", err
+	}
+	if h.Type() != plumbing.SymbolicReference || !h.Name().IsBranch() && !h.Target().IsBranch() {
+		return "", nil
+	}
+	return h.Target().Short(), nil
+}
+
+// CheckoutBranch fetches remoteBranch from url into the repository in dir and checks it
+// out as localBranch (created or fast-forwarded to the fetched tip).
+func CheckoutBranch(ctx context.Context, dir, url, token, remoteBranch, localBranch string) error {
+	r, err := git.PlainOpenWithOptions(dir, &git.PlainOpenOptions{DetectDotGit: true})
+	if err != nil {
+		return err
+	}
+	spec := config.RefSpec("+refs/heads/" + remoteBranch + ":refs/remotes/origin/" + remoteBranch)
+	err = r.FetchContext(ctx, &git.FetchOptions{RemoteURL: url, ClientOptions: auth(token), RefSpecs: []config.RefSpec{spec}})
+	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
+		return err
+	}
+	rem, err := r.Reference(plumbing.NewRemoteReferenceName("origin", remoteBranch), true)
+	if err != nil {
+		return err
+	}
+	local := plumbing.NewBranchReferenceName(localBranch)
+	if err := r.Storer.SetReference(plumbing.NewHashReference(local, rem.Hash())); err != nil {
+		return err
+	}
+	w, err := r.Worktree()
+	if err != nil {
+		return err
+	}
+	return w.Checkout(&git.CheckoutOptions{Branch: local})
 }

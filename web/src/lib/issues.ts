@@ -5,6 +5,14 @@ export interface IssueLabel { id: string; name: string; color: string; descripti
 export interface Milestone { id: string; title: string; description: string; due_on: string | null; state: "open" | "closed"; open_issues: number; closed_issues: number }
 export interface Reaction { emoji: string; count: number; mine: boolean }
 
+export interface PullConflict { path: string; kind: string; base?: string; ours?: string; theirs?: string }
+/** The pull-request half of an Issue of kind "pr" (SPEC §5.2). */
+export interface PullInfo {
+  head_repo_id: string; head_ref: string; head_sha: string; base_ref: string; base_sha: string; merge_base: string; is_draft: boolean;
+  merged_at: string | null; merged_by: Person | null; merge_sha: string; merge_strategy: string;
+  mergeable: "clean" | "conflict" | "unknown"; mergeable_reason?: string; conflicts: PullConflict[];
+}
+
 export interface Issue {
   id: string;
   owner?: string;
@@ -26,6 +34,7 @@ export interface Issue {
   created_at: string;
   updated_at: string;
   closed_at: string | null;
+  pull?: PullInfo;
 }
 
 export interface IssueComment {
@@ -51,7 +60,7 @@ export const REACTIONS = ["👍", "👎", "😄", "🎉", "😕", "❤️", "�
 export const issuesApi = (owner: string, repo: string) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
 /** A timeline event as stored in a comment's `event` JSON. */
-export interface TimelineEv { type: string; label?: string; assignee?: string; reason?: string; title?: string; commit?: string }
+export interface TimelineEv { type: string; label?: string; assignee?: string; reason?: string; title?: string; commit?: string; sha?: string; strategy?: string; into?: string; from?: string; to?: string; ref?: string }
 
 /** Parses a comment's event JSON; unknown or malformed input yields type "unknown". */
 export function parseEvent(s?: string): TimelineEv {
@@ -68,8 +77,19 @@ export function eventText(e: TimelineEv): string {
     case "renamed": return `changed the title to “${e.title}”`;
     case "reopened": return "reopened this";
     case "closed": return e.commit ? `closed this in commit ${e.commit.slice(0, 7)}` : `closed this as ${(e.reason ?? "completed").replace("_", " ")}`;
+    case "merged": return `merged this into ${e.into ?? "the base branch"} (${strategyLabel(e.strategy)}) as ${(e.sha ?? "").slice(0, 7)}`;
+    case "head_updated": return `pushed new commits (${(e.to ?? "").slice(0, 7)})`;
+    case "base_changed": return `changed the base branch from ${e.from} to ${e.to}`;
+    case "ready_for_review": return "marked this as ready for review";
+    case "converted_to_draft": return "converted this to a draft";
+    case "head_deleted": return `deleted the ${e.ref} branch`;
     default: return "updated this";
   }
+}
+
+/** Human name of a merge strategy id. */
+export function strategyLabel(s?: string): string {
+  return ({ merge: "merge commit", squash: "squash", rebase: "rebase", ff: "fast-forward" } as Record<string, string>)[s ?? ""] ?? (s || "merge");
 }
 
 const TOKEN = /\S+:"[^"]*"|"[^"]*"|\S+/g;

@@ -139,6 +139,9 @@ func (q *Q) hydrate(ctx context.Context, is []*domain.Issue, ms map[string]strin
 		by[iid].Assignees = append(by[iid].Assignees, p)
 	}
 	rows.Close()
+	if err := q.hydratePulls(ctx, is); err != nil {
+		return err
+	}
 	cache := map[string]*domain.Milestone{}
 	for _, i := range is {
 		mid := ms[i.ID]

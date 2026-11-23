@@ -1,0 +1,20 @@
+import { Avatar } from "../components/Avatar";
+import { Box } from "../components/Box";
+import { ago, short, type CommitDoc } from "../lib/browse";
+import { Link } from "../router/Link";
+
+/** Commits tab of a Pull Request: the commits in the range, newest first, each linking to its commit page. */
+export function PullCommits({ owner, repo, commits }: { owner: string; repo: string; commits: CommitDoc[] }) {
+  return (
+    <Box><div className="list">
+      {commits.map((c) => (
+        <Link key={c.sha} to={`/${owner}/${repo}/commit/${c.sha}`} data-row="">
+          <Avatar who={c.author.name} sm />
+          <div style={{ minWidth: 0 }}><div className="t">{c.subject}</div><div className="m">{c.author.name} committed {ago(c.author.when)}</div></div>
+          <span className="end"><code>{short(c.sha)}</code></span>
+        </Link>
+      ))}
+      {commits.length === 0 && <div className="empty">No commits.</div>}
+    </div></Box>
+  );
+}

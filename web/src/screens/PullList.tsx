@@ -1,29 +1,83 @@
-import { Avatar } from "../components/Avatar";
+import { useEffect, useState } from "react";
 import { Box } from "../components/Box";
-import { Chip } from "../components/Chip";
-import { StatusIcon } from "../components/StatusIcon";
-import { useShowAgents } from "../lib/agentFeatures";
+import { BrowseError } from "../components/BrowseError";
+import { Button } from "../components/Button";
+import { Input } from "../components/Input";
+import { Kbd } from "../components/Kbd";
+import { NewPullDialog } from "../components/NewPullDialog";
+import { PullRow } from "../components/PullRow";
+import { api } from "../lib/api";
+import { issuesApi, toggleFilter, withState, type IssuePage } from "../lib/issues";
+import { pullPath } from "../lib/pulls";
+import { useUser } from "../lib/session";
+import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
-import { Link } from "../router/Link";
-import { PULLS, person } from "../mock/data";
+import { useNavigate } from "../router/hooks";
+import { PullListMock } from "./PullListMock";
+import { RepoGate } from "./RepoGate";
 
-/** Pull Request list (mockup `V.pulls`): state icon, title, author (agent with Sponsor), branch, review chip, check status and avatar. */
+/** Pull Request list of a Repository: search box (Issue syntax, "is:pr" implied), open/closed counts, Open Pull Request (`c`) and keyboard-navigable rows. The demo Organization keeps the mockup list. */
 export function PullList({ owner, repo }: { owner: string; repo: string }) {
-  const [agents] = useShowAgents();
+  return (
+    <RepoGate owner={owner} repo={repo} mock={<PullListMock owner={owner} repo={repo} />}>
+      {(d) => <ListBody owner={owner} repo={repo} visibility={d.repo.visibility} />}
+    </RepoGate>
+  );
+}
+
+function ListBody({ owner, repo, visibility }: { owner: string; repo: string; visibility: string }) {
+  const user = useUser();
+  const nav = useNavigate();
+  const [text, setText] = useState("is:open");
+  const [q, setQ] = useState("is:open");
+  const [more, setMore] = useState<IssuePage["issues"]>([]);
+  const [cursor, setCursor] = useState("");
+  const [creating, setCreating] = useState(false);
+  const base = `${issuesApi(owner, repo)}/pulls`;
+  const s = useApiGet<IssuePage>(`${base}?q=${encodeURIComponent(q)}`);
+
+  useEffect(() => { const t = setTimeout(() => setQ(text), 250); return () => clearTimeout(t); }, [text]);
+  useEffect(() => { setMore([]); setCursor(""); }, [q]);
+  useEffect(() => {
+    const open = () => user && setCreating(true);
+    window.addEventListener("cwh:new-pull", open);
+    return () => window.removeEventListener("cwh:new-pull", open);
+  }, [user]);
+
+  const next = cursor || s.data?.next_cursor || "";
+  const loadMore = async () => {
+    const r = await api<IssuePage>("GET", `${base}?q=${encodeURIComponent(q)}&cursor=${next}`);
+    setMore((m) => [...m, ...r.issues]);
+    setCursor(r.next_cursor);
+  };
+  const rows = [...(s.data?.issues ?? []), ...more];
+  const isOpen = !/\bis:closed\b/.test(q);
+  const apply = (v: string) => { setText(v); setQ(v); };
+
   return (
     <div className="page">
-      <RepoHead owner={owner} repo={repo} tab="pulls" />
-      <Box plain title={<><b>6 open</b><span className="hint">131 merged</span></>}>
-        <div className="list">
-          {PULLS.map((p) => (
-            <Link key={p.n} to={`/${owner}/${repo}/pulls/${p.n}`} data-row="">
-              <StatusIcon s={p.draft ? "draft" : "pr"} />
-              <div style={{ minWidth: 0 }}><div className="t">{p.t}</div><div className="m">#{p.n} by {p.agent && agents ? `${p.by} (agent, sponsored by ${person(person(p.by)!.sponsor!)?.name})` : person(p.by)?.name}, {p.age}, <code>{p.br}</code></div></div>
-              <span className="end"><Chip tone={p.rv === "approved" ? "ok" : p.rv === "changes requested" ? "bronze" : "ghost"}>{p.rv}</Chip><StatusIcon s={p.st} /><Avatar who={p.by} sm /></span>
-            </Link>
-          ))}
-        </div>
+      <RepoHead owner={owner} repo={repo} tab="pulls" visibility={visibility} />
+      <div className="row" style={{ marginBottom: 10 }}>
+        <Input style={{ maxWidth: 520 }} aria-label="Filter Pull Requests" value={text} onChange={(e) => setText(e.target.value)} />
+        <Button onClick={() => apply(toggleFilter(q, "author", "@me"))}>Mine</Button>
+        <span style={{ flex: 1 }} />
+        {user && <Button variant="pri" onClick={() => setCreating(true)}>Open Pull Request<Kbd style={{ background: "transparent", color: "#fff", borderColor: "#ffffff66" }}>c</Kbd></Button>}
+      </div>
+      <Box plain title={<>
+        <button type="button" className="linklike" aria-pressed={isOpen} style={{ fontWeight: isOpen ? 700 : 400 }} onClick={() => apply(withState(q, "open"))}>{s.data?.open_count ?? 0} open</button>
+        <button type="button" className="linklike hint" aria-pressed={!isOpen} style={{ fontWeight: isOpen ? 400 : 700, marginLeft: 12 }} onClick={() => apply(withState(q, "closed"))}>{s.data?.closed_count ?? 0} closed</button>
+      </>} right="j / k to move, o to open">
+        {s.loading && <p className="sub" role="status" style={{ padding: 12 }}>Loading…</p>}
+        {s.error && <BrowseError error={s.error} home={`/${owner}/${repo}`} />}
+        {s.data && (
+          <div className="list" id="ilist">
+            {rows.map((i) => <PullRow key={i.id} issue={i} />)}
+            {rows.length === 0 && <div className="empty">{q.trim() === "is:open" ? <>No open Pull Requests yet.{user && " Press c to open one."}</> : <>No Pull Requests match <code>{q.trim()}</code>.</>}</div>}
+          </div>
+        )}
+        {next && <div style={{ padding: 10, textAlign: "center" }}><Button onClick={loadMore}>Load more</Button></div>}
       </Box>
+      <NewPullDialog open={creating} owner={owner} repo={repo} onClose={() => setCreating(false)} onCreated={(i) => { setCreating(false); nav(pullPath(owner, repo, i.number)); }} />
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { signInAs } from "./test-utils/session";
 const b = "/northwind/atlas-api";
 // [path, text the mockup shows on that view]
 const pages: [string, string][] = [
-  ["/", "Review queue"], ["/setup", "Set up clawhammer"], ["/sign-in", "Sign in"], ["/northwind", "Repositories"],
+  ["/", "My PRs"], ["/setup", "Set up clawhammer"], ["/sign-in", "Sign in"], ["/northwind", "Repositories"],
   [b, "README.md"], [`${b}/tree/cmd`, "README.md"], [`${b}/blob/internal/retry/backoff.go`, "26 lines, 612 B, Go"],
   [`${b}/commits`, "History of main"], [`${b}/commit/a91f0c2`, "Merge #54: tidy worker shutdown"], [`${b}/branches`, "Ahead / behind main"],
   ["/issues", "j / k to move, o to open"], [`${b}/issues`, "14 open"], [`${b}/issues/42`, "Retry backoff makes one attempt fewer than max_attempts"],

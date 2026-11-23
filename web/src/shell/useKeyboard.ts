@@ -43,6 +43,7 @@ export function useKeyboard(h: KeyHandlers, path: string) {
       if ((e.key === "o" || e.key === "Enter") && rows[sel.current]) { rows[sel.current].click(); return; }
       if (e.key === "c") {
         if (/^\/[^/]+\/[^/]+\/issues(\/)?$/.test(location.pathname)) window.dispatchEvent(new Event("cwh:new-issue"));
+        else if (/^\/[^/]+\/[^/]+\/pulls(\/)?$/.test(location.pathname)) window.dispatchEvent(new Event("cwh:new-pull"));
         else toast("Create: Issue, Pull Request, Repository, Organization");
         return;
       }

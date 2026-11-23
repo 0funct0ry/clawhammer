@@ -17,6 +17,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	"github.com/0funct0ry/clawhammer/internal/service/org"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
+	"github.com/0funct0ry/clawhammer/internal/service/pull"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
@@ -32,6 +33,7 @@ type Deps struct {
 	Repos           *repo.Service
 	Orgs            *org.Service
 	Issues          *issue.Service
+	Pulls           *pull.Service
 	Browse          *browse.Service
 	Tokens          *token.Service
 	SSHKeys         *sshkey.Service
@@ -142,6 +144,12 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/refs/:kind", d.browseRefs)
 	rb.GET("/issues", d.listIssues)
 	rb.GET("/issues/:n", d.getIssue)
+	rb.GET("/pulls", d.listPulls)
+	rb.GET("/pulls/template", d.pullTemplate)
+	rb.GET("/pulls/settings", d.pullSettings)
+	rb.GET("/pulls/:n", d.getPull)
+	rb.GET("/pulls/:n/status", d.pullStatus)
+	rb.GET("/pulls/:n/compare", d.pullCompare)
 	rb.GET("/labels", d.listLabels)
 	rb.GET("/milestones", d.listMilestones)
 	rb.GET("/issue-templates", d.issueTemplates)
@@ -157,6 +165,10 @@ func Register(r gin.IRouter, d *Deps) {
 	a.GET("/mentionables", d.mentionables)
 	a.POST("/markdown", d.renderMarkdown)
 	a.POST("/repos/:owner/:name/issues", d.createIssue)
+	a.POST("/repos/:owner/:name/pulls", d.createPull)
+	a.PATCH("/repos/:owner/:name/pulls/:n", d.updatePull)
+	a.POST("/repos/:owner/:name/pulls/:n/merge", d.mergePull)
+	a.PUT("/repos/:owner/:name/pulls/settings", d.setPullSettings)
 	a.PATCH("/repos/:owner/:name/issues/:n", d.updateIssue)
 	a.POST("/repos/:owner/:name/issues/:n/comments", d.addIssueComment)
 	a.PATCH("/repos/:owner/:name/issues/:n/comments/:id", d.editIssueComment)

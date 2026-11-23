@@ -24,6 +24,12 @@ const (
 // redirectTTL is how long old names keep redirecting after a rename or transfer (SPEC §6.1).
 const redirectTTL = 90 * 24 * time.Hour
 
+// RefsHook is told after every accepted ref movement (pushes and merges), so Pull
+// Requests can follow their head and base branches.
+type RefsHook interface {
+	RefsMoved(ctx context.Context, r *domain.Repo, actorID string, cmds []gitengine.Command)
+}
+
 // IssueCloser closes Issues referenced by `Fixes #N` keywords in commits that reach the
 // default branch. shas and messages are parallel slices. (Implemented by service/issue.)
 type IssueCloser interface {
@@ -33,6 +39,7 @@ type IssueCloser interface {
 // Service manages Repositories.
 type Service struct {
 	Closer IssueCloser // optional
+	Pulls  RefsHook    // optional
 	Store  *store.Store
 	Access *access.Service
 	Engine *gitengine.Engine
@@ -326,6 +333,9 @@ func (s *Service) PushAccepted(ctx context.Context, r *domain.Repo, actorID stri
 		s.Log.Error("post-push bookkeeping failed", "repo", r.ID, "err", err)
 	}
 	s.closeIssues(ctx, r, actorID, cmds)
+	if s.Pulls != nil {
+		s.Pulls.RefsMoved(ctx, r, actorID, cmds)
+	}
 }
 
 // closeIssues applies `Fixes #N` from commits newly reachable from the default branch.
