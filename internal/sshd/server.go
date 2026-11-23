@@ -6,6 +6,7 @@ package sshd
 import (
 	"context"
 	"errors"
+	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"log/slog"
 	"net"
 	"sync"
@@ -36,9 +37,10 @@ type Options struct {
 
 // Deps are the services the server calls.
 type Deps struct {
-	Keys  *sshkey.Service
-	Repos *repo.Service
-	Log   *slog.Logger
+	Keys    *sshkey.Service
+	Repos   *repo.Service
+	Protect *protect.Service
+	Log     *slog.Logger
 	// Ready reports whether first-run setup has completed; until then every login is refused.
 	Ready func(ctx context.Context) bool
 }

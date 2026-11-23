@@ -14,8 +14,11 @@ title: CLI flags
 | `--author` | `-A` | Author | issue list, pr list |
 | `--auto` | `-A` | Merge when checks pass | pr merge |
 | `--base` | `-B` | Base branch | pr create, pr list |
+| `--block-deletion` | `-D` | Block deleting the ref | repo protect add |
+| `--block-force-push` | `-f` | Block non-fast-forward pushes | repo protect add |
 | `--body` | `-b` | Body text | issue create, pr create, pr review +1 |
 | `--branch` | `-b` | Branch | repo clone, pr checkout, run list +1 |
+| `--bypass` | `-B` | User or org/team allowed to bypass (repeatable) | repo protect add |
 | `--client` | `-C` | Agent client, e.g. claude-code | agent create |
 | `--comment` | `-C` | Review or close comment | issue close, pr review |
 | `--concurrency` | `-N` | Concurrent Jobs | runner start |
@@ -26,6 +29,7 @@ title: CLI flags
 | `--delete-branch` | `-d` | Delete the head branch after merge | pr merge |
 | `--depth` | `-d` | Shallow clone depth | repo clone |
 | `--description` | `-d` | Description | repo create |
+| `--dismiss-stale` | `-X` | Dismiss approvals on new pushes | repo protect add |
 | `--draft` | `-D` | Draft | pr create, release create |
 | `--email` | `-E` | Email address | admin bootstrap, admin user create |
 | `--event` | `-e` | Simulated event | pipeline dryrun |
@@ -48,6 +52,7 @@ title: CLI flags
 | `--job` | `-J` | Job key | run logs, run failures |
 | `--jq` | `-q` | Filter JSON output with a jq expression | every client command |
 | `--json` | `-j` | JSON output | every client command |
+| `--kind` | `-K` | Rule kind: branch or tag | repo protect add, repo protect remove |
 | `--label` | `-l` | Label (repeatable) | issue create, issue list, pr create +1 |
 | `--labels` | `-l` | Runner labels (repeatable) | runner register |
 | `--license` | `-L` | License | repo create |
@@ -68,7 +73,7 @@ title: CLI flags
 | `--password-stdin` | `-p` | Read password from stdin | admin bootstrap, admin user create |
 | `--path` | `-p` | File path to comment on | pr comment |
 | `--paths` | `-p` | Comma-separated paths | agent policy explain |
-| `--pattern` | `-P` | Glob of assets | release download |
+| `--pattern` | `-P` | Branch or tag glob, or glob of assets | release download, repo protect add, repo protect remove |
 | `--pipeline` | `-P` | Pipeline name | run list |
 | `--pr` | `-P` | Pull Request number | trajectory upload |
 | `--prerelease` | `-p` | Mark as pre-release | release create |
@@ -80,6 +85,13 @@ title: CLI flags
 | `--ref` | `-r` | Git ref | pipeline dryrun, run trigger |
 | `--repo` | `-R` | Repository, owner/name | repo view, repo fork, repo transfer +24 |
 | `--request-changes` | `-r` | Request changes | pr review |
+| `--require-codeowner-review` | `-C` | Require a code owner approval | repo protect add |
+| `--require-human-approval` | `-U` | Require an approval from a User | repo protect add |
+| `--require-linear-history` | `-L` | Forbid merge commits | repo protect add |
+| `--require-pr` | `-Q` | Require a Pull Request (no direct pushes) | repo protect add |
+| `--require-signed` | `-g` | Require verified commit signatures | repo protect add |
+| `--required-approvals` | `-A` | Approvals needed to merge | repo protect add |
+| `--required-check` | `-k` | Required check pipeline/job (repeatable) | repo protect add |
 | `--reviewer` | `-r` | Reviewer (repeatable) | pr create |
 | `--role` | `-r` | Role: admin, write or read | repo collaborator add |
 | `--run` | `-r` | Run number | trajectory upload |

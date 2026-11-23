@@ -11,6 +11,7 @@ import { RepoHead } from "../parts/RepoHead";
 import { Link } from "../router/Link";
 import { CollaboratorsPanel } from "./CollaboratorsPanel";
 import { DeployKeysPanel } from "./DeployKeysPanel";
+import { ProtectionPanel } from "./ProtectionPanel";
 import { NotFound } from "./NotFound";
 import { SettingsPolicy } from "./SettingsPolicy";
 import { TransferRepoDialog } from "./TransferRepoDialog";
@@ -53,7 +54,7 @@ export function RepoSettings({ owner, repo, section = "general" }: { owner: stri
             </div></Box>
           </>}
           {section === "access" && <div className="stack"><Box title="Access" right="Users and Teams"><CollaboratorsPanel owner={owner} repo={repo} orgOwned={info.data?.repo.owner_kind === "org"} /></Box><Box title="Deploy keys" right="SSH keys for one Repository"><DeployKeysPanel owner={owner} repo={repo} /></Box></div>}
-          {section === "protection" && <Box title="Protection rules"><div className="list"><div><code>main</code><span className="hint">require Pull Request, 1 approval, signed commits, required check ci / test</span><span className="end"><Chip tone="bronze">matches main</Chip></span></div><div><code>release/*</code><span className="hint">no force push, no deletion</span><span className="end"><Chip tone="bronze">matches release/1.4</Chip></span></div></div></Box>}
+          {section === "protection" && <Box title="Protection rules" right="Branches and tags"><ProtectionPanel owner={owner} repo={repo} /></Box>}
           {section === "pipelines" && <Box title="Secrets and Variables"><Table rows={[["Secret", "DEPLOY_TOKEN", "updated 3 days ago"], ["Variable", "GO_VERSION", "1.23"]]} columns={[{ key: "k", header: "Kind", render: (r) => <Chip>{r[0]}</Chip> }, { key: "n", header: "Name", render: (r) => <code>{r[1]}</code> }, { key: "v", header: "Value", render: (r) => <span className="hint">{r[2]}</span> }]} /></Box>}
           {section === "mirrors" && <Box title="Mirrors"><div className="empty">No Mirrors yet. Add a push or pull Mirror to keep another remote in sync.</div></Box>}
           {section === "webhooks" && <Box title="Webhooks"><div className="list"><div><code>https://hooks.northwind.dev/clawhammer</code><span className="hint">json, push and pull_request</span><span className="end"><Chip tone="ok">200 OK</Chip></span></div></div></Box>}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Box } from "../components/Box";
 import { BrowseError } from "../components/BrowseError";
 import { Button } from "../components/Button";
-import { Chip } from "../components/Chip";
+import { VerifiedBadge } from "../components/VerifiedBadge";
 import { LaneGraph } from "../components/LaneGraph";
 import { ApiError, api } from "../lib/api";
 import { ago, repoApi, repoBase, short, type CommitDoc, type CommitsDoc } from "../lib/browse";
@@ -57,7 +57,7 @@ function CommitsBody({ owner, repo, rest, path, visibility }: { owner: string; r
                     <div style={{ fontWeight: 550 }}>{c.subject}</div>
                     <div className="hint">{c.author.name} committed {ago(c.author.when)}{gen && <> · Generated-by {gen.value}</>}</div>
                   </td>
-                  <td style={{ textAlign: "right" }}>{c.signed && <Chip>Signed</Chip>}</td>
+                  <td style={{ textAlign: "right" }}><VerifiedBadge state={c.verification} /></td>
                   <td style={{ width: 90 }}><code>{short(c.sha)}</code></td>
                 </tr>
               );

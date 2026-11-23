@@ -14,7 +14,7 @@ export interface Trailer { key: string; value: string }
 export interface Edge { from: number; to: number }
 export interface Graph { col: number; cols: number; edges: Edge[] }
 export interface CommitDoc {
-  sha: string; subject: string; body?: string; author: Person; committer: Person; parents: string[]; trailers?: Trailer[]; signed: boolean; graph?: Graph;
+  sha: string; subject: string; body?: string; author: Person; committer: Person; parents: string[]; trailers?: Trailer[]; signed: boolean; verification?: "verified" | "unverified"; co_authors?: string[]; generated_by?: string; graph?: Graph;
 }
 export interface CommitsDoc { ref: string; items: CommitDoc[]; next_cursor?: string }
 export interface DiffLine { kind: " " | "+" | "-"; old?: number; new?: number; text: string }

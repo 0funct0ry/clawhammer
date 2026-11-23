@@ -70,11 +70,41 @@ func (s *Service) Status(ctx context.Context, actor *store.UserRow, r *domain.Re
 		{"pull.mergeable", p.Mergeable == domain.MergeClean, mergeText(p)},
 		{"pull.write_access", canWrite, "You have write access"},
 	}
+	if s.Protect != nil {
+		reqs, err := s.Protect.MergeRequirements(ctx, actorID(actor), r, i, p.HeadSHA)
+		if err != nil {
+			return nil, err
+		}
+		for _, rq := range reqs {
+			st.Requirements = append(st.Requirements, Requirement{rq.Code, rq.Met, rq.Text})
+		}
+		if s.Protect.LinearOnly(ctx, r, p.BaseRef) {
+			st.Strategies = linearStrategies(st.Strategies)
+		}
+	}
 	st.CanMerge = true
 	for _, rq := range st.Requirements {
 		st.CanMerge = st.CanMerge && rq.Met
 	}
 	return st, nil
+}
+
+func actorID(u *store.UserRow) string {
+	if u == nil {
+		return ""
+	}
+	return u.ID
+}
+
+// linearStrategies drops merge commits (require_linear_history).
+func linearStrategies(in []string) []string {
+	out := []string{}
+	for _, v := range in {
+		if v != domain.StrategyMerge {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func mergeText(p *domain.PullRequest) string {
@@ -134,6 +164,23 @@ func (s *Service) Merge(ctx context.Context, actor *store.UserRow, r *domain.Rep
 	set, err := q.PullSettingsFor(ctx, r.ID)
 	if err != nil {
 		return nil, err
+	}
+	if s.Protect != nil {
+		if s.Protect.LinearOnly(ctx, r, p.BaseRef) {
+			set.MergeStrategies = linearStrategies(set.MergeStrategies)
+			if len(set.MergeStrategies) == 0 {
+				return nil, conflict("protection.linear_history", "linear history is required but no squash, rebase or fast-forward strategy is enabled")
+			}
+		}
+		reqs, err := s.Protect.MergeRequirements(ctx, actor.ID, r, i, p.HeadSHA)
+		if err != nil {
+			return nil, err
+		}
+		for _, rq := range reqs {
+			if !rq.Met {
+				return nil, denied(rq.Code, rq.Text)
+			}
+		}
 	}
 	if in.Strategy == "" {
 		in.Strategy = set.MergeStrategies[0]

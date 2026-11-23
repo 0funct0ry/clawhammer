@@ -1,6 +1,7 @@
 package browse
 
 import (
+	"context"
 	"regexp"
 	"sort"
 	"strings"
@@ -70,17 +71,37 @@ type CommitDoc struct {
 	Parents   []string  `json:"parents"`
 	Trailers  []Trailer `json:"trailers,omitempty"`
 	Signed    bool      `json:"signed"`
-	Graph     *Graph    `json:"graph,omitempty"`
+	// Verification is "verified", "unverified" or "" (no signature).
+	Verification string `json:"verification,omitempty"`
+	// CoAuthors are the Co-authored-by trailer values; GeneratedBy is the Generated-by value.
+	CoAuthors   []string `json:"co_authors,omitempty"`
+	GeneratedBy string   `json:"generated_by,omitempty"`
+	Graph       *Graph   `json:"graph,omitempty"`
 }
 
 func person(p gitengine.Person) Person { return Person{Name: p.Name, Email: p.Email, When: p.When} }
 
-func commitDoc(c gitengine.CommitDetail) CommitDoc {
+func (v *View) commitDoc(c gitengine.CommitDetail) CommitDoc {
 	subj, body, tr := SplitMessage(c.Message)
-	return CommitDoc{
+	d := CommitDoc{
 		SHA: c.SHA, Subject: subj, Body: body, Author: person(c.Author), Committer: person(c.Committer),
 		Parents: append([]string{}, c.Parents...), Trailers: tr, Signed: c.Signature != "",
 	}
+	for _, t := range tr {
+		switch strings.ToLower(t.Key) {
+		case "co-authored-by":
+			d.CoAuthors = append(d.CoAuthors, t.Value)
+		case "generated-by":
+			d.GeneratedBy = t.Value
+		}
+	}
+	if d.Signed {
+		d.Verification = "unverified"
+		if v.s.Verify != nil {
+			d.Verification = v.s.Verify(context.Background(), v.Repo, c.SHA)
+		}
+	}
+	return d
 }
 
 // CommitsDoc is a page of history.
@@ -132,7 +153,7 @@ func (v *View) Commits(rest, path, cursor string, limit int) (*CommitsDoc, error
 			end = len(all)
 		}
 		for i := skip; i < end; i++ {
-			cd := commitDoc(all[i])
+			cd := v.commitDoc(all[i])
 			if i < graphCommits {
 				g := graphs[i]
 				cd.Graph = &g
@@ -145,7 +166,7 @@ func (v *View) Commits(rest, path, cursor string, limit int) (*CommitsDoc, error
 		return doc, nil
 	}
 	for _, c := range all {
-		doc.Items = append(doc.Items, commitDoc(c))
+		doc.Items = append(doc.Items, v.commitDoc(c))
 	}
 	if more {
 		doc.NextCursor = itoa(skip + len(all))
@@ -294,7 +315,7 @@ func (v *View) Commit(sha string, opt DiffOptions) (*CommitDetailDoc, error) {
 	if err != nil {
 		return nil, mapErr(err)
 	}
-	return &CommitDetailDoc{CommitDoc: commitDoc(c), Files: fileDocs(files)}, nil
+	return &CommitDetailDoc{CommitDoc: v.commitDoc(c), Files: fileDocs(files)}, nil
 }
 
 // CompareDoc is the compare view document.
@@ -338,7 +359,7 @@ func (v *View) Compare(base, head string, opt DiffOptions) (*CompareDoc, error) 
 	}
 	doc := &CompareDoc{Base: b.Ref, Head: h.Ref, BaseSHA: b.SHA, HeadSHA: h.SHA, MergeBase: mb, Ahead: ahead, Behind: behind, Files: fileDocs(files)}
 	for _, c := range cs {
-		doc.Commits = append(doc.Commits, commitDoc(c))
+		doc.Commits = append(doc.Commits, v.commitDoc(c))
 	}
 	return doc, nil
 }

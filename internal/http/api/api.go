@@ -5,6 +5,8 @@ package api
 import (
 	"context"
 	"errors"
+	"github.com/0funct0ry/clawhammer/internal/service/protect"
+	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -36,6 +38,8 @@ type Deps struct {
 	Issues          *issue.Service
 	Pulls           *pull.Service
 	Reviews         *review.Service
+	Protect         *protect.Service
+	Sigs            *signature.Service
 	Browse          *browse.Service
 	Tokens          *token.Service
 	SSHKeys         *sshkey.Service
@@ -181,6 +185,15 @@ func Register(r gin.IRouter, d *Deps) {
 	a.DELETE("/repos/:owner/:name/pulls/:n/reviewers/:slug", d.removeReviewer)
 	a.POST("/repos/:owner/:name/pulls/:n/suggestions/apply", d.applySuggestions)
 	a.PUT("/repos/:owner/:name/pulls/settings", d.setPullSettings)
+	a.GET("/repos/:owner/:name/protection", d.listProtection)
+	a.GET("/repos/:owner/:name/protection/preview", d.previewProtection)
+	a.POST("/repos/:owner/:name/protection", d.createProtection)
+	a.PATCH("/repos/:owner/:name/protection/:id", d.updateProtection)
+	a.DELETE("/repos/:owner/:name/protection/:id", d.deleteProtection)
+	a.GET("/user/gpg_keys", d.listGPGKeys)
+	a.POST("/user/gpg_keys", d.addGPGKey)
+	a.DELETE("/user/gpg_keys/:id", d.removeGPGKey)
+	a.PUT("/user/keys/:id/signing", d.setSSHSigning)
 	a.PATCH("/repos/:owner/:name/issues/:n", d.updateIssue)
 	a.POST("/repos/:owner/:name/issues/:n/comments", d.addIssueComment)
 	a.PATCH("/repos/:owner/:name/issues/:n/comments/:id", d.editIssueComment)

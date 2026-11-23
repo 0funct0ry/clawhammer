@@ -7,6 +7,7 @@ package gitsmart
 import (
 	"compress/gzip"
 	"context"
+	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"io"
 	"log/slog"
 	"net/http"
@@ -24,10 +25,11 @@ import (
 
 // Handler serves Git over HTTP.
 type Handler struct {
-	Repos  *repo.Service
-	Tokens *token.Service
-	Engine *gitengine.Engine
-	Log    *slog.Logger
+	Repos   *repo.Service
+	Tokens  *token.Service
+	Engine  *gitengine.Engine
+	Protect *protect.Service
+	Log     *slog.Logger
 	// Ready reports whether first-run setup has completed; until then Git is 503.
 	Ready func(c *gin.Context) bool
 }
@@ -166,6 +168,7 @@ func (h *Handler) rpc(c *gin.Context, svc string) {
 		err = h.Engine.UploadPack(ctx, r.OwnerID, r.ID, c.GetHeader("Git-Protocol"), body, c.Writer)
 	} else {
 		err = h.Engine.ReceivePack(ctx, r.OwnerID, r.ID, body, c.Writer, gitengine.Hooks{
+			Check: h.Protect.PushCheck(r, user.ID),
 			After: func(ctx context.Context, cmds []gitengine.Command) { h.Repos.PushAccepted(ctx, r, user.ID, cmds) },
 		})
 	}

@@ -111,6 +111,7 @@ func (s *Server) run(ctx context.Context, ch ssh.Channel, id *sshkey.Identity, c
 			actor = id.Owner.ID
 		}
 		err = s.deps.Repos.Engine.ServeReceivePack(ctx, r.OwnerID, r.ID, ch, ch, gitengine.Hooks{
+			Check: s.deps.Protect.PushCheck(r, actor),
 			After: func(ctx context.Context, cmds []gitengine.Command) { s.deps.Repos.PushAccepted(ctx, r, actor, cmds) },
 		})
 	}

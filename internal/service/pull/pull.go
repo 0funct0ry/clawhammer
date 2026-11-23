@@ -16,6 +16,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
+	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
@@ -29,9 +30,17 @@ type ReviewHooks interface {
 	OnHeadMoved(ctx context.Context, r *domain.Repo, i *domain.Issue, oldHead, newHead string)
 }
 
+// Protector is implemented by the protection service (M10).
+type Protector interface {
+	MergeRequirements(ctx context.Context, actorID string, r *domain.Repo, i *domain.Issue, headSHA string) ([]protect.Requirement, error)
+	LinearOnly(ctx context.Context, r *domain.Repo, base string) bool
+	OnHeadMoved(ctx context.Context, r *domain.Repo, i *domain.Issue)
+}
+
 // Service manages Pull Requests.
 type Service struct {
 	Reviews ReviewHooks // optional
+	Protect Protector   // optional
 
 	Store  *store.Store
 	Access *access.Service

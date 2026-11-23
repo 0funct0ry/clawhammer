@@ -21,6 +21,10 @@ type (
 	Denial = transport.Denial
 	// Hooks are the receive-pack pipeline's evaluate and after-accept callbacks.
 	Hooks = transport.Hooks
+	// PushView reads quarantined objects during evaluation.
+	PushView = transport.PushView
+	// PushedCommit is a commit received in a push.
+	PushedCommit = transport.PushedCommit
 	// CommitInfo is a commit as recorded in commit_index.
 	CommitInfo = storage.CommitInfo
 	// Reader is the read-side handle on one repository (tree, blob, log, diff, blame).

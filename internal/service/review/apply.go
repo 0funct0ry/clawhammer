@@ -122,6 +122,11 @@ func (s *Service) ApplySuggestions(ctx context.Context, actor *store.UserRow, r 
 	if err != nil || tip != head {
 		return "", conflict("review.stale", "the branch moved; reload and try again")
 	}
+	if s.Protect != nil {
+		if err := s.Protect.CheckDirectWrite(ctx, r, actor.ID, i.Pull.HeadRef); err != nil {
+			return "", err
+		}
+	}
 	sha, err := s.Engine.CommitFiles(r.OwnerID, r.ID, head, edits, committer, committer, msg.String())
 	if err != nil {
 		return "", err

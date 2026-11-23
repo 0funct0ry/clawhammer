@@ -52,6 +52,9 @@ type Hooks struct {
 	// Evaluate runs after the pack is quarantined and connectivity is proven, before any ref
 	// moves. Return a *Denial to refuse the push; any other error refuses it generically.
 	Evaluate func(ctx context.Context, cmds []Command) error
+	// Check is like Evaluate but also receives a view of the quarantined objects, for rules
+	// that need ancestry, commit contents or signatures.
+	Check func(ctx context.Context, cmds []Command, v *PushView) error
 	// After runs once the refs have moved, with the commands that were applied.
 	After func(ctx context.Context, cmds []Command)
 }
@@ -124,6 +127,15 @@ func receivePack(ctx context.Context, repo *storage.Repo, r io.Reader, w io.Writ
 		}
 		if h.Evaluate != nil {
 			if err := h.Evaluate(ctx, cmds); err != nil {
+				var d *Denial
+				if errors.As(err, &d) {
+					return deny(info, d)
+				}
+				return err
+			}
+		}
+		if h.Check != nil {
+			if err := h.Check(ctx, cmds, newPushView(ov)); err != nil {
 				var d *Denial
 				if errors.As(err, &d) {
 					return deny(info, d)

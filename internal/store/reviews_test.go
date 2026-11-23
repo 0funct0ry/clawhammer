@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -76,6 +77,38 @@ func TestReviewsLifecycle(t *testing.T) {
 		}
 		if rr, _ := q.ListReviewRequests(ctx, pr.ID); len(rr) != 1 || rr[0].Source != "codeowners" {
 			t.Fatalf("%+v", rr)
+		}
+	})
+}
+
+func TestProtectionRulesCRUD(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, s *Store) {
+		ctx := context.Background()
+		r, _ := newIssueRepo(t, s)
+		q := s.Q()
+		p := &domain.ProtectionRule{ID: domain.NewID(), RepoID: r.ID, Kind: "branch", Pattern: "main",
+			Rules: domain.ProtectionRules{RequirePR: true, RequiredApprovals: 1, RequiredChecks: []string{"ci/test"}}}
+		if err := q.CreateProtectionRule(ctx, p, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		dup := *p
+		dup.ID = domain.NewID()
+		if err := q.CreateProtectionRule(ctx, &dup, time.Now()); !errors.Is(err, domain.ErrConflict) {
+			t.Fatalf("want conflict, got %v", err)
+		}
+		p.Rules.RequiredApprovals = 2
+		if err := q.UpdateProtectionRule(ctx, p); err != nil {
+			t.Fatal(err)
+		}
+		got, err := q.ListProtectionRules(ctx, r.ID)
+		if err != nil || len(got) != 1 || got[0].Rules.RequiredApprovals != 2 || got[0].Rules.RequiredChecks[0] != "ci/test" {
+			t.Fatalf("%+v %v", got, err)
+		}
+		if err := q.DeleteProtectionRule(ctx, r.ID, p.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := q.DeleteProtectionRule(ctx, r.ID, p.ID); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("want not found, got %v", err)
 		}
 	})
 }

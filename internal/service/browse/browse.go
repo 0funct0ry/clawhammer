@@ -4,6 +4,7 @@
 package browse
 
 import (
+	"context"
 	"errors"
 	"path"
 	"strings"
@@ -27,6 +28,8 @@ const (
 // Service reads repositories for the code browser.
 type Service struct {
 	Engine *gitengine.Engine
+	// Verify returns the signature verdict ("verified"/"unverified") of a signed commit; optional.
+	Verify func(ctx context.Context, r *domain.Repo, sha string) string
 
 	mu    sync.Mutex
 	last  map[string]map[string]CommitRef

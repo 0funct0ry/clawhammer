@@ -31,6 +31,10 @@ type Service struct {
 	Repos  *repo.Service
 	Now    func() time.Time
 	Log    *slog.Logger
+	// Protect refuses direct writes to protected branches (suggestion apply bypasses receive-pack); optional.
+	Protect interface {
+		CheckDirectWrite(ctx context.Context, r *domain.Repo, actorID, branch string) error
+	}
 }
 
 // New returns a review service.
@@ -682,4 +686,49 @@ func (s *Service) OnHeadMoved(ctx context.Context, r *domain.Repo, i *domain.Iss
 		}
 	}
 	s.requestOwners(ctx, r, i)
+}
+
+// CodeownerGap returns the changed paths none of whose CODEOWNERS owners has approved
+// (SPEC §10.1 require_codeowner_review). Empty means the requirement is met.
+func (s *Service) CodeownerGap(ctx context.Context, r *domain.Repo, i *domain.Issue) []string {
+	q := s.Store.Q()
+	states, err := q.ReviewStates(ctx, i.ID)
+	if err != nil {
+		return nil
+	}
+	approved := map[string]bool{}
+	for _, st := range states {
+		if st.State == domain.ReviewApproved {
+			approved[st.Reviewer.ID] = true
+		}
+	}
+	var gap []string
+	for _, f := range s.ownedFiles(r, i) {
+		ok := false
+		for _, o := range f.Owners {
+			for _, p := range s.resolveOwner(ctx, q, r, o) {
+				ok = ok || approved[p.ID]
+			}
+		}
+		if !ok {
+			gap = append(gap, f.Path)
+		}
+	}
+	return gap
+}
+
+// DismissApprovals dismisses every approval of a Pull Request (dismiss_stale_approvals).
+func (s *Service) DismissApprovals(ctx context.Context, i *domain.Issue, reason string) {
+	q := s.Store.Q()
+	vs, err := q.ListReviews(ctx, i.ID, "")
+	if err != nil {
+		return
+	}
+	for _, v := range vs {
+		if v.State == domain.ReviewApproved {
+			if err := q.DismissReview(ctx, v.ID, v.Author.ID, reason, s.Now()); err != nil {
+				s.logErr("dismissing stale approval failed", "review", v.ID, "err", err)
+			}
+		}
+	}
 }

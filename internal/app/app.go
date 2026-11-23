@@ -22,14 +22,17 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/http/api"
 	"github.com/0funct0ry/clawhammer/internal/http/gitsmart"
 	"github.com/0funct0ry/clawhammer/internal/http/web"
+	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	"github.com/0funct0ry/clawhammer/internal/service/org"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
+	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"github.com/0funct0ry/clawhammer/internal/service/pull"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/service/review"
+	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
 	"github.com/0funct0ry/clawhammer/internal/store"
@@ -48,9 +51,16 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	pulls := pull.New(st, eng, issues, repos, br, log)
 	reviews := review.New(st, eng, repos, log)
 	pulls.Reviews = reviews
+	sigs := signature.New(st)
+	protection := protect.New(st, access.New(st), eng, sigs)
+	protection.Codeowners = reviews.CodeownerGap
+	protection.Dismiss = reviews.DismissApprovals
+	pulls.Protect = protection
+	br.Verify = protection.CommitState
+	reviews.Protect = protection
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Orgs: org.New(st), Browse: br, Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
+		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Sigs: sigs, Orgs: org.New(st), Browse: br, Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -66,7 +76,7 @@ func NewRouter(deps *api.Deps, trustedProxies []string, ui fs.FS) *gin.Engine {
 	_ = r.SetTrustedProxies(trustedProxies) // nil: trust no proxy header
 	r.Use(gin.Recovery(), web.SecurityHeaders())
 	api.Register(r, deps)
-	(&gitsmart.Handler{Repos: deps.Repos, Tokens: deps.Tokens, Engine: deps.Repos.Engine, Log: deps.Log,
+	(&gitsmart.Handler{Repos: deps.Repos, Tokens: deps.Tokens, Engine: deps.Repos.Engine, Protect: deps.Protect, Log: deps.Log,
 		Ready: func(c *gin.Context) bool { ok, _ := deps.Principal.SetupComplete(c.Request.Context()); return ok }}).Register(r)
 	web.Register(r, ui)
 	return r
