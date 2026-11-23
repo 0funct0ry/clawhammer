@@ -309,3 +309,63 @@ func IssueLabel(ctx context.Context, hostFlag, repo string, n int, add []string,
 	}
 	return patchIssue(ctx, hostFlag, repo, n, map[string]any{"labels": set}, "Labeled", w, oo)
 }
+
+// IssueLock locks (with an optional reason) or unlocks an Issue's conversation.
+func IssueLock(ctx context.Context, hostFlag, repo string, n int, unlock bool, reason string, w io.Writer, oo output.Options) error {
+	t, err := target(hostFlag, repo)
+	if err != nil {
+		return err
+	}
+	method, verb, body := "PUT", "Locked", any(map[string]any{"reason": reason})
+	if unlock {
+		method, verb, body = "DELETE", "Unlocked", nil
+	}
+	var out domain.Issue
+	if err := t.s.Client.Do(ctx, method, fmt.Sprintf("%s/issues/%d/lock", t.base, n), body, &out); err != nil {
+		return err
+	}
+	return output.Print(w, oo, out, func(w io.Writer) { fmt.Fprintf(w, "%s #%d %s\n", verb, out.Number, out.Title) })
+}
+
+// IssuePin pins or unpins an Issue.
+func IssuePin(ctx context.Context, hostFlag, repo string, n int, unpin bool, w io.Writer, oo output.Options) error {
+	t, err := target(hostFlag, repo)
+	if err != nil {
+		return err
+	}
+	method, verb := "PUT", "Pinned"
+	if unpin {
+		method, verb = "DELETE", "Unpinned"
+	}
+	var out domain.Issue
+	if err := t.s.Client.Do(ctx, method, fmt.Sprintf("%s/issues/%d/pin", t.base, n), nil, &out); err != nil {
+		return err
+	}
+	return output.Print(w, oo, out, func(w io.Writer) { fmt.Fprintf(w, "%s #%d %s\n", verb, out.Number, out.Title) })
+}
+
+// IssueTransfer moves an Issue to another Repository (owner/name).
+func IssueTransfer(ctx context.Context, hostFlag, repo string, n int, to string, w io.Writer, oo output.Options) error {
+	t, err := target(hostFlag, repo)
+	if err != nil {
+		return err
+	}
+	var out domain.Issue
+	if err := t.s.Client.Do(ctx, "POST", fmt.Sprintf("%s/issues/%d/transfer", t.base, n), map[string]any{"to": to}, &out); err != nil {
+		return err
+	}
+	return output.Print(w, oo, out, func(w io.Writer) { fmt.Fprintf(w, "Transferred to %s as #%d\n", to, out.Number) })
+}
+
+// IssueDelete permanently deletes an Issue.
+func IssueDelete(ctx context.Context, hostFlag, repo string, n int, w io.Writer) error {
+	t, err := target(hostFlag, repo)
+	if err != nil {
+		return err
+	}
+	if err := t.s.Client.Do(ctx, "DELETE", fmt.Sprintf("%s/issues/%d", t.base, n), nil, nil); err != nil {
+		return err
+	}
+	fmt.Fprintf(w, "Deleted #%d\n", n)
+	return nil
+}

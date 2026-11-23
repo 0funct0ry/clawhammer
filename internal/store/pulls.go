@@ -50,7 +50,7 @@ func (q *Q) hydratePulls(ctx context.Context, is []*domain.Issue) error {
 		return nil
 	}
 	rows, err := q.rows(ctx, `SELECT pr.issue_id, pr.head_repo_id, pr.head_ref, pr.head_sha, pr.base_ref, pr.base_sha, pr.merge_base, pr.is_draft,
- pr.merged_at, pr.merged_by, mb.slug, mb.kind, pr.merge_sha, pr.merge_strategy, pr.mergeable, pr.mergeable_reason, pr.conflicts
+ pr.merged_at, pr.merged_by, mb.slug, mb.kind, pr.merge_sha, pr.merge_strategy, pr.mergeable, pr.mergeable_reason, pr.conflicts, pr.auto_merge, pr.auto_merge_strategy
  FROM pull_requests pr LEFT JOIN principals mb ON mb.id = pr.merged_by WHERE pr.issue_id IN (`+placeholders(len(ids))+`)`, idArgs(ids)...)
 	if err != nil {
 		return err
@@ -63,11 +63,12 @@ func (q *Q) hydratePulls(ctx context.Context, is []*domain.Issue) error {
 		var merged NullTime
 		var mbID, mbSlug, mbKind sql.NullString
 		var conf string
+		var auto int
 		if err := rows.Scan(&id, &p.HeadRepoID, &p.HeadRef, &p.HeadSHA, &p.BaseRef, &p.BaseSHA, &p.MergeBase, &draft,
-			&merged, &mbID, &mbSlug, &mbKind, &p.MergeSHA, &p.MergeStrategy, &p.Mergeable, &p.MergeReason, &conf); err != nil {
+			&merged, &mbID, &mbSlug, &mbKind, &p.MergeSHA, &p.MergeStrategy, &p.Mergeable, &p.MergeReason, &conf, &auto, &p.AutoMergeStrategy); err != nil {
 			return err
 		}
-		p.IsDraft, p.MergedAt = draft == 1, merged.T
+		p.IsDraft, p.MergedAt, p.AutoMerge = draft == 1, merged.T, auto == 1
 		if mbID.Valid {
 			p.MergedBy = &domain.Person{ID: mbID.String, Slug: mbSlug.String, Kind: mbKind.String}
 		}

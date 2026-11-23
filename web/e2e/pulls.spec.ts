@@ -20,7 +20,7 @@ test("branch, compare, open a Pull Request and squash-merge it", async ({ page, 
   await page.getByRole("button", { name: "New token" }).click();
   await page.getByLabel("Name").fill("pulls");
   await page.getByRole("button", { name: "Create token" }).click();
-  const token = await page.getByLabel("Token").inputValue();
+  const token = await page.getByRole("textbox", { name: "Token" }).inputValue();
   await page.getByRole("button", { name: "Done" }).click();
 
   const auth = { Authorization: `Bearer ${token}` };

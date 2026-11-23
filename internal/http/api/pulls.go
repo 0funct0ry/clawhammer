@@ -265,3 +265,67 @@ func (d *Deps) setPullSettings(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, s)
 }
+
+type autoMergeReq struct {
+	Strategy string `json:"strategy"`
+}
+
+func (d *Deps) pullAutoMerge(on bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req autoMergeReq
+		if on && c.ShouldBindJSON(&req) != nil {
+			bad(c)
+			return
+		}
+		r, ok := d.issueRepo(c)
+		n, ok2 := pullNumber(c)
+		if !ok || !ok2 || !issuesWrite(c, r.ID) {
+			return
+		}
+		i, err := d.Pulls.SetAutoMerge(c.Request.Context(), actor(c), r, n, on, req.Strategy)
+		if err != nil {
+			d.fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, i)
+	}
+}
+
+type viewedReq struct {
+	Path string `json:"path"`
+}
+
+func (d *Deps) getPullViewed(c *gin.Context) {
+	r, ok := d.issueRepo(c)
+	n, ok2 := pullNumber(c)
+	if !ok || !ok2 {
+		return
+	}
+	v, err := d.Pulls.Viewed(c.Request.Context(), actor(c), r, n)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"viewed": v})
+}
+
+func (d *Deps) setPullViewed(viewed bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req viewedReq
+		if c.ShouldBindJSON(&req) != nil {
+			bad(c)
+			return
+		}
+		r, ok := d.issueRepo(c)
+		n, ok2 := pullNumber(c)
+		if !ok || !ok2 {
+			return
+		}
+		v, err := d.Pulls.SetViewed(c.Request.Context(), actor(c), r, n, req.Path, viewed)
+		if err != nil {
+			d.fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"viewed": v})
+	}
+}

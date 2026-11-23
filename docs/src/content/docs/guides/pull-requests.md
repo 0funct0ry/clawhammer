@@ -13,6 +13,12 @@ Pull Requests share one number sequence per Repository with Issues, so `#12` is 
 
 Writing `Fixes #N`, `Closes #N` or `Resolves #N` in the Pull Request body or in any of its commits closes that Issue when the Pull Request is merged into the default branch.
 
+## The Pull Request page
+
+The header has **Edit** (title), **Code ▾** (checkout commands) and "wants to merge N commits into `base` from `head`" with a copy button. Tabs: **Conversation**, **Commits**, **Checks** (a Job list and log, empty until Pipelines run in M13), **Files changed** and, with agent features on, **Trajectory**. Locking a conversation and Subscribe work as on Issues.
+
+The **merge box** lists every requirement (checks, review, conflicts) and has a split merge button whose ▾ menu picks the strategy, a **Merge when checks pass** checkbox, **Delete branch after merge**, and *View command line instructions* with the equivalent commands. *Merge when checks pass* records the intent and strategy now; the automatic merge runs once Runs report success (M13).
+
 ## Mergeability
 
 The merge engine merges the head into the base **entirely in memory** whenever either branch moves, so a push never waits for it. The merge box shows each requirement (open, not a draft, no conflicts, write access) and, when the engine finds conflicts, the list of files with the reason:
@@ -51,6 +57,8 @@ All strategies write tree and commit objects directly and move the base branch w
 | `GET /repos/{o}/{r}/pulls/{n}/status` | merge box: requirements, `mergeable`, `conflicts` |
 | `GET /repos/{o}/{r}/pulls/{n}/compare` | commits and file diffs |
 | `POST /repos/{o}/{r}/pulls/{n}/merge` | `strategy`, `title`, `message`, `delete_branch`, `expected_head` |
+| `PUT` / `DELETE /repos/{o}/{r}/pulls/{n}/auto-merge` | arm (`strategy`) or cancel *Merge when checks pass* |
+| `GET` / `PUT` / `DELETE /repos/{o}/{r}/pulls/{n}/viewed` | the files you marked as viewed at the current head (`path` in the body) |
 
 Comments, reactions, labels and assignees use the `/issues/{n}` routes, because a Pull Request is an Issue of kind `pr`. Rule codes: `pull.*` and `merge.*` (for example `pull.draft`, `pull.exists`, `merge.conflict`, `merge.not_fast_forward`, `merge.base_moved`).
 
@@ -60,7 +68,7 @@ Comments, reactions, labels and assignees use the `/issues/{n}` routes, because 
 
 ## Keyboard
 
-`g p` Pull Requests, `c` open a Pull Request, `j`/`k` move, `o` open, `[` / `]` previous/next file in the Files tab, `r` reply.
+`g p` Pull Requests, `c` open a Pull Request, `j`/`k` move, `o` open, `[` / `]` previous/next file in the Files changed tab, `r` reply.
 
 
 ## New Pull Request from Compare

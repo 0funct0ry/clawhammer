@@ -15,11 +15,7 @@ export function PlusMenu() {
     { label: "New Organization", onSelect: () => navigate("/new/org") },
   ];
   if (ctx) {
-    items.push({ type: "separator" }, { label: `New Issue in ${ctx.repo}`, onSelect: () => {
-      const base = `/${ctx.owner}/${ctx.repo}/issues`;
-      if (path !== base) navigate(base);
-      setTimeout(() => window.dispatchEvent(new Event("cwh:new-issue")), 150);
-    } });
+    items.push({ type: "separator" }, { label: `New Issue in ${ctx.repo}`, onSelect: () => navigate(`/${ctx.owner}/${ctx.repo}/issues/new`) });
   }
   if (agents) items.push({ type: "separator" }, { label: "New Agent", onSelect: () => navigate("/agents") });
   return <DropdownMenu label="Create" align="end" triggerClassName="ib" trigger={<Icon name="plus" size={16} strokeWidth={2} />} items={items} />;

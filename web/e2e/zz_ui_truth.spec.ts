@@ -19,7 +19,7 @@ test("Repository header, settings, Home and /pulls show real data only", async (
   await page.getByRole("button", { name: "New token" }).click();
   await page.getByLabel("Name").fill("ui-truth");
   await page.getByRole("button", { name: "Create token" }).click();
-  const token = await page.getByLabel("Token").inputValue();
+  const token = await page.getByRole("textbox", { name: "Token" }).inputValue();
   await page.getByRole("button", { name: "Done" }).click();
 
   const auth = { Authorization: `Bearer ${token}` };

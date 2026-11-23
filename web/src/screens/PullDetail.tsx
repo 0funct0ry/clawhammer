@@ -1,4 +1,11 @@
 import { useEffect, useState } from "react";
+import { CopyField } from "../components/CopyField";
+import { Button } from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
+import { Popover } from "../components/ui/Popover";
+import { toast } from "../components/toastBus";
+import { api } from "../lib/api";
+import { errorText } from "../lib/errorText";
 import { PullStateChip } from "../components/PullStateChip";
 import { ReviewStateChip } from "../components/ReviewStateChip";
 import { Tabs } from "../components/Tabs";
@@ -19,7 +26,10 @@ import { PullConversation } from "./PullConversation";
 import { PullFiles } from "./PullFiles";
 import { RepoGate } from "./RepoGate";
 
-/** Pull Request page: title and state row, then Conversation · Commits · Checks · Files · Trajectory* tabs (`tab` from the URL). */
+/**
+ * Pull Request page: title row with Edit and a "Code ▾" popover (checkout commands), state row with "wants to merge N commits into base from head"
+ * and a copy button for the head branch, then Conversation · Commits · Checks · Files changed · Trajectory* tabs with counts (`tab` from the URL).
+ */
 export function PullDetail({ owner, repo, n, tab = "conversation" }: { owner: string; repo: string; n: number; tab?: string }) {
   const [agents] = useShowAgents();
   if (tab === "trajectory" && !agents) return <NotFound agentOff />;
@@ -34,6 +44,7 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
   const user = useUser();
   const [agents] = useShowAgents();
   const [rev, setRev] = useState(0);
+  const [editTitle, setEditTitle] = useState<string | null>(null);
   const url = `${issuesApi(owner, repo)}/pulls/${n}`;
   const doc = useApiGet<IssueDoc>(`${url}?r=${rev}`);
   const status = useApiGet<PullStatus>(`${url}/status?r=${rev}`);
@@ -58,16 +69,33 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
     { id: "conversation", label: "Conversation", to: b, count: i.comment_count },
     { id: "commits", label: "Commits", to: `${b}/commits`, count: cmp.data?.commits.length ?? 0 },
     { id: "checks", label: "Checks", to: `${b}/checks`, count: 0 },
-    { id: "files", label: "Files", to: `${b}/files`, count: cmp.data?.files.length ?? 0 },
+    { id: "files", label: "Files changed", to: `${b}/files`, count: cmp.data?.files.length ?? 0 },
     ...(agents ? [{ id: "trajectory", label: "Trajectory", to: `${b}/trajectory`, count: 0 }] : []),
   ];
   return (
     <div className="page">
       <RepoHead owner={owner} repo={repo} tab="pulls" visibility={visibility} />
-      <h1 className="h1">{i.title} <span className="num">#{i.number}</span></h1>
+      {editTitle === null ? (
+        <div className="flex flex-wrap items-start gap-2">
+          <h1 className="h1 m-0 min-w-0 flex-1">{i.title} <span className="num">#{i.number}</span></h1>
+          {user && <Button size="sm" variant="outline" onClick={() => setEditTitle(i.title)}>Edit</Button>}
+          <Popover label="Check out this Pull Request" align="end" triggerClassName="h-7 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary-hover" trigger={<>Code ▾</>}>
+            <div className="grid w-80 gap-2">
+              <b className="text-[13px]">Check out this Pull Request</b>
+              <CopyField label="Checkout with the CLI" value={`clawhammer pr checkout ${i.number} --repo ${owner}/${repo}`} />
+              {p && <CopyField label="Fetch the head branch" value={`git fetch ${window.location.origin}/${owner}/${repo}.git ${p.head_ref}`} />}
+            </div>
+          </Popover>
+        </div>
+      ) : (
+        <div className="flex gap-2"><Input aria-label="Pull Request title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} autoFocus />
+          <Button onClick={async () => { try { await api("PATCH", url, { title: editTitle }); setEditTitle(null); refresh(); } catch (e) { toast(errorText(e), "error"); } }}>Save</Button>
+          <Button variant="outline" onClick={() => setEditTitle(null)}>Cancel</Button></div>
+      )}
       <div className="row" style={{ margin: "8px 0 0", flexWrap: "wrap" }}>
         <PullStateChip issue={i} />{!p?.merged_at && i.state === "open" && <ReviewStateChip state={reviews.data?.decision ?? p?.review_decision ?? ""} />}<Who k={i.author.slug} />
-        {p && <span className="hint">wants to merge {cmp.data?.commits.length ?? 0} commit{cmp.data?.commits.length === 1 ? "" : "s"} into <code>{p.base_ref}</code> from <code>{p.head_ref}</code>, opened {ago(i.created_at)}</span>}
+        {p && <span className="hint">wants to merge {cmp.data?.commits.length ?? 0} commit{cmp.data?.commits.length === 1 ? "" : "s"} into <code>{p.base_ref}</code> from <code>{p.head_ref}</code>
+          <button type="button" className="linklike ml-1" aria-label="Copy head branch name" onClick={() => { void navigator.clipboard?.writeText(p.head_ref); toast("Copied"); }}>⧉</button>, opened {ago(i.created_at)}</span>}
       </div>
       <Tabs items={tabs} active={tab} />
       {tab === "conversation" && <PullConversation owner={owner} repo={repo} doc={i} status={status.data} user={user} overview={reviews.data} onChange={refresh} />}

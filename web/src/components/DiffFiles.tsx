@@ -18,14 +18,20 @@ export interface DiffReview {
  * A changed-files section: summary line, Unified/Split and Ignore-whitespace toggles, the file
  * list and one `FileDiffView` per file. `loadFile(path)` fetches a single file's hunks for diffs
  * the server withheld (large-diff thresholds). `[` and `]` jump to the previous/next file. With `review`,
- * line numbers open inline comments and threads render in the diff; `toolbar` adds controls (e.g. Review changes) to the summary line.
+ * line numbers open inline comments and threads render in the diff. The toolbar is sticky: `lead` (e.g. the file-tree toggle), the file summary,
+ * "N / M viewed", then Ignore/Hide whitespace, Unified/Split and `toolbar` (e.g. Review changes). Viewed marks are local unless
+ * `viewedPaths` + `onViewedChange` make them controlled (the Pull Request page stores them on the server).
  */
-export function DiffFiles({ files, ignoreWs, onIgnoreWs, loadFile, review, toolbar }: {
+export function DiffFiles({ files, ignoreWs, onIgnoreWs, loadFile, review, toolbar, lead, viewedPaths, onViewedChange }: {
   files: FileDoc[]; ignoreWs: boolean; onIgnoreWs: (v: boolean) => void; loadFile: (path: string) => Promise<FileDoc | undefined>;
-  review?: DiffReview; toolbar?: ReactNode;
+  review?: DiffReview; toolbar?: ReactNode; lead?: ReactNode; viewedPaths?: string[]; onViewedChange?: (path: string, viewed: boolean) => void;
 }) {
   const [split, setSplit] = useState(false);
-  const [viewed, setViewed] = useState<Record<string, boolean>>({});
+  const [local, setLocal] = useState<Record<string, boolean>>({});
+  const controlled = viewedPaths !== undefined;
+  const isViewed = (path: string) => (controlled ? viewedPaths.includes(path) : !!local[path]);
+  const setViewed = (path: string, v: boolean) => { if (controlled) onViewedChange?.(path, v); else setLocal((s) => ({ ...s, [path]: v })); };
+  const viewedCount = files.filter((f) => isViewed(f.path)).length;
   const [loaded, setLoaded] = useState<Record<string, FileDoc>>({});
   const [cur, setCur] = useState(0);
   const go = (d: number) => {
@@ -38,18 +44,18 @@ export function DiffFiles({ files, ignoreWs, onIgnoreWs, loadFile, review, toolb
   const add = files.reduce((a, f) => a + f.added, 0), del = files.reduce((a, f) => a + f.deleted, 0);
   return (
     <section aria-label="Changed files">
-      <div className="difftb">
-        <span className="row grp"><b>{files.length} changed file{files.length === 1 ? "" : "s"}</b><Chip tone="ok">+{add}</Chip><Chip tone="err">−{del}</Chip></span>
+      <div className="difftb" role="toolbar" aria-label="Diff options">
+        <span className="row grp">{lead}<b>{files.length} changed file{files.length === 1 ? "" : "s"}</b><Chip tone="ok">+{add}</Chip><Chip tone="err">−{del}</Chip><span className="hint">{viewedCount} / {files.length} viewed</span></span>
         <span className="row grp">
-          {toolbar}
-          <Button sm variant={ignoreWs ? "pri" : "default"} aria-pressed={ignoreWs} onClick={() => onIgnoreWs(!ignoreWs)}>Ignore whitespace</Button>
+          <Button sm variant={ignoreWs ? "pri" : "default"} aria-pressed={ignoreWs} onClick={() => onIgnoreWs(!ignoreWs)}>Hide whitespace</Button>
           <span className="seg"><Button sm variant={split ? "default" : "pri"} aria-pressed={!split} onClick={() => setSplit(false)}>Unified</Button><Button sm variant={split ? "pri" : "default"} aria-pressed={split} onClick={() => setSplit(true)}>Split</Button></span>
+          {toolbar}
         </span>
       </div>
       {files.map((f) => {
         const file = loaded[f.path] ?? f;
         return (
-          <FileDiffView key={f.path} file={file} split={split} viewed={viewed[f.path]} onViewed={(v) => setViewed((s) => ({ ...s, [f.path]: v }))}
+          <FileDiffView key={f.path} file={file} split={split} viewed={isViewed(f.path)} onViewed={(v) => setViewed(f.path, v)}
             owners={review?.owners?.[f.path]} threads={review?.threads.filter((t) => t.root.path === f.path)} renderThread={review?.renderThread}
             composer={review?.composer?.path === f.path ? review.composer : null} renderComposer={review ? (a, sel) => review.renderComposer({ ...a, path: f.path }, sel) : undefined}
             onLineClick={review ? (line, side, shift) => review.onLineClick(f.path, line, side, shift) : undefined}

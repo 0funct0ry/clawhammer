@@ -58,7 +58,7 @@ func (s *Service) CloseFromCommits(ctx context.Context, r *domain.Repo, actorID 
 	})
 }
 
-// Template is an Issue template from .clawhammer/issue_templates/*.md.
+// Template is an Issue template from .clawhammer/ISSUE_TEMPLATE/*.md (or the older .clawhammer/issue_templates/).
 type Template struct {
 	File      string   `json:"file"`
 	Name      string   `json:"name"`
@@ -68,7 +68,8 @@ type Template struct {
 	Body      string   `json:"body"`
 }
 
-const templateDir = ".clawhammer/issue_templates"
+// templateDirs are searched in order; the first holds a template of a given file name.
+var templateDirs = []string{".clawhammer/ISSUE_TEMPLATE", ".clawhammer/issue_templates"}
 
 // Templates reads the Repository's Issue templates from the default branch.
 func (s *Service) Templates(ctx context.Context, actor *store.UserRow, r *domain.Repo) ([]Template, error) {
@@ -84,24 +85,28 @@ func (s *Service) Templates(ctx context.Context, actor *store.UserRow, r *domain
 	if err != nil {
 		return out, nil
 	}
-	ents, err := rd.Tree(sha, templateDir)
-	if err != nil {
-		return out, nil
-	}
-	for _, e := range ents {
-		if e.Type != "blob" || !strings.HasSuffix(e.Name, ".md") {
+	seen := map[string]bool{}
+	for _, dir := range templateDirs {
+		ents, err := rd.Tree(sha, dir)
+		if err != nil {
 			continue
 		}
-		b, err := rd.Blob(sha, path.Join(templateDir, e.Name), 64<<10)
-		if err != nil || b.Binary {
-			continue
+		for _, e := range ents {
+			if e.Type != "blob" || !strings.HasSuffix(e.Name, ".md") || seen[e.Name] {
+				continue
+			}
+			b, err := rd.Blob(sha, path.Join(dir, e.Name), 64<<10)
+			if err != nil || b.Binary {
+				continue
+			}
+			seen[e.Name] = true
+			t := parseTemplate(string(b.Content))
+			t.File = e.Name
+			if t.Name == "" {
+				t.Name = strings.TrimSuffix(e.Name, ".md")
+			}
+			out = append(out, t)
 		}
-		t := parseTemplate(string(b.Content))
-		t.File = e.Name
-		if t.Name == "" {
-			t.Name = strings.TrimSuffix(e.Name, ".md")
-		}
-		out = append(out, t)
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].Name < out[b].Name })
 	return out, nil

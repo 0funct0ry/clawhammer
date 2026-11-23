@@ -13,7 +13,7 @@ it("summarises, toggles layout and whitespace, and lazily loads a withheld file"
   expect(screen.getByText("2 changed files")).toBeInTheDocument();
   fireEvent.click(screen.getByText("Split"));
   expect(container.querySelector(".diff.split")).toBeTruthy();
-  fireEvent.click(screen.getByText("Ignore whitespace"));
+  fireEvent.click(screen.getByText("Hide whitespace"));
   expect(onIgnoreWs).toHaveBeenCalledWith(true);
   fireEvent.click(screen.getByText("Load diff"));
   await waitFor(() => expect(loadFile).toHaveBeenCalledWith("b.go"));
@@ -23,4 +23,12 @@ it("summarises, toggles layout and whitespace, and lazily loads a withheld file"
 it("says so when nothing changed", () => {
   render(<DiffFiles files={[]} ignoreWs={false} onIgnoreWs={() => {}} loadFile={async () => undefined} />);
   expect(screen.getByText("No changes.")).toBeInTheDocument();
+});
+
+it("counts viewed files, controlled by the parent", () => {
+  const onViewedChange = vi.fn();
+  render(<DiffFiles files={files} ignoreWs={false} onIgnoreWs={() => {}} loadFile={async () => undefined} viewedPaths={["a.go"]} onViewedChange={onViewedChange} />);
+  expect(screen.getByText("1 / 2 viewed")).toBeInTheDocument();
+  fireEvent.click(screen.getAllByLabelText(/Viewed/)[0]);
+  expect(onViewedChange).toHaveBeenCalledWith("a.go", false);
 });

@@ -7,10 +7,11 @@ import { Chip } from "./Chip";
 import { MarkdownEditor } from "./MarkdownEditor";
 
 /**
- * One inline review thread under a diff line: the root comment and replies (Markdown), a Pending
+ * One inline review thread under a diff line, drawn as a card: the root comment and replies (Markdown), a Pending
  * badge for unsubmitted comments, an Outdated badge when the lines changed, and a Resolved state.
- * A ```suggestion fence renders as a −/+ block with "Apply suggestion" and "Add to batch" (only when
- * `applicable`, i.e. current and unresolved). Reply, Resolve/Unresolve and Delete call back to the page.
+ * A ```suggestion fence renders as a −/+ block with "Commit suggestion" and "Add to batch" (only when
+ * `applicable`, i.e. current and unresolved). The reply editor has the suggest button; "Resolve conversation" / "Unresolve conversation"
+ * toggle the thread. Reply, Resolve and Delete call back to the page.
  */
 export function ReviewThread({ thread, owner, repo, signedIn, canApply, batch, original, onReply, onResolve, onApply, onToggleBatch, onDelete }: {
   thread: Thread; owner: string; repo: string; signedIn: boolean; canApply: boolean; batch: boolean;
@@ -27,7 +28,7 @@ export function ReviewThread({ thread, owner, repo, signedIn, canApply, batch, o
     setText(""); setReplying(false);
   };
   return (
-    <div className="thread" role="group" aria-label={`Thread on ${root.path}:${root.line}`}>
+    <div className="thread rounded-lg border border-border bg-card" role="group" aria-label={`Thread on ${root.path}:${root.line}`}>
       {[root, ...replies].map((c, i) => (
         <div className="cm" key={c.id}>
           <div className="row" style={{ gap: 6 }}>
@@ -45,8 +46,8 @@ export function ReviewThread({ thread, owner, repo, signedIn, canApply, batch, o
               {sug.map((l, k) => <div key={`n${k}`} className="a">+ {l}</div>)}
               {applicable(thread) && canApply && (
                 <div className="row" style={{ padding: 6 }}>
-                  <Button sm variant="pri" onClick={onApply}>Apply suggestion</Button>
-                  <Button sm variant={batch ? "pri" : "default"} aria-pressed={batch} onClick={onToggleBatch}>{batch ? "Remove from batch" : "Add suggestion to batch"}</Button>
+                  <Button sm variant="pri" onClick={onApply}>Commit suggestion</Button>
+                  <Button sm variant={batch ? "pri" : "default"} aria-pressed={batch} onClick={onToggleBatch}>{batch ? "Remove from batch" : "Add to batch"}</Button>
                 </div>
               )}
             </div>
@@ -57,7 +58,7 @@ export function ReviewThread({ thread, owner, repo, signedIn, canApply, batch, o
         <div className="cm">
           {replying ? (
             <>
-              <MarkdownEditor label="Reply" value={text} onChange={setText} owner={owner} repo={repo} rows={3} placeholder="Reply…" onSubmit={() => void reply()} />
+              <MarkdownEditor label="Reply" value={text} onChange={setText} owner={owner} repo={repo} rows={3} suggest placeholder="Reply…" onSubmit={() => void reply()} />
               <div className="row" style={{ marginTop: 6, justifyContent: "flex-end" }}>
                 <Button sm onClick={() => setReplying(false)}>Cancel</Button>
                 <Button sm variant="pri" disabled={!text.trim()} onClick={() => void reply()}>Reply</Button>

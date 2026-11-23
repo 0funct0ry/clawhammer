@@ -7,6 +7,9 @@ import { Home } from "./screens/Home";
 import { IssueDetail } from "./screens/IssueDetail";
 import { GlobalIssues } from "./screens/GlobalIssues";
 import { Explore } from "./screens/Explore";
+import { NewIssue } from "./screens/NewIssue";
+import { RepoLabels } from "./screens/RepoLabels";
+import { RepoMilestones } from "./screens/RepoMilestones";
 import { GlobalMilestones } from "./screens/GlobalMilestones";
 import { NewMigrate } from "./screens/NewMigrate";
 import { NewOrg } from "./screens/NewOrg";
@@ -84,6 +87,9 @@ export const routes: Route[] = [
   { pattern: "/:owner/:repo/branches", render: (p) => <RepoBranches {...o(p)} /> },
   { pattern: "/:owner/:repo/tags", render: (p) => <RepoBranches {...o(p)} kind="tags" /> },
   { pattern: "/:owner/:repo/issues", render: (p) => <IssueList {...o(p)} /> },
+  { pattern: "/:owner/:repo/issues/new", render: (p) => <NewIssue {...o(p)} /> },
+  { pattern: "/:owner/:repo/labels", render: (p) => <RepoLabels {...o(p)} /> },
+  { pattern: "/:owner/:repo/milestones", render: (p) => <RepoMilestones {...o(p)} /> },
   { pattern: "/:owner/:repo/issues/:n", render: (p) => <IssueDetail {...o(p)} n={Number(p.n)} /> },
   { pattern: "/:owner/:repo/pulls", render: (p) => <PullList {...o(p)} /> },
   { pattern: "/:owner/:repo/pulls/:n", render: (p) => <PullDetail {...o(p)} n={Number(p.n)} /> },

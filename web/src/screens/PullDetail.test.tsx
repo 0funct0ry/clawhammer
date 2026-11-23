@@ -53,3 +53,17 @@ it("shows 404 for a missing Pull Request", async () => {
   render(<Router><PullDetail owner="bob" repo="atlas-api" n={1} /></Router>);
   expect(await screen.findByText("Page not found")).toBeInTheDocument();
 });
+
+it("edits the title and offers checkout commands under Code", async () => {
+  signInAs({ username: "bob" });
+  const calls = mockFetch(routes({ [`PATCH ${api}/pulls/1`]: { body: {} } }));
+  render(<Router><PullDetail owner="bob" repo="atlas-api" n={1} /></Router>);
+  await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  await userEvent.clear(screen.getByLabelText("Pull Request title"));
+  await userEvent.type(screen.getByLabelText("Pull Request title"), "Better retry");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(calls.some((c) => c.key === `PATCH ${api}/pulls/1`)).toBe(true));
+  await userEvent.click(screen.getByRole("button", { name: "Check out this Pull Request" }));
+  expect(screen.getByLabelText("Checkout with the CLI")).toHaveValue("clawhammer pr checkout 1 --repo bob/atlas-api");
+  expect(screen.getByRole("tab", { name: /Files changed/ })).toBeInTheDocument();
+});

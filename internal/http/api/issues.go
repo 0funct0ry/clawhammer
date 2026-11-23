@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -415,4 +416,155 @@ func (d *Deps) renderMarkdown(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"html": html})
+}
+
+// ---- M10.5: bulk, lock, pin, transfer, delete, subscriptions ----
+
+type bulkReq struct {
+	Numbers      []int    `json:"numbers"`
+	State        *string  `json:"state"`
+	StateReason  *string  `json:"state_reason"`
+	AddLabels    []string `json:"add_labels"`
+	RemoveLabels []string `json:"remove_labels"`
+	Assignees    []string `json:"assignees"`
+	Milestone    *string  `json:"milestone"`
+}
+
+func (d *Deps) bulkIssues(c *gin.Context) {
+	var req bulkReq
+	if c.ShouldBindJSON(&req) != nil {
+		bad(c)
+		return
+	}
+	r, ok := d.issueRepo(c)
+	if !ok || !issuesWrite(c, r.ID) {
+		return
+	}
+	res, err := d.Issues.Bulk(c.Request.Context(), actor(c), r, req.Numbers, issue.BulkPatch{State: req.State, StateReason: req.StateReason,
+		AddLabels: req.AddLabels, RemoveLabels: req.RemoveLabels, Assignees: req.Assignees, Milestone: req.Milestone})
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"results": res})
+}
+
+type lockReq struct {
+	Reason string `json:"reason"`
+}
+
+func (d *Deps) lockIssue(locked bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req lockReq
+		if locked && c.Request.ContentLength != 0 && c.ShouldBindJSON(&req) != nil {
+			bad(c)
+			return
+		}
+		r, ok := d.issueRepo(c)
+		n, ok2 := issueNumber(c)
+		if !ok || !ok2 || !issuesWrite(c, r.ID) {
+			return
+		}
+		i, err := d.Issues.SetLocked(c.Request.Context(), actor(c), r, n, locked, req.Reason)
+		if err != nil {
+			d.fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, i)
+	}
+}
+
+func (d *Deps) pinIssue(pinned bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		r, ok := d.issueRepo(c)
+		n, ok2 := issueNumber(c)
+		if !ok || !ok2 || !issuesWrite(c, r.ID) {
+			return
+		}
+		i, err := d.Issues.SetPinned(c.Request.Context(), actor(c), r, n, pinned)
+		if err != nil {
+			d.fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, i)
+	}
+}
+
+type transferReq struct {
+	To string `json:"to"` // owner/name
+}
+
+func (d *Deps) transferIssue(c *gin.Context) {
+	var req transferReq
+	if c.ShouldBindJSON(&req) != nil {
+		bad(c)
+		return
+	}
+	r, ok := d.issueRepo(c)
+	n, ok2 := issueNumber(c)
+	if !ok || !ok2 || !issuesWrite(c, r.ID) {
+		return
+	}
+	owner, name, found := strings.Cut(strings.Trim(req.To, "/"), "/")
+	if !found || owner == "" || name == "" {
+		bad(c)
+		return
+	}
+	to, err := d.Repos.Get(c.Request.Context(), actor(c), owner, name)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	if !issuesWrite(c, to.ID) {
+		return
+	}
+	i, err := d.Issues.Transfer(c.Request.Context(), actor(c), r, to, n)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, i)
+}
+
+func (d *Deps) deleteIssue(c *gin.Context) {
+	r, ok := d.issueRepo(c)
+	n, ok2 := issueNumber(c)
+	if !ok || !ok2 || !issuesWrite(c, r.ID) {
+		return
+	}
+	if err := d.Issues.Delete(c.Request.Context(), actor(c), r, n); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) getIssueSubscription(c *gin.Context) {
+	r, ok := d.issueRepo(c)
+	n, ok2 := issueNumber(c)
+	if !ok || !ok2 {
+		return
+	}
+	s, err := d.Issues.Subscription(c.Request.Context(), actor(c), r, n)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, s)
+}
+
+func (d *Deps) subscribeIssue(on bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		r, ok := d.issueRepo(c)
+		n, ok2 := issueNumber(c)
+		if !ok || !ok2 || !issuesWrite(c, r.ID) {
+			return
+		}
+		s, err := d.Issues.Subscribe(c.Request.Context(), actor(c), r, n, on)
+		if err != nil {
+			d.fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, s)
+	}
 }

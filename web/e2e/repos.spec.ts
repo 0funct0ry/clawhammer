@@ -14,7 +14,7 @@ test("create a Repository and a token, then see the empty-Repository setup", asy
   await page.getByRole("button", { name: "New token" }).click();
   await page.getByLabel("Name").fill("e2e");
   await page.getByRole("button", { name: "Create token" }).click();
-  await expect(page.getByLabel("Token")).toHaveValue(/^cwh_pat_/);
+  await expect(page.getByRole("textbox", { name: "Token" })).toHaveValue(/^cwh_pat_/);
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("e2e")).toBeVisible();
 

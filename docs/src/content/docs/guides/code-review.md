@@ -8,7 +8,7 @@ Review a Pull Request from its **Files** tab. Every step also works from the CLI
 
 Click a line number to comment on it, or click one and Shift-click another to select a range. Line numbers are real buttons, so Tab and Enter work too. A comment is added to your **pending review**, which only you can see. A second button posts a single comment immediately.
 
-When you are done, choose **Review changes** and submit the review as:
+When you are done, open the **Review changes** popover on the sticky toolbar (it also holds the file-tree toggle, a *N / M viewed* counter, *Hide whitespace* and Unified/Split). Write a summary and submit the review as:
 
 - **Comment**: general feedback.
 - **Approve**: you are happy with the changes.

@@ -17,7 +17,7 @@ it("lists Pull Requests with branches and counts", async () => {
   mockFetch(routes());
   render(<Router><PullList owner="bob" repo="atlas-api" /></Router>);
   expect(await screen.findByText("Add retry")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "2 open" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "2 Open" })).toBeInTheDocument();
   expect(screen.getAllByRole("link").some((a) => a.getAttribute("href") === "/bob/atlas-api/pulls/1")).toBe(true);
 });
 

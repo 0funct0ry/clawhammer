@@ -14,6 +14,7 @@ const routes = (extra = {}) => ({
   "GET /api/v1/repos/bob/atlas-api/labels": { body: { labels: [bug] } },
   "GET /api/v1/repos/bob/atlas-api/milestones": { body: { milestones: [] } },
   "GET /api/v1/mentionables": { body: { principals: [] } },
+  "GET /api/v1/repos/bob/atlas-api/issues/1/subscription": { body: { subscribed: false, participants: [{ id: "U1", slug: "bob", kind: "user" }] } },
   ...extra,
 });
 
@@ -37,7 +38,7 @@ it("posts a comment and closes the Issue", async () => {
   render(<Router><IssueDetail owner="bob" repo="atlas-api" n={1} /></Router>);
   await userEvent.type(await screen.findByLabelText("Comment"), "thanks");
   await userEvent.click(screen.getByRole("button", { name: "Comment" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Close as completed" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Close Issue" }));
   const keys = calls.map((c) => c.key);
   expect(keys).toContain("POST /api/v1/repos/bob/atlas-api/issues/1/comments");
   const patch = calls.find((c) => c.key.startsWith("PATCH"))!;
@@ -48,4 +49,19 @@ it("renders the 404 page for a missing Issue", async () => {
   mockFetch(routes({ "GET /api/v1/repos/bob/atlas-api/issues/1": { status: 404, body: { rule: "issue.not_found", detail: "issue not found" } } }));
   render(<Router><IssueDetail owner="bob" repo="atlas-api" n={1} /></Router>);
   expect(await screen.findByText(/The page does not exist/)).toBeInTheDocument();
+});
+
+it("shows the lock banner and a role badge, and lets a signed-in user subscribe and lock", async () => {
+  signInAs({ username: "bob" });
+  const calls = mockFetch(routes({
+    "GET /api/v1/repos/bob/atlas-api/issues/1": { body: { ...doc(), locked: true, lock_reason: "resolved", pinned: true } },
+    "PUT /api/v1/repos/bob/atlas-api/issues/1/subscription": { body: { subscribed: true, participants: [] } },
+  }));
+  render(<Router><IssueDetail owner="bob" repo="atlas-api" n={1} /></Router>);
+  expect(await screen.findByText("This conversation is locked")).toBeInTheDocument();
+  expect(screen.getByText("Pinned")).toBeInTheDocument();
+  expect(screen.getAllByText("Owner").length).toBeGreaterThan(0);
+  await userEvent.click(await screen.findByRole("button", { name: "Subscribe" }));
+  expect(calls.map((c) => c.key)).toContain("PUT /api/v1/repos/bob/atlas-api/issues/1/subscription");
+  expect(screen.getByRole("button", { name: "Unlock conversation" })).toBeInTheDocument();
 });

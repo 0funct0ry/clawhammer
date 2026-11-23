@@ -82,7 +82,7 @@ title: CLI flags
 | `--public` | `-P` | Public visibility | repo create |
 | `--purpose` | `-P` | Lease purpose | lease claim |
 | `--readme` | `-r` | Initialise with a README | repo create |
-| `--reason` | `-r` | Close reason | issue close |
+| `--reason` | `-r` | Close or lock reason | issue close, issue lock |
 | `--ref` | `-r` | Git ref | pipeline dryrun, run trigger |
 | `--repo` | `-R` | Repository, owner/name | repo view, repo fork, repo transfer +24 |
 | `--request-changes` | `-r` | Request changes | pr review |
@@ -111,6 +111,8 @@ title: CLI flags
 | `--to` | `-t` | Destination, or the new branch name | repo fork, repo transfer, pipeline convert +1 |
 | `--token` | `-T` | Token | auth login, repo migrate, runner register |
 | `--ttl` | `-T` | Lease duration | lease claim |
+| `--unlock` | `-u` | Unlock the conversation instead of locking it | issue lock |
+| `--unpin` | `-U` | Unpin instead of pinning | issue pin |
 | `--url` | `-u` | URL (public base URL, or server URL) | server, runner register |
 | `--username` | `-u` | User name | admin bootstrap, admin user create |
 | `--value` | `-x` | Value | var set |

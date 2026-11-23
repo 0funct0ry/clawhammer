@@ -38,6 +38,8 @@ type Label struct {
 	Name        string `json:"name"`
 	Color       string `json:"color"`
 	Description string `json:"description"`
+	// OpenIssues counts open Issues and Pull Requests carrying the label; only set by the label list.
+	OpenIssues int `json:"open_issues,omitempty"`
 }
 
 // Milestone groups Issues toward a goal.
@@ -69,6 +71,8 @@ type Issue struct {
 	Assignees    []Person   `json:"assignees"`
 	Milestone    *Milestone `json:"milestone"`
 	Locked       bool       `json:"locked"`
+	LockReason   string     `json:"lock_reason"`
+	Pinned       bool       `json:"pinned"`
 	CommentCount int        `json:"comment_count"`
 	Reactions    []Reaction `json:"reactions,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
@@ -150,20 +154,22 @@ type PullConflict struct {
 
 // PullRequest is the pull-request half of an Issue row of kind "pr".
 type PullRequest struct {
-	HeadRepoID    string         `json:"head_repo_id"`
-	HeadRef       string         `json:"head_ref"`
-	HeadSHA       string         `json:"head_sha"`
-	BaseRef       string         `json:"base_ref"`
-	BaseSHA       string         `json:"base_sha"`
-	MergeBase     string         `json:"merge_base"`
-	IsDraft       bool           `json:"is_draft"`
-	MergedAt      *time.Time     `json:"merged_at"`
-	MergedBy      *Person        `json:"merged_by"`
-	MergeSHA      string         `json:"merge_sha"`
-	MergeStrategy string         `json:"merge_strategy"`
-	Mergeable     string         `json:"mergeable"`
-	MergeReason   string         `json:"mergeable_reason,omitempty"`
-	Conflicts     []PullConflict `json:"conflicts"`
+	HeadRepoID        string         `json:"head_repo_id"`
+	HeadRef           string         `json:"head_ref"`
+	HeadSHA           string         `json:"head_sha"`
+	BaseRef           string         `json:"base_ref"`
+	BaseSHA           string         `json:"base_sha"`
+	MergeBase         string         `json:"merge_base"`
+	IsDraft           bool           `json:"is_draft"`
+	MergedAt          *time.Time     `json:"merged_at"`
+	MergedBy          *Person        `json:"merged_by"`
+	MergeSHA          string         `json:"merge_sha"`
+	MergeStrategy     string         `json:"merge_strategy"`
+	AutoMerge         bool           `json:"auto_merge"`
+	AutoMergeStrategy string         `json:"auto_merge_strategy,omitempty"`
+	Mergeable         string         `json:"mergeable"`
+	MergeReason       string         `json:"mergeable_reason,omitempty"`
+	Conflicts         []PullConflict `json:"conflicts"`
 	// ReviewDecision summarises code review: changes_requested, approved, review_requested or "".
 	ReviewDecision string `json:"review_decision"`
 }

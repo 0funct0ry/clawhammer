@@ -21,7 +21,7 @@ test("review a Pull Request with two inline suggestions and batch-apply them", a
   await page.getByRole("button", { name: "New token" }).click();
   await page.getByLabel("Name").fill("reviews");
   await page.getByRole("button", { name: "Create token" }).click();
-  const token = await page.getByLabel("Token").inputValue();
+  const token = await page.getByRole("textbox", { name: "Token" }).inputValue();
   await page.getByRole("button", { name: "Done" }).click();
   const auth = { Authorization: `Bearer ${token}` };
   expect((await request.post("/api/v1/repos", { headers: auth, data: { name: "reviews-demo" } })).status()).toBe(201);
@@ -56,10 +56,10 @@ test("review a Pull Request with two inline suggestions and batch-apply them", a
   await suggest(4, "\treturn a + b");
   await suggest(8, "\treturn a - b");
   await page.getByRole("button", { name: /Review changes \(2\)/ }).click();
-  await page.getByRole("button", { name: "Submit review" }).click();
+  await page.getByRole("dialog", { name: "Review changes" }).getByRole("button", { name: "Comment", exact: true }).click();
   await expect(page.getByText("Review submitted")).toBeVisible();
 
-  const batch = page.getByRole("button", { name: "Add suggestion to batch" });
+  const batch = page.getByRole("button", { name: "Add to batch" });
   await batch.first().click();
   await batch.first().click();
   await expect(page.getByText("2 suggestions in batch")).toBeVisible();

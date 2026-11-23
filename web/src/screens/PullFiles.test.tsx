@@ -5,6 +5,26 @@ import { signInAs } from "../test-utils/session";
 import { compareDoc } from "./pulls.fixtures";
 import { PullFiles } from "./PullFiles";
 
+it("hides and shows the file tree from the toolbar", async () => {
+  render(<PullFiles owner="o" repo="r" url="/repos/bob/atlas-api/pulls/1" compare={compareDoc as never} />);
+  await userEvent.click(screen.getByRole("button", { name: "Toggle file tree" }));
+  expect(screen.queryByRole("navigation", { name: "Changed files" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Toggle file tree" }));
+  expect(screen.getByRole("navigation", { name: "Changed files" })).toBeInTheDocument();
+});
+
+it("stores the Viewed mark on the server", async () => {
+  const user = signInAs({ username: "mira" });
+  const calls = mockFetch({
+    "GET /api/v1/repos/bob/atlas-api/pulls/1/viewed": { body: { viewed: [] } },
+    "PUT /api/v1/repos/bob/atlas-api/pulls/1/viewed": { body: { viewed: ["retry.go"] } },
+  });
+  render(<PullFiles owner="bob" repo="atlas-api" url="/repos/bob/atlas-api/pulls/1" compare={compareDoc as never} user={user} />);
+  await userEvent.click(screen.getByLabelText("Viewed retry.go"));
+  expect(calls.map((c) => c.key)).toContain("PUT /api/v1/repos/bob/atlas-api/pulls/1/viewed");
+  expect(await screen.findByText("1 / 1 viewed")).toBeInTheDocument();
+});
+
 it("shows the file tree beside the diff", () => {
   render(<PullFiles owner="o" repo="r" url="/repos/bob/atlas-api/pulls/1" compare={compareDoc as never} />);
   expect(screen.getByRole("navigation", { name: "Changed files" })).toBeInTheDocument();
@@ -30,9 +50,8 @@ describe("code review", () => {
     const user = signInAs({ username: "mira" });
     const calls = mockFetch({ "POST /api/v1/repos/bob/atlas-api/pulls/1/reviews": { status: 201, body: { id: "V1" } } });
     render(<PullFiles owner="bob" repo="atlas-api" url="/repos/bob/atlas-api/pulls/1" compare={compareDoc as never} overview={overview()} user={user} authorSlug="bob" onChange={vi.fn()} />);
-    await userEvent.click(screen.getByText("Review changes"));
-    await userEvent.click(screen.getByLabelText(/Approve/));
-    await userEvent.click(screen.getByText("Submit review"));
+    await userEvent.click(screen.getByRole("button", { name: "Review changes" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(JSON.parse(String(calls.find((c) => c.key.endsWith("/reviews"))?.init?.body))).toMatchObject({ state: "approved" });
   });
 
@@ -43,7 +62,7 @@ describe("code review", () => {
     const calls = mockFetch({ "POST /api/v1/repos/bob/atlas-api/pulls/1/suggestions/apply": { body: { commit: "abc" } } });
     render(<PullFiles owner="bob" repo="atlas-api" url="/repos/bob/atlas-api/pulls/1" compare={compareDoc as never} overview={overview({ comments: [sug] })} user={user} authorSlug="bob" onChange={vi.fn()} />);
     expect(screen.getByText("+ fixed")).toBeInTheDocument();
-    await userEvent.click(screen.getByText("Add suggestion to batch"));
+    await userEvent.click(screen.getByText("Add to batch"));
     expect(screen.getByText("1 suggestion in batch")).toBeInTheDocument();
     await userEvent.click(screen.getByText("Commit suggestions"));
     expect(JSON.parse(String(calls.find((c) => c.key.endsWith("apply"))?.init?.body))).toEqual({ comments: ["S1"] });

@@ -12,7 +12,7 @@ import (
 )
 
 const issueSelect = `SELECT i.id, i.repo_id, i.number, i.kind, i.title, i.body, i.state, i.state_reason,
- i.author_id, a.slug, a.kind, i.milestone_id, i.locked, i.comment_count, i.created_at, i.updated_at, i.closed_at
+ i.author_id, a.slug, a.kind, i.milestone_id, i.locked, i.comment_count, i.created_at, i.updated_at, i.closed_at, i.pinned_at, i.lock_reason
  FROM issues i JOIN principals a ON a.id = i.author_id`
 
 func scanIssue(r interface{ Scan(...any) error }) (*domain.Issue, string, error) {
@@ -20,15 +20,15 @@ func scanIssue(r interface{ Scan(...any) error }) (*domain.Issue, string, error)
 	var ms sql.NullString
 	var lock int
 	var created, updated Time
-	var closed NullTime
+	var closed, pinned NullTime
 	if err := r.Scan(&i.ID, &i.RepoID, &i.Number, &i.Kind, &i.Title, &i.Body, &i.State, &i.StateReason,
-		&i.Author.ID, &i.Author.Slug, &i.Author.Kind, &ms, &lock, &i.CommentCount, &created, &updated, &closed); err != nil {
+		&i.Author.ID, &i.Author.Slug, &i.Author.Kind, &ms, &lock, &i.CommentCount, &created, &updated, &closed, &pinned, &i.LockReason); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, "", domain.Err(domain.ErrNotFound, "issue.not_found", "issue not found")
 		}
 		return nil, "", err
 	}
-	i.Locked = lock == 1
+	i.Locked, i.Pinned = lock == 1, pinned.T != nil
 	i.CreatedAt, i.UpdatedAt, i.ClosedAt = created.T, updated.T, closed.T
 	i.Labels, i.Assignees = []domain.Label{}, []domain.Person{}
 	return &i, ms.String, nil
@@ -168,8 +168,8 @@ func (q *Q) UpdateIssue(ctx context.Context, i *domain.Issue, now time.Time) err
 		ms = i.Milestone.ID
 	}
 	i.UpdatedAt = now
-	_, err := q.exec(ctx, `UPDATE issues SET title = ?, body = ?, state = ?, state_reason = ?, milestone_id = ?, locked = ?, closed_at = ?, updated_at = ? WHERE id = ?`,
-		i.Title, i.Body, i.State, i.StateReason, ms, Bool(i.Locked), q.tsPtr(i.ClosedAt), q.ts(now), i.ID)
+	_, err := q.exec(ctx, `UPDATE issues SET title = ?, body = ?, state = ?, state_reason = ?, milestone_id = ?, locked = ?, lock_reason = ?, closed_at = ?, updated_at = ? WHERE id = ?`,
+		i.Title, i.Body, i.State, i.StateReason, ms, Bool(i.Locked), i.LockReason, q.tsPtr(i.ClosedAt), q.ts(now), i.ID)
 	return err
 }
 
@@ -232,7 +232,9 @@ func (q *Q) SearchPrincipals(ctx context.Context, prefix string, limit int) ([]d
 
 // ListLabels lists a Repository's labels by name.
 func (q *Q) ListLabels(ctx context.Context, repoID string) ([]domain.Label, error) {
-	rows, err := q.rows(ctx, `SELECT id, name, color, description FROM labels WHERE repo_id = ? ORDER BY name`, repoID)
+	rows, err := q.rows(ctx, `SELECT l.id, l.name, l.color, l.description,
+ (SELECT COUNT(*) FROM issue_labels il JOIN issues i ON i.id = il.issue_id WHERE il.label_id = l.id AND i.state = 'open')
+ FROM labels l WHERE l.repo_id = ? ORDER BY l.name`, repoID)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +242,7 @@ func (q *Q) ListLabels(ctx context.Context, repoID string) ([]domain.Label, erro
 	out := []domain.Label{}
 	for rows.Next() {
 		var l domain.Label
-		if err := rows.Scan(&l.ID, &l.Name, &l.Color, &l.Description); err != nil {
+		if err := rows.Scan(&l.ID, &l.Name, &l.Color, &l.Description, &l.OpenIssues); err != nil {
 			return nil, err
 		}
 		out = append(out, l)

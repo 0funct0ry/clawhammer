@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BatchApplyBar } from "../components/BatchApplyBar";
-import { Button } from "../components/Button";
 import { DiffFiles, type DiffReview } from "../components/DiffFiles";
 import type { Anchor } from "../components/FileDiffView";
 import { InlineComposer } from "../components/InlineComposer";
 import { PullFileTree } from "../components/PullFileTree";
-import { ReviewSummaryDialog } from "../components/ReviewSummaryDialog";
+import { ReviewPopover } from "../components/ReviewPopover";
+import { Button } from "../components/ui/Button";
 import { ReviewThread } from "../components/ReviewThread";
 import { toast } from "../components/toastBus";
 import { api } from "../lib/api";
@@ -15,12 +15,12 @@ import { groupThreads, pendingCount, type ReviewOverview } from "../lib/reviews"
 import type { User } from "../lib/session";
 
 /**
- * Files tab of a Pull Request: a file tree on the left and the diff on the right with Unified/Split,
- * Ignore whitespace, Viewed checkboxes and `[` / `]` to step between files. Withheld large diffs load
- * one file at a time from GET /pulls/{n}/compare?path=.
+ * Files changed tab of a Pull Request: a file tree on the left (toggle in the sticky toolbar) and the diff on the right with Unified/Split,
+ * Hide whitespace, a "N / M viewed" counter and `[` / `]` to step between files. Viewed marks are stored per user and head commit
+ * (GET/PUT/DELETE /pulls/{n}/viewed). Withheld large diffs load one file at a time from GET /pulls/{n}/compare?path=.
  *
  * Code review: click a line number (Shift-click extends to a range; Enter on the focused number works
- * too) to open the inline composer, buffer comments into your pending review, then "Review changes"
+ * too) to open the inline composer, buffer comments into your pending review, then the "Review changes" popover
  * to submit Comment / Approve / Request changes. Suggestions can be applied one by one or queued and
  * committed as a single commit. Owners come from CODEOWNERS. `onChange` reloads the page data.
  */
@@ -31,7 +31,16 @@ export function PullFiles({ url, compare, owner, repo, overview, user, authorSlu
   const [composer, setComposer] = useState<(Anchor & { path: string }) | null>(null);
   const [batch, setBatch] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [finish, setFinish] = useState(false);
+  const [tree, setTree] = useState(true);
+  const [viewed, setViewed] = useState<string[]>([]);
+  useEffect(() => {
+    if (!user) return;
+    api<{ viewed: string[] }>("GET", `${url}/viewed`).then((r) => setViewed(r.viewed)).catch(() => {});
+  }, [url, user]);
+  const markViewed = (path: string, v: boolean) => {
+    setViewed((x) => (v ? [...x, path] : x.filter((p) => p !== path)));
+    api<{ viewed: string[] }>(v ? "PUT" : "DELETE", `${url}/viewed`, { path }).then((r) => setViewed(r.viewed)).catch(() => setViewed((x) => (v ? x.filter((p) => p !== path) : [...x, path])));
+  };
   const threads = useMemo(() => groupThreads(overview?.comments ?? []), [overview]);
   const owners = useMemo(() => Object.fromEntries((overview?.owners ?? []).map((f) => [f.path, f.owners])), [overview]);
   const mine = pendingCount((overview?.comments ?? []).filter((c) => c.author.slug === user?.username));
@@ -66,20 +75,19 @@ export function PullFiles({ url, compare, owner, repo, overview, user, authorSlu
   } : undefined;
 
   const toolbar = user && overview ? (
-    <Button sm variant="pri" onClick={() => setFinish(true)}>Review changes{mine > 0 ? ` (${mine})` : ""}</Button>
+    <ReviewPopover owner={owner} repo={repo} pending={mine} own={own} onSubmit={async (state, body) => { await run(() => api("POST", `${url}/reviews`, { state, body }), "Review submitted"); }} />
   ) : null;
+  const lead = <Button size="sm" variant="outline" aria-pressed={tree} aria-label="Toggle file tree" onClick={() => setTree((t) => !t)}>Files</Button>;
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(180px, 260px) 1fr", gap: 14, alignItems: "start" }}>
-      <div style={{ position: "sticky", top: 8 }}><PullFileTree files={compare.files} owners={owners} /></div>
+    <div style={{ display: "grid", gridTemplateColumns: tree ? "minmax(180px, 260px) 1fr" : "1fr", gap: 14, alignItems: "start" }}>
+      {tree && <div style={{ position: "sticky", top: "calc(var(--topbar-h, 52px) + 8px)" }}><PullFileTree files={compare.files} owners={owners} /></div>}
       <div>
         <BatchApplyBar count={batch.length} busy={busy} onClear={() => setBatch([])}
           onApply={() => { setBusy(true); swallow(run(() => api("POST", `${url}/suggestions/apply`, { comments: batch }), "Suggestions committed").then(() => setBatch([])).finally(() => setBusy(false))); }} />
-        <DiffFiles files={compare.files} ignoreWs={ws} onIgnoreWs={setWs} review={review} toolbar={toolbar}
+        <DiffFiles files={compare.files} ignoreWs={ws} onIgnoreWs={setWs} review={review} toolbar={toolbar} lead={lead} viewedPaths={user ? viewed : undefined} onViewedChange={markViewed}
           loadFile={async (p) => (await api<CompareDoc>("GET", `${url}/compare?path=${encodeURIComponent(p)}${ws ? "&ignore_ws=1" : ""}`)).files.find((f) => f.path === p)} />
       </div>
-      <ReviewSummaryDialog open={finish} owner={owner} repo={repo} pending={mine} own={own} onClose={() => setFinish(false)}
-        onSubmit={async (state, body) => { await run(() => api("POST", `${url}/reviews`, { state, body }), "Review submitted"); setFinish(false); }} />
     </div>
   );
 }

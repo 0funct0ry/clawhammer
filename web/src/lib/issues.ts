@@ -1,7 +1,7 @@
 /** Issue shapes returned by /api/v1/repos/{owner}/{repo}/issues and /search/issues. */
 
 export interface Person { id: string; slug: string; kind: string }
-export interface IssueLabel { id: string; name: string; color: string; description: string }
+export interface IssueLabel { id: string; name: string; color: string; description: string; open_issues?: number }
 export interface Milestone { id: string; title: string; description: string; due_on: string | null; state: "open" | "closed"; open_issues: number; closed_issues: number }
 export interface Reaction { emoji: string; count: number; mine: boolean }
 
@@ -9,7 +9,7 @@ export interface PullConflict { path: string; kind: string; base?: string; ours?
 /** The pull-request half of an Issue of kind "pr" (SPEC §5.2). */
 export interface PullInfo {
   head_repo_id: string; head_ref: string; head_sha: string; base_ref: string; base_sha: string; merge_base: string; is_draft: boolean;
-  merged_at: string | null; merged_by: Person | null; merge_sha: string; merge_strategy: string;
+  merged_at: string | null; merged_by: Person | null; merge_sha: string; merge_strategy: string; auto_merge?: boolean; auto_merge_strategy?: string;
   mergeable: "clean" | "conflict" | "unknown"; mergeable_reason?: string; conflicts: PullConflict[];
   /** Code review outcome: changes_requested, approved, review_requested or "". */
   review_decision?: "" | "approved" | "changes_requested" | "review_requested";
@@ -31,6 +31,8 @@ export interface Issue {
   assignees: Person[];
   milestone: Milestone | null;
   locked: boolean;
+  lock_reason?: string;
+  pinned?: boolean;
   comment_count: number;
   reactions?: Reaction[];
   created_at: string;
@@ -89,6 +91,9 @@ export function eventText(e: TimelineEv): string {
     case "review_requested": return e.codeowner ? `was requested to review as a code owner: ${e.reviewer}` : `requested a review from ${e.reviewer}`;
     case "review_dismissed": return `dismissed ${e.reviewer}'s review${e.reason ? ` (${e.reason})` : ""}`;
     case "suggestions_applied": return `applied ${e.count} suggestion${e.count === 1 ? "" : "s"} in ${(e.sha ?? "").slice(0, 7)}`;
+    case "locked": return e.reason ? `locked this conversation as ${e.reason}` : "locked this conversation";
+    case "unlocked": return "unlocked this conversation";
+    case "transferred": return `transferred this Issue from ${e.from}`;
     default: return "updated this";
   }
 }
@@ -119,3 +124,23 @@ export function withState(q: string, state: "open" | "closed"): string {
   const parts = tokens(q).filter((p) => p !== "is:open" && p !== "is:closed");
   return [`is:${state}`, ...parts].join(" ");
 }
+
+/** Value of the first `key:value` token of a query ("" when absent); quotes are stripped. */
+export function filterValue(q: string, key: string): string {
+  const t = tokens(q).find((p) => p.startsWith(`${key}:`));
+  return t ? t.slice(key.length + 1).replace(/^"|"$/g, "") : "";
+}
+
+/** Replaces every `key:` token of a query with `key:value` (or removes them when value is ""). */
+export function setFilter(q: string, key: string, value: string): string {
+  const parts = tokens(q).filter((p) => !p.startsWith(`${key}:`));
+  if (value) parts.push(`${key}:${/\s/.test(value) ? `"${value}"` : value}`);
+  return parts.join(" ");
+}
+
+/** Outcome of one item of a bulk update (PATCH /repos/{o}/{r}/issues). */
+export interface BulkResult { number: number; ok: boolean; rule?: string; message?: string }
+/** The change a bulk update applies. */
+export interface BulkPatch { numbers: number[]; state?: "open" | "closed"; add_labels?: string[]; remove_labels?: string[]; assignees?: string[]; milestone?: string }
+/** The viewer's relation to a thread (GET /issues/{n}/subscription). */
+export interface Subscription { subscribed: boolean; participants: Person[] }

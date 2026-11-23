@@ -47,7 +47,13 @@ export function useKeyboard(h: KeyHandlers, path: string) {
         else toast("Create: Issue, Pull Request, Repository, Organization");
         return;
       }
-      if (e.key === "x" && rows[sel.current]) { const r = rows[sel.current]; r.setAttribute("aria-selected", r.getAttribute("aria-selected") === "true" ? "false" : "true"); return; }
+      if (e.key === "x" && rows[sel.current]) {
+        const r = rows[sel.current];
+        const box = r.querySelector<HTMLElement>("[data-select]");
+        if (box) box.click(); // list rows with a checkbox own their selection state
+        else r.setAttribute("aria-selected", r.getAttribute("aria-selected") === "true" ? "false" : "true");
+        return;
+      }
       if (e.key === "t") { ref.current.fileFinder(); return; }
       if (e.key === "w") { ref.current.refSwitcher(); return; }
       if (e.key === "f") {

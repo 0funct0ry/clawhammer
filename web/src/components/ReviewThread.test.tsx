@@ -17,16 +17,16 @@ it("renders a suggestion with apply and batch actions", async () => {
   const h = show([c("1", { body: "```suggestion\nnew\n```" })]);
   expect(screen.getByText("− old")).toBeInTheDocument();
   expect(screen.getByText("+ new")).toBeInTheDocument();
-  await userEvent.click(screen.getByText("Apply suggestion"));
+  await userEvent.click(screen.getByText("Commit suggestion"));
   expect(h.onApply).toHaveBeenCalled();
-  await userEvent.click(screen.getByText("Add suggestion to batch"));
+  await userEvent.click(screen.getByText("Add to batch"));
   expect(h.onToggleBatch).toHaveBeenCalled();
 });
 
 it("hides suggestion actions when outdated, and shows the badge", () => {
   show([c("1", { body: "```suggestion\nnew\n```", outdated: true })]);
   expect(screen.getByText("Outdated")).toBeInTheDocument();
-  expect(screen.queryByText("Apply suggestion")).toBeNull();
+  expect(screen.queryByText("Commit suggestion")).toBeNull();
 });
 
 it("resolves and replies", async () => {

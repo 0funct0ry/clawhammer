@@ -112,7 +112,7 @@ table.t.t-actions tbody tr:hover td{background:var(--primary-soft)}
 .md pre code{background:none;padding:0}
 /* diff */
 .diff{font:12px/1.55 var(--mono)}
-.diff .fh{display:flex;align-items:center;gap:8px;padding:7px 12px;background:var(--secondary);border-bottom:1px solid var(--border);font-family:var(--sans);font-size:13px;position:sticky;top:0}
+.diff .fh{display:flex;align-items:center;gap:8px;padding:7px 12px;background:var(--secondary);border-bottom:1px solid var(--border);font-family:var(--sans);font-size:13px;position:sticky;top:calc(var(--topbar-h,52px) + 52px);z-index:10}
 .diff table{border-collapse:collapse;width:100%}
 .diff td{padding:0 10px;white-space:pre;vertical-align:top}
 .diff td.ln{width:1%;color:var(--subtle);text-align:right;user-select:none;cursor:pointer}
@@ -264,7 +264,7 @@ table.t.t-actions tbody tr:hover td{background:var(--primary-soft)}
 /* The whole trigger is the hit target: clicks on its icon/avatar children land on the button. */
 .mtrig>*{pointer-events:none}
 /* Diff toolbar: summary left, controls right; the two groups wrap as wholes on narrow widths. */
-.difftb{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:10px}
+.difftb{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:10px;position:sticky;top:var(--topbar-h,52px);z-index:20;padding:8px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px}
 .difftb .grp{flex-wrap:nowrap;white-space:nowrap}
 .difftb .seg{display:inline-flex;gap:4px}
 .diff td.mk{width:1%;padding:0 4px;color:var(--muted-foreground);user-select:none;text-align:center}
