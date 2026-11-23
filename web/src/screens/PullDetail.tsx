@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { PullStateChip } from "../components/PullStateChip";
+import { ReviewStateChip } from "../components/ReviewStateChip";
 import { Tabs } from "../components/Tabs";
 import { Who } from "../components/Who";
 import { useShowAgents } from "../lib/agentFeatures";
 import { ago, type CompareDoc } from "../lib/browse";
 import { issuesApi, type IssueDoc } from "../lib/issues";
 import { pullPath, type PullStatus } from "../lib/pulls";
+import type { ReviewOverview } from "../lib/reviews";
 import { useUser } from "../lib/session";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
@@ -37,6 +39,7 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
   const doc = useApiGet<IssueDoc>(`${url}?r=${rev}`);
   const status = useApiGet<PullStatus>(`${url}/status?r=${rev}`);
   const cmp = useApiGet<CompareDoc>(`${url}/compare?r=${rev}`);
+  const reviews = useApiGet<ReviewOverview>(`${url}/reviews?r=${rev}`);
   const refresh = () => setRev((r) => r + 1);
   // Mergeability is computed in the background: poll until the engine has answered.
   const unknown = status.data?.mergeable === "unknown";
@@ -64,14 +67,15 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
       <RepoHead owner={owner} repo={repo} tab="pulls" visibility={visibility} />
       <h1 className="h1">{i.title} <span className="num">#{i.number}</span></h1>
       <div className="row" style={{ margin: "8px 0 0", flexWrap: "wrap" }}>
-        <PullStateChip issue={i} /><Who k={i.author.slug} />
+        <PullStateChip issue={i} />{!p?.merged_at && i.state === "open" && <ReviewStateChip state={reviews.data?.decision ?? p?.review_decision ?? ""} />}<Who k={i.author.slug} />
         {p && <span className="hint">wants to merge {cmp.data?.commits.length ?? 0} commit{cmp.data?.commits.length === 1 ? "" : "s"} into <code>{p.base_ref}</code> from <code>{p.head_ref}</code>, opened {ago(i.created_at)}</span>}
       </div>
       <Tabs items={tabs} active={tab} />
-      {tab === "conversation" && <PullConversation owner={owner} repo={repo} doc={i} status={status.data} user={user} onChange={refresh} />}
+      {tab === "conversation" && <PullConversation owner={owner} repo={repo} doc={i} status={status.data} user={user} overview={reviews.data} onChange={refresh} />}
       {tab === "commits" && <PullCommits owner={owner} repo={repo} commits={cmp.data?.commits ?? []} />}
       {tab === "checks" && <PullChecks />}
-      {tab === "files" && (cmp.data ? <PullFiles url={url} compare={cmp.data} /> : <p className="sub" role="status">Loading…</p>)}
+      {tab === "files" && (cmp.data ? <PullFiles url={url} compare={cmp.data} owner={owner} repo={repo} overview={reviews.data} user={user} authorSlug={i.author.slug}
+        canWrite={status.data?.requirements.some((r) => r.code === "pull.write_access" && r.met)} onChange={refresh} /> : <p className="sub" role="status">Loading…</p>)}
       {tab === "trajectory" && <PrTrajectory />}
     </div>
   );

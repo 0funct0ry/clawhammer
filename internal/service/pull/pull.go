@@ -22,8 +22,17 @@ import (
 
 const templatePath = ".clawhammer/pull_request_template.md"
 
+// ReviewHooks is implemented by the review service: code owners are requested when a Pull
+// Request opens, and inline comments follow the head branch when it moves.
+type ReviewHooks interface {
+	OnOpened(ctx context.Context, r *domain.Repo, i *domain.Issue)
+	OnHeadMoved(ctx context.Context, r *domain.Repo, i *domain.Issue, oldHead, newHead string)
+}
+
 // Service manages Pull Requests.
 type Service struct {
+	Reviews ReviewHooks // optional
+
 	Store  *store.Store
 	Access *access.Service
 	Engine *gitengine.Engine
@@ -179,6 +188,9 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, r *domain.Re
 		return nil, err
 	}
 	out.Owner, out.Repo = r.Owner, r.Name
+	if s.Reviews != nil {
+		s.Reviews.OnOpened(ctx, r, out)
+	}
 	s.Enqueue(out.ID)
 	return out, nil
 }

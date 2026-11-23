@@ -1,6 +1,7 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { DiffLine, FileDoc, Hunk } from "../lib/browse";
 import { Button } from "./Button";
+import { threadsAt, type Thread } from "../lib/reviews";
 import { Chip } from "./Chip";
 
 const hdr = (h: Hunk) => `@@ -${h.old_start},${h.old_lines} +${h.new_start},${h.new_lines} @@`;
@@ -18,21 +19,59 @@ function pairs(lines: DiffLine[]): [DiffLine | undefined, DiffLine | undefined][
   return out;
 }
 
+/** Where an inline comment is being written: the last line of the range on one side of the file. */
+export interface Anchor { side: "left" | "right"; line: number; start?: number }
+
+/** The lines of the right (new) side or left (old) side that the diff shows for a range, for suggestion previews. */
+export function rangeText(file: FileDoc, side: "left" | "right", start: number, end: number): string[] {
+  const out: string[] = [];
+  for (const h of file.hunks ?? []) for (const l of h.lines) {
+    const n = side === "left" ? l.old : l.new;
+    if (n !== undefined && n !== null && n >= start && n <= end && (side === "left" ? l.kind !== "+" : l.kind !== "-")) out.push(l.text);
+  }
+  return out;
+}
+
 /**
  * One file of a real diff from the server (`FileDoc`): sticky header with status, rename source,
  * +/− counts and a Viewed checkbox, then hunks in unified or `split` layout. Binary files show a
  * placeholder; files whose hunks were withheld (`lazy`, SPEC §8.2 large-diff thresholds) show a
  * "Load diff" button that calls `onLoad`.
+ *
+ * Review hooks (all optional): `onLineClick` turns line numbers into "Comment on line N" buttons (Shift
+ * extends a range); `threads` are rendered under the line they end on by `renderThread`; `composer` with
+ * `renderComposer` opens the inline composer under its anchor line; `owners` shows CODEOWNERS in the header.
  */
-export function FileDiffView({ file, split = false, viewed, onViewed, onLoad }: {
+export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, owners, threads = [], renderThread, composer, renderComposer, onLineClick }: {
   file: FileDoc; split?: boolean; viewed?: boolean; onViewed?: (v: boolean) => void; onLoad?: () => void;
+  owners?: string[]; threads?: Thread[]; renderThread?: (t: Thread, original: string[]) => ReactNode;
+  composer?: Anchor | null; renderComposer?: (a: Anchor, selected: string[]) => ReactNode; onLineClick?: (line: number, side: "left" | "right", shift: boolean) => void;
 }) {
+  const span = split ? 4 : 3;
+  const num = (n: number | null | undefined, side: "left" | "right") => {
+    if (n === undefined || n === null) return "";
+    if (!onLineClick) return n;
+    return <button type="button" className="linklike" style={{ font: "inherit", color: "inherit" }} aria-label={`Comment on line ${n}`} onClick={(e) => onLineClick(n, side, e.shiftKey)}>{n}</button>;
+  };
+  const below = (side: "left" | "right", line: number | null | undefined): ReactNode => {
+    if (line === undefined || line === null) return null;
+    const ts = threadsAt(threads, file.path, side, line);
+    const open = composer && composer.side === side && composer.line === line;
+    if (!ts.length && !open) return null;
+    return (
+      <tr><td colSpan={span} style={{ padding: 0, whiteSpace: "normal" }}>
+        {ts.map((t) => <Fragment key={t.root.id}>{renderThread?.(t, rangeText(file, "right", t.root.start_line || t.root.line, t.root.line))}</Fragment>)}
+        {open && renderComposer?.(composer, rangeText(file, side, composer.start ?? composer.line, composer.line))}
+      </td></tr>
+    );
+  };
   const status = { A: "added", M: "", D: "deleted", R: "renamed" }[file.status];
   return (
     <div className={`box diff${split ? " split" : ""}`} style={{ overflow: "hidden", marginBottom: 14 }} aria-label={file.path} id={`file-${file.path}`}>
       <div className="fh">
         <input type="checkbox" title="Viewed" aria-label={`Viewed ${file.path}`} checked={viewed ?? false} onChange={(e) => onViewed?.(e.target.checked)} />
         <code>{file.old_path ? `${file.old_path} → ${file.path}` : file.path}</code>
+        {owners && owners.length > 0 && <span className="hint" title="CODEOWNERS">owner: {owners.map((o) => `@${o}`).join(", ")}</span>}
         {status && <Chip>{status}</Chip>}
         <Chip tone="ok">+{file.added}</Chip><Chip tone="err">−{file.deleted}</Chip>
       </div>
@@ -49,18 +88,25 @@ export function FileDiffView({ file, split = false, viewed, onViewed, onLoad }: 
                 <tr className="h"><td className="ln" /><td className="ln" />{split && <><td /><td /></>}<td colSpan={split ? 1 : 1}>{hdr(h)}</td></tr>
                 {split
                   ? pairs(h.lines).map(([l, r], i) => (
-                    <tr key={i}>
-                      <td className="ln">{l?.kind === "-" || l?.kind === " " ? l.old : ""}</td>
-                      <td className={l?.kind === "-" ? "d" : ""}>{l ? l.text : ""}</td>
-                      <td className="ln">{r?.kind === "+" || r?.kind === " " ? r.new : ""}</td>
-                      <td className={r?.kind === "+" ? "a" : ""}>{r ? r.text : ""}</td>
-                    </tr>
+                    <Fragment key={i}>
+                      <tr>
+                        <td className="ln">{l?.kind === "-" ? num(l.old, "left") : l?.kind === " " ? num(l.new, "right") : ""}</td>
+                        <td className={l?.kind === "-" ? "d" : ""}>{l ? l.text : ""}</td>
+                        <td className="ln">{r?.kind === "+" || r?.kind === " " ? num(r.new, "right") : ""}</td>
+                        <td className={r?.kind === "+" ? "a" : ""}>{r ? r.text : ""}</td>
+                      </tr>
+                      {l?.kind === "-" && below("left", l.old)}
+                      {(r?.kind === "+" || r?.kind === " ") && below("right", r.new)}
+                    </Fragment>
                   ))
                   : h.lines.map((l, i) => (
-                    <tr key={i} className={l.kind === "+" ? "a" : l.kind === "-" ? "d" : ""} data-kind={l.kind}>
-                      <td className="ln">{l.old ?? ""}</td><td className="ln">{l.new ?? ""}</td>
-                      <td>{l.kind}{l.text}</td>
-                    </tr>
+                    <Fragment key={i}>
+                      <tr className={l.kind === "+" ? "a" : l.kind === "-" ? "d" : ""} data-kind={l.kind}>
+                        <td className="ln">{l.kind === "-" ? num(l.old, "left") : (l.old ?? "")}</td><td className="ln">{l.kind === "-" ? "" : num(l.new, "right")}</td>
+                        <td>{l.kind}{l.text}</td>
+                      </tr>
+                      {l.kind === "-" ? below("left", l.old) : below("right", l.new)}
+                    </Fragment>
                   ))}
               </Fragment>
             ))}

@@ -164,6 +164,8 @@ type PullRequest struct {
 	Mergeable     string         `json:"mergeable"`
 	MergeReason   string         `json:"mergeable_reason,omitempty"`
 	Conflicts     []PullConflict `json:"conflicts"`
+	// ReviewDecision summarises code review: changes_requested, approved, review_requested or "".
+	ReviewDecision string `json:"review_decision"`
 }
 
 // PullSettings are a Repository's pull-request settings.

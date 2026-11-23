@@ -75,7 +75,11 @@ func (q *Q) hydratePulls(ctx context.Context, is []*domain.Issue) error {
 		_ = json.Unmarshal([]byte(conf), &p.Conflicts)
 		by[id].Pull = &p
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	return q.hydrateDecisions(ctx, by, ids)
 }
 
 // UpdatePullBranches records new head/base tips and resets mergeability to unknown.

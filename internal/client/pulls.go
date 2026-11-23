@@ -274,3 +274,73 @@ func PullClose(ctx context.Context, hostFlag, repo string, n int, comment string
 	}
 	return patchPull(ctx, hostFlag, repo, n, map[string]any{"state": "closed"}, "Closed", w, oo)
 }
+
+// PullReviewOptions are the inputs of PullReview.
+type PullReviewOptions struct {
+	Approve        bool
+	RequestChanges bool
+	Body           string // summary text
+}
+
+// PullReview submits a review: an approval, a change request or a plain comment.
+func PullReview(ctx context.Context, hostFlag, repo string, n int, o PullReviewOptions, w io.Writer, oo output.Options) error {
+	t, err := target(hostFlag, repo)
+	if err != nil {
+		return err
+	}
+	state := "commented"
+	switch {
+	case o.Approve && o.RequestChanges:
+		return fmt.Errorf("choose one of --approve and --request-changes")
+	case o.Approve:
+		state = "approved"
+	case o.RequestChanges:
+		state = "changes_requested"
+		if strings.TrimSpace(o.Body) == "" {
+			return fmt.Errorf("--request-changes needs --body (or --file) explaining what to change")
+		}
+	case strings.TrimSpace(o.Body) == "":
+		return fmt.Errorf("choose --approve, --request-changes, or give --comment/--body text")
+	}
+	var out domain.Review
+	if err := t.s.Client.Do(ctx, "POST", fmt.Sprintf("%s/pulls/%d/reviews", t.base, n), map[string]any{"state": state, "body": o.Body}, &out); err != nil {
+		return err
+	}
+	return output.Print(w, oo, out, func(w io.Writer) { fmt.Fprintf(w, "Reviewed #%d: %s\n", n, strings.ReplaceAll(out.State, "_", " ")) })
+}
+
+// PullCommentOptions are the inputs of PullComment.
+type PullCommentOptions struct {
+	Body      string
+	Path      string
+	Line      int
+	StartLine int
+	Side      string
+}
+
+// PullComment comments on a Pull Request: a conversation comment, or, with a path and line,
+// a one-comment inline review.
+func PullComment(ctx context.Context, hostFlag, repo string, n int, o PullCommentOptions, w io.Writer, oo output.Options) error {
+	if strings.TrimSpace(o.Body) == "" {
+		return fmt.Errorf("a comment body is required (--body or --file)")
+	}
+	if o.Path == "" && (o.Line != 0 || o.StartLine != 0) {
+		return fmt.Errorf("--line needs --path")
+	}
+	if o.Path == "" {
+		return IssueComment(ctx, hostFlag, repo, n, o.Body, w, oo)
+	}
+	if o.Line < 1 {
+		return fmt.Errorf("--path needs --line")
+	}
+	t, err := target(hostFlag, repo)
+	if err != nil {
+		return err
+	}
+	var out domain.ReviewComment
+	body := map[string]any{"path": o.Path, "line": o.Line, "start_line": o.StartLine, "side": o.Side, "body": o.Body, "single": true}
+	if err := t.s.Client.Do(ctx, "POST", fmt.Sprintf("%s/pulls/%d/review-comments", t.base, n), body, &out); err != nil {
+		return err
+	}
+	return output.Print(w, oo, out, func(w io.Writer) { fmt.Fprintf(w, "Commented on %s:%d of #%d\n", out.Path, out.Line, n) })
+}

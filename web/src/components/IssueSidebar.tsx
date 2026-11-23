@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { AssigneeMenu } from "./AssigneeMenu";
 import { Label } from "./Label";
@@ -9,9 +9,9 @@ import { issuesApi, type Issue, type IssueLabel, type Milestone, type Person } f
 
 /**
  * Right-hand column of the Issue page: Assignees, Labels and Milestone, each with a menu to change it
- * (`onPatch` sends the change to the API; the server decides whether the viewer may). Read-only for signed-out viewers.
+ * (`extra` sections, such as Reviewers on a Pull Request, come first; `onPatch` sends the change to the API; the server decides whether the viewer may). Read-only for signed-out viewers.
  */
-export function IssueSidebar({ issue, owner, repo, signedIn, onPatch }: { issue: Issue; owner: string; repo: string; signedIn: boolean; onPatch: (p: Record<string, unknown>) => void }) {
+export function IssueSidebar({ issue, owner, repo, signedIn, onPatch, extra }: { issue: Issue; owner: string; repo: string; signedIn: boolean; onPatch: (p: Record<string, unknown>) => void; extra?: ReactNode }) {
   const [labels, setLabels] = useState<IssueLabel[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
@@ -26,6 +26,7 @@ export function IssueSidebar({ issue, owner, repo, signedIn, onPatch }: { issue:
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   return (
     <aside className="side">
+      {extra}
       <section><h5>Assignees</h5>
         {issue.assignees.length ? issue.assignees.map((a) => <div key={a.id}><Avatar who={a.slug} sm /> {a.slug}</div>) : <span className="hint">No one</span>}
         {signedIn && <div style={{ marginTop: 6 }}><AssigneeMenu people={people} selected={slugs} onToggle={(s) => onPatch({ assignees: toggle(slugs, s) })} label="Edit assignees" /></div>}

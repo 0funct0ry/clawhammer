@@ -120,6 +120,9 @@ func (s *Service) RefsMoved(ctx context.Context, r *domain.Repo, actorID string,
 				s.logErr("updating pull tips failed", "pull", i.ID, "err", err)
 				continue
 			}
+			if headMoved && s.Reviews != nil {
+				s.Reviews.OnHeadMoved(ctx, r, i, i.Pull.HeadSHA, head)
+			}
 			s.Enqueue(i.ID)
 		}
 	}

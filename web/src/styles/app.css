@@ -139,6 +139,8 @@ table.t.t-actions tbody tr:hover td{background:var(--blue-bg)}
 .thread{font-family:var(--sans);white-space:normal;margin:6px 10px 8px 90px;border:1px solid var(--line);border-radius:8px;background:var(--panel);max-width:720px}
 .thread .cm{padding:9px 12px;border-bottom:1px solid var(--line2)}
 .thread .cm:last-child{border-bottom:0}
+.diff.split .thread{margin-left:10px}
+.sugg div.a{background:var(--add)}.sugg div.d{background:var(--del)}
 .sugg{border:1px solid var(--line);border-radius:6px;margin-top:6px;overflow:hidden}
 .sugg div{font:12px/1.55 var(--mono);padding:0 8px;white-space:pre}
 .annot{font-family:var(--sans);white-space:normal;margin:4px 10px 6px 90px;border-left:3px solid var(--err);background:var(--err-bg);padding:6px 10px;border-radius:0 6px 6px 0;max-width:720px}

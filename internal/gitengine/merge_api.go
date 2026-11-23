@@ -77,3 +77,11 @@ func (e *Engine) CherryPick(ownerID, repoID, onto, commit string, committer Sig)
 	defer st.Close()
 	return merge.CherryPick(st, onto, commit, committer)
 }
+
+// CommitFiles writes a commit on parent that replaces the content of existing files
+// (no ref moves); used to apply review suggestions.
+func (e *Engine) CommitFiles(ownerID, repoID, parent string, edits map[string][]byte, author, committer Sig, msg string) (string, error) {
+	st := e.repo(ownerID, repoID).Storer()
+	defer st.Close()
+	return merge.CommitEdits(st, parent, edits, author, committer, msg)
+}

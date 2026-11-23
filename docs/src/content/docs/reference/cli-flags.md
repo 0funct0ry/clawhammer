@@ -14,7 +14,7 @@ title: CLI flags
 | `--author` | `-A` | Author | issue list, pr list |
 | `--auto` | `-A` | Merge when checks pass | pr merge |
 | `--base` | `-B` | Base branch | pr create, pr list |
-| `--body` | `-b` | Body text | issue create, pr create, pr review |
+| `--body` | `-b` | Body text | issue create, pr create, pr review +1 |
 | `--branch` | `-b` | Branch | repo clone, pr checkout, run list +1 |
 | `--client` | `-C` | Agent client, e.g. claude-code | agent create |
 | `--comment` | `-C` | Review or close comment | issue close, pr review |
@@ -30,7 +30,7 @@ title: CLI flags
 | `--email` | `-E` | Email address | admin bootstrap, admin user create |
 | `--event` | `-e` | Simulated event | pipeline dryrun |
 | `--exec` | `-x` | Execute the plan locally | pipeline dryrun |
-| `--file` | `-F` | Read from a file | secret set, agent policy set, plan submit |
+| `--file` | `-F` | Read from a file | secret set, agent policy set, plan submit +1 |
 | `--fill` | `-F` | Fill title and body from commits | pr create |
 | `--follow` | `-f` | Follow live output | run logs |
 | `--force` | `-f` | Skip safety checks | restore |
@@ -52,6 +52,7 @@ title: CLI flags
 | `--labels` | `-l` | Runner labels (repeatable) | runner register |
 | `--license` | `-L` | License | repo create |
 | `--limit` | `-L` | Maximum results | repo list, issue list, pr list +1 |
+| `--line` | `-l` | Line number to comment on | pr comment |
 | `--listen` | `-l` | HTTP listen address | server |
 | `--log-format` | `-g` | Log format: text or json | server |
 | `--log-level` | `-e` | Log level | server |
@@ -65,6 +66,7 @@ title: CLI flags
 | `--output` | `-O` | Output file or directory | dump, release download, run artifacts download |
 | `--owner` | `-o` | Owner (user or Organization) scope | repo create, repo list, repo migrate +3 |
 | `--password-stdin` | `-p` | Read password from stdin | admin bootstrap, admin user create |
+| `--path` | `-p` | File path to comment on | pr comment |
 | `--paths` | `-p` | Comma-separated paths | agent policy explain |
 | `--pattern` | `-P` | Glob of assets | release download |
 | `--pipeline` | `-P` | Pipeline name | run list |
@@ -82,9 +84,11 @@ title: CLI flags
 | `--role` | `-r` | Role: admin, write or read | repo collaborator add |
 | `--run` | `-r` | Run number | trajectory upload |
 | `--search` | `-S` | Search query | issue list, pr list |
+| `--side` | `-s` | Diff side to comment on: left or right | pr comment |
 | `--sponsor` | `-S` | Sponsor (User) | agent create |
 | `--ssh` | `-S` | Use SSH for the clone URL | repo clone |
 | `--ssh-listen` | `-S` | SSH listen address | server |
+| `--start-line` | `-t` | First line of a multi-line comment | pr comment |
 | `--state` | `-s` | Filter by state | issue list, pr list |
 | `--status` | `-s` | Filter by status | run list |
 | `--strategy` | `-S` | Merge strategy: merge, squash, rebase, ff | pr merge |

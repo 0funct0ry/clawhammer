@@ -31,3 +31,30 @@ it("shows the rename source", () => {
   render(<FileDiffView file={{ ...file, status: "R", old_path: "old.go" }} />);
   expect(screen.getByText("old.go → a.go")).toBeInTheDocument();
 });
+
+describe("review hooks", () => {
+  const thread = { root: { id: "T1", review_id: "V", author: { id: "U", slug: "mira", kind: "user" }, path: "a.go", side: "right" as const, line: 2, commit_sha: "x", body: "hm", outdated: false, resolved: false, applied: false, pending: false, created_at: "", edited_at: null }, replies: [] };
+
+  it("turns line numbers into comment buttons and reports shift", () => {
+    const onLineClick = vi.fn();
+    render(<FileDiffView file={file} onLineClick={onLineClick} />);
+    const [del, add] = screen.getAllByLabelText("Comment on line 2"); // the removed line (left), then the added line (right)
+    fireEvent.click(add, { shiftKey: true });
+    expect(onLineClick).toHaveBeenCalledWith(2, "right", true);
+    fireEvent.click(del);
+    expect(onLineClick).toHaveBeenCalledWith(2, "left", false);
+  });
+
+  it("renders threads and the composer under their line, and owners in the header", () => {
+    render(<FileDiffView file={file} owners={["mira", "org/be"]} threads={[thread]} renderThread={(t, orig) => <div>thread {t.root.id} {orig.join("|")}</div>}
+      composer={{ side: "left", line: 2 }} renderComposer={(a, sel) => <div>composer {a.side}:{a.line} {sel.join("|")}</div>} />);
+    expect(screen.getByText("thread T1 new")).toBeInTheDocument();
+    expect(screen.getByText("composer left:2 old")).toBeInTheDocument();
+    expect(screen.getByText("owner: @mira, @org/be")).toBeInTheDocument();
+  });
+
+  it("anchors threads in split layout too", () => {
+    render(<FileDiffView file={file} split threads={[thread]} renderThread={(t) => <div>thread {t.root.id}</div>} />);
+    expect(screen.getByText("thread T1")).toBeInTheDocument();
+  });
+});

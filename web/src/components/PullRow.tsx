@@ -1,5 +1,6 @@
 import { Avatar } from "./Avatar";
 import { Label } from "./Label";
+import { ReviewStateChip } from "./ReviewStateChip";
 import { StatusIcon } from "./StatusIcon";
 import { ago } from "../lib/browse";
 import type { Issue } from "../lib/issues";
@@ -17,7 +18,7 @@ export function PullRow({ issue, showRepo }: { issue: Issue; showRepo?: boolean 
         <div><span className="t">{issue.title}</span> {issue.labels.map((l) => <Label key={l.id} name={l.name} color={l.color} />)}</div>
         <div className="m">{showRepo && <>{issue.owner}/{issue.repo} </>}#{issue.number} {when} by {issue.author.slug}{issue.pull && <>, <code>{issue.pull.head_ref}</code> → <code>{issue.pull.base_ref}</code></>}</div>
       </div>
-      <span className="end">{issue.assignees.map((a) => <Avatar key={a.id} who={a.slug} sm />)}<span>💬 {issue.comment_count}</span></span>
+      <span className="end">{issue.pull?.review_decision && st !== "merged" && st !== "closed" ? <ReviewStateChip state={issue.pull.review_decision} /> : null}{issue.assignees.map((a) => <Avatar key={a.id} who={a.slug} sm />)}<span>💬 {issue.comment_count}</span></span>
     </Link>
   );
 }

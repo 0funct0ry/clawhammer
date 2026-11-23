@@ -1,28 +1,35 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { IssueCommentCard } from "../components/IssueCommentCard";
 import { IssueSidebar } from "../components/IssueSidebar";
 import { MarkdownEditor } from "../components/MarkdownEditor";
 import { MergeBox } from "../components/MergeBox";
+import { ReviewersPanel } from "../components/ReviewersPanel";
 import { TimelineEvent } from "../components/TimelineEvent";
 import { toast } from "../components/toastBus";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
-import { issuesApi, type IssueDoc } from "../lib/issues";
+import { issuesApi, type IssueDoc, type Person } from "../lib/issues";
 import { pullState, type PullStatus } from "../lib/pulls";
+import type { ReviewOverview } from "../lib/reviews";
 import { useKey } from "../lib/useKey";
 import type { User } from "../lib/session";
 
 /**
  * Conversation tab of a Pull Request: description, timeline (comments plus push, merge, label and
- * assignment events), the merge box, a composer with Close/Reopen, and the labels/assignees sidebar.
+ * assignment events including reviews), the merge box, a composer with Close/Reopen, and the sidebar with
+ * Reviewers (verdicts, requests, re-request) and CODEOWNERS plus labels and assignees.
  * Comments, reactions and labels reuse the Issue endpoints (a Pull Request is an Issue of kind "pr");
  * `onChange` asks the page to reload after any mutation. Key `r` focuses the composer.
  */
-export function PullConversation({ owner, repo, doc, status, user, onChange }: {
-  owner: string; repo: string; doc: IssueDoc; status: PullStatus | undefined; user: User | undefined; onChange: () => void;
+export function PullConversation({ owner, repo, doc, status, user, overview, onChange }: {
+  owner: string; repo: string; doc: IssueDoc; status: PullStatus | undefined; user: User | undefined; overview?: ReviewOverview; onChange: () => void;
 }) {
+  const [people, setPeople] = useState<Person[]>([]);
+  useEffect(() => {
+    if (user) api<{ principals: Person[] }>("GET", "/mentionables?prefix=").then((r) => setPeople(r.principals.filter((p) => p.slug !== doc.author.slug))).catch(() => {});
+  }, [user, doc.author.slug]);
   const [reply, setReply] = useState("");
   const composer = useRef<HTMLTextAreaElement | null>(null);
   const issues = `${issuesApi(owner, repo)}/issues/${doc.number}`;
@@ -60,7 +67,12 @@ export function PullConversation({ owner, repo, doc, status, user, onChange }: {
           </div></div>
         ) : <p className="hint">Sign in to comment.</p>}
       </div>
-      <IssueSidebar issue={doc} owner={owner} repo={repo} signedIn={!!user} onPatch={(p) => run(() => api("PATCH", issues, p))} />
+      <IssueSidebar issue={doc} owner={owner} repo={repo} signedIn={!!user} onPatch={(p) => run(() => api("PATCH", issues, p))}
+        extra={overview && (
+          <ReviewersPanel overview={overview} people={people} canRequest={!!user && (mine(doc.author.slug) || !!status?.requirements.some((r) => r.code === "pull.write_access" && r.met))}
+            onRequest={(slug) => run(() => api("POST", `${pulls}/reviewers`, { reviewers: [slug] }), `Review requested from ${slug}`)}
+            onRemove={(slug) => run(() => api("DELETE", `${pulls}/reviewers/${slug}`))} />
+        )} />
     </div>
   );
 }

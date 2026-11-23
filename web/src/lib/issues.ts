@@ -11,6 +11,8 @@ export interface PullInfo {
   head_repo_id: string; head_ref: string; head_sha: string; base_ref: string; base_sha: string; merge_base: string; is_draft: boolean;
   merged_at: string | null; merged_by: Person | null; merge_sha: string; merge_strategy: string;
   mergeable: "clean" | "conflict" | "unknown"; mergeable_reason?: string; conflicts: PullConflict[];
+  /** Code review outcome: changes_requested, approved, review_requested or "". */
+  review_decision?: "" | "approved" | "changes_requested" | "review_requested";
 }
 
 export interface Issue {
@@ -60,7 +62,7 @@ export const REACTIONS = ["👍", "👎", "😄", "🎉", "😕", "❤️", "�
 export const issuesApi = (owner: string, repo: string) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
 /** A timeline event as stored in a comment's `event` JSON. */
-export interface TimelineEv { type: string; label?: string; assignee?: string; reason?: string; title?: string; commit?: string; sha?: string; strategy?: string; into?: string; from?: string; to?: string; ref?: string }
+export interface TimelineEv { type: string; label?: string; assignee?: string; reason?: string; title?: string; commit?: string; sha?: string; strategy?: string; into?: string; from?: string; to?: string; ref?: string; state?: string; reviewer?: string; codeowner?: boolean; count?: number }
 
 /** Parses a comment's event JSON; unknown or malformed input yields type "unknown". */
 export function parseEvent(s?: string): TimelineEv {
@@ -83,6 +85,10 @@ export function eventText(e: TimelineEv): string {
     case "ready_for_review": return "marked this as ready for review";
     case "converted_to_draft": return "converted this to a draft";
     case "head_deleted": return `deleted the ${e.ref} branch`;
+    case "reviewed": return ({ approved: "approved these changes", changes_requested: "requested changes", commented: "reviewed these changes" } as Record<string, string>)[e.state ?? ""] ?? "reviewed";
+    case "review_requested": return e.codeowner ? `was requested to review as a code owner: ${e.reviewer}` : `requested a review from ${e.reviewer}`;
+    case "review_dismissed": return `dismissed ${e.reviewer}'s review${e.reason ? ` (${e.reason})` : ""}`;
+    case "suggestions_applied": return `applied ${e.count} suggestion${e.count === 1 ? "" : "s"} in ${(e.sha ?? "").slice(0, 7)}`;
     default: return "updated this";
   }
 }

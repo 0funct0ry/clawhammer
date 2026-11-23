@@ -19,6 +19,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/service/pull"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
+	"github.com/0funct0ry/clawhammer/internal/service/review"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
 	"github.com/0funct0ry/clawhammer/internal/store"
@@ -34,6 +35,7 @@ type Deps struct {
 	Orgs            *org.Service
 	Issues          *issue.Service
 	Pulls           *pull.Service
+	Reviews         *review.Service
 	Browse          *browse.Service
 	Tokens          *token.Service
 	SSHKeys         *sshkey.Service
@@ -150,6 +152,7 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/pulls/:n", d.getPull)
 	rb.GET("/pulls/:n/status", d.pullStatus)
 	rb.GET("/pulls/:n/compare", d.pullCompare)
+	rb.GET("/pulls/:n/reviews", d.getReviews)
 	rb.GET("/labels", d.listLabels)
 	rb.GET("/milestones", d.listMilestones)
 	rb.GET("/issue-templates", d.issueTemplates)
@@ -168,6 +171,15 @@ func Register(r gin.IRouter, d *Deps) {
 	a.POST("/repos/:owner/:name/pulls", d.createPull)
 	a.PATCH("/repos/:owner/:name/pulls/:n", d.updatePull)
 	a.POST("/repos/:owner/:name/pulls/:n/merge", d.mergePull)
+	a.POST("/repos/:owner/:name/pulls/:n/review-comments", d.addReviewComment)
+	a.PATCH("/repos/:owner/:name/pulls/:n/review-comments/:id", d.editReviewComment)
+	a.DELETE("/repos/:owner/:name/pulls/:n/review-comments/:id", d.deleteReviewComment)
+	a.PUT("/repos/:owner/:name/pulls/:n/review-comments/:id/resolve", d.resolveReviewThread)
+	a.POST("/repos/:owner/:name/pulls/:n/reviews", d.submitReview)
+	a.POST("/repos/:owner/:name/pulls/:n/reviews/:id/dismiss", d.dismissReview)
+	a.POST("/repos/:owner/:name/pulls/:n/reviewers", d.requestReviewers)
+	a.DELETE("/repos/:owner/:name/pulls/:n/reviewers/:slug", d.removeReviewer)
+	a.POST("/repos/:owner/:name/pulls/:n/suggestions/apply", d.applySuggestions)
 	a.PUT("/repos/:owner/:name/pulls/settings", d.setPullSettings)
 	a.PATCH("/repos/:owner/:name/issues/:n", d.updateIssue)
 	a.POST("/repos/:owner/:name/issues/:n/comments", d.addIssueComment)

@@ -201,3 +201,34 @@ func Rebase(st storer.EncodedObjectStorer, base, head string, committer Signatur
 	}
 	return out, nil
 }
+
+// CommitEdits writes a commit on parent whose tree replaces the content of existing files
+// (path -> new bytes), keeping each file's mode. It works on objects only; a path that is
+// not a regular file in parent is an error.
+func CommitEdits(st storer.EncodedObjectStorer, parent string, edits map[string][]byte, author, committer Signature, msg string) (string, error) {
+	tree, err := commitTree(st, parent)
+	if err != nil {
+		return "", err
+	}
+	f, err := flatten(st, tree)
+	if err != nil {
+		return "", err
+	}
+	for p, data := range edits {
+		old, ok := f[p]
+		if !ok {
+			return "", errors.New("no such file: " + p)
+		}
+		h, err := writeBlob(st, data)
+		if err != nil {
+			return "", err
+		}
+		f[p] = entry{Mode: old.Mode, Hash: h}
+	}
+	th, err := writeTree(st, f)
+	if err != nil {
+		return "", err
+	}
+	h, err := writeCommit(st, th, []plumbing.Hash{plumbing.NewHash(parent)}, author, committer, msg)
+	return h.String(), err
+}
