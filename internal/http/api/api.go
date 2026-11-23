@@ -16,6 +16,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
+	"github.com/0funct0ry/clawhammer/internal/service/explore"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	"github.com/0funct0ry/clawhammer/internal/service/org"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
@@ -36,6 +37,7 @@ type Deps struct {
 	Repos           *repo.Service
 	Orgs            *org.Service
 	Issues          *issue.Service
+	Explore         *explore.Service
 	Pulls           *pull.Service
 	Reviews         *review.Service
 	Protect         *protect.Service
@@ -162,11 +164,16 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/issue-templates", d.issueTemplates)
 	g.GET("/search/issues", d.optionalAuth(), d.searchIssues)
 	g.GET("/search/pulls", d.optionalAuth(), d.searchPulls)
+	g.GET("/search/milestones", d.optionalAuth(), d.searchMilestones)
+	g.GET("/explore/repos", d.optionalAuth(), d.exploreRepos)
+	g.GET("/explore/users", d.optionalAuth(), d.exploreUsers)
+	g.GET("/explore/orgs", d.optionalAuth(), d.exploreOrgs)
 	r.GET("/:owner/:repo/raw/*rest", d.requireSetup(), d.optionalAuth(), d.raw)
 
 	a := g.Group("", d.requireAuth())
 	a.POST("/auth/sign-out", d.signOut)
 	a.GET("/user", d.currentUser)
+	a.GET("/feed", d.feed)
 	a.PATCH("/user", d.updateUser)
 	a.PUT("/user/password", d.changePassword)
 	a.POST("/repos", d.createRepo)

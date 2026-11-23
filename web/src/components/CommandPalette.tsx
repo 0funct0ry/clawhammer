@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Kbd } from "./Kbd";
 
-export interface Command { id: string; group: string; label: string; hint?: string; run: () => void }
+export interface Command { id: string; group: string; label: string; hint?: string; run: () => void; /** Always shown (not filtered by the typed text), e.g. server-side search results. */ always?: boolean }
 
 /**
  * ⌘K palette (mockup `.pal`): grouped results (Go, Jump, Action), substring
  * filter, ↑/↓ to move, Enter to run, Esc or backdrop click to close.
  */
-export function CommandPalette({ open, commands, onClose, placeholder = "Type a command, a Repository, an Issue number…" }: { open: boolean; commands: Command[]; onClose: () => void; placeholder?: string }) {
+export function CommandPalette({ open, commands, onClose, placeholder = "Type a command, a Repository, an Issue number…", onQuery }: { open: boolean; commands: Command[]; onClose: () => void; placeholder?: string; onQuery?: (q: string) => void }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { onQuery?.(q); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (open) { setQ(""); setSel(0); setTimeout(() => input.current?.focus(), 0); } }, [open]);
-  const shown = useMemo(() => commands.filter((c) => c.label.toLowerCase().includes(q.toLowerCase())), [commands, q]);
+  const shown = useMemo(() => commands.filter((c) => c.always || c.label.toLowerCase().includes(q.toLowerCase())), [commands, q]);
   if (!open) return null;
   const run = (c?: Command) => { onClose(); c?.run(); };
   const key = (e: React.KeyboardEvent) => {

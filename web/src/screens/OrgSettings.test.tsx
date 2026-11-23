@@ -15,5 +15,5 @@ it("shows settings to owners", async () => {
 it("hides settings from non-owners", async () => {
   mockFetch({ "GET /api/v1/orgs/acme": { body: info(false) } });
   render(<Router><OrgSettings org="acme" /></Router>);
-  expect(await screen.findByText("404")).toBeInTheDocument();
+  expect(await screen.findByText("Page not found")).toBeInTheDocument();
 });

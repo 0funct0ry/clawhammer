@@ -6,6 +6,11 @@ import { AgentsList } from "./screens/AgentsList";
 import { Home } from "./screens/Home";
 import { IssueDetail } from "./screens/IssueDetail";
 import { GlobalIssues } from "./screens/GlobalIssues";
+import { Explore } from "./screens/Explore";
+import { GlobalMilestones } from "./screens/GlobalMilestones";
+import { NewMigrate } from "./screens/NewMigrate";
+import { NewOrg } from "./screens/NewOrg";
+import { NewRepo } from "./screens/NewRepo";
 import { GlobalPulls } from "./screens/GlobalPulls";
 import { IssueList } from "./screens/IssueList";
 import { Leases } from "./screens/Leases";
@@ -48,6 +53,14 @@ export const routes: Route[] = [
   { pattern: "/admin/:section", render: (p) => <Admin section={p.section} /> },
   { pattern: "/issues", render: () => <GlobalIssues /> },
   { pattern: "/pulls", render: () => <GlobalPulls /> },
+  { pattern: "/milestones", render: () => <GlobalMilestones /> },
+  { pattern: "/explore", render: () => <Explore kind="repos" /> },
+  { pattern: "/explore/repos", render: () => <Explore kind="repos" /> },
+  { pattern: "/explore/users", render: () => <Explore kind="users" /> },
+  { pattern: "/explore/orgs", render: () => <Explore kind="orgs" /> },
+  { pattern: "/new/repo", render: () => <NewRepo /> },
+  { pattern: "/new/org", render: () => <NewOrg /> },
+  { pattern: "/new/migrate", render: () => <NewMigrate /> },
   { pattern: "/runs", render: () => <RunList /> },
   { pattern: "/agents", render: () => <AgentsList /> },
   { pattern: "/leases", render: () => <Leases /> },

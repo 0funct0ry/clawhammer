@@ -51,5 +51,5 @@ it("posts a comment through the Issue endpoint", async () => {
 it("shows 404 for a missing Pull Request", async () => {
   mockFetch(routes({ [`GET ${api}/pulls/1`]: { status: 404, body: { rule: "pull.not_found", title: "Not found" } } }));
   render(<Router><PullDetail owner="bob" repo="atlas-api" n={1} /></Router>);
-  expect(await screen.findByText("404")).toBeInTheDocument();
+  expect(await screen.findByText("Page not found")).toBeInTheDocument();
 });

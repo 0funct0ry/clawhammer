@@ -5,30 +5,26 @@ import { toggleAgents, useShowAgents } from "../lib/agentFeatures";
 import { api } from "../lib/api";
 import { encodePath, repoApi, type RefDoc } from "../lib/browse";
 import { useUser } from "../lib/session";
+import { useJump } from "../lib/useJump";
 import { useTheme } from "../lib/useTheme";
 import { useNavigate, usePath } from "../router/hooks";
 import { reloadOrgs } from "../lib/myOrgs";
 import { NewOrgDialog } from "./NewOrgDialog";
+import { Footer } from "../components/layout/Footer";
+import { repoOf } from "../lib/repoOf";
 import { NewRepoDialog } from "./NewRepoDialog";
-import { Rail } from "./Rail";
 import { ShortcutSheet } from "./ShortcutSheet";
 import { TopBar } from "./TopBar";
 import { useKeyboard } from "./useKeyboard";
 
 type Mode = "palette" | "files" | "refs" | null;
-const TOP = new Set(["settings", "admin", "issues", "pulls", "runs", "agents", "leases", "setup", "sign-in", "register", "-"]);
-
-/** `{owner, repo}` when the path is inside a Repository (`/{owner}/{repo}/…`), else null. */
-export function repoOf(path: string): { owner: string; repo: string } | null {
-  const s = path.split("/").filter(Boolean);
-  return s.length >= 2 && !TOP.has(s[0]) && s[1] !== "-" ? { owner: s[0], repo: s[1] } : null;
-}
+export { repoOf };
 const GO: Record<string, [string, boolean?]> = {
-  h: ["/"], i: ["/issues"], p: ["/pulls"], r: ["/runs"], a: ["/agents", true], l: ["/leases", true],
+  h: ["/"], i: ["/issues"], p: ["/pulls"], m: ["/milestones"], e: ["/explore/repos"], r: ["/runs"], a: ["/agents", true], l: ["/leases", true],
 };
 
 /**
- * The mockup's `.app` frame: top bar, rail, routed `<main id="main">`, and the
+ * The mockup's `.app` frame: top bar, routed `<main id="main">`, and the
  * overlays (palette, file finder, ref switcher, shortcut sheet, New Repository,
  * toast). Owns the keyboard map.
  */
@@ -42,6 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [help, setHelp] = useState(false);
   const [create, setCreate] = useState(false);
   const [createOrg, setCreateOrg] = useState(false);
+  const [pq, setPq] = useState("");
   const [dyn, setDyn] = useState<Command[] | null>(null);
   const ctx = repoOf(path);
   // The file finder and ref switcher read the real Repository you are inside.
@@ -64,33 +61,36 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useKeyboard({ palette: () => setMode("palette"), help: () => setHelp(true), close, go, fileFinder: () => setMode("files"), refSwitcher: () => setMode("refs") }, path);
 
+  const jump = useJump(pq, mode === "palette", navigate);
   const commands = useMemo<Command[]>(() => {
     if (mode === "files" || mode === "refs") return dyn ?? [];
     const all: (Command & { agent?: boolean })[] = [
-      { id: "h", group: "Go", label: "Home", hint: "g h", run: () => navigate("/") },
-      { id: "i", group: "Go", label: "Issues", hint: "g i", run: () => navigate("/issues") },
-      { id: "p", group: "Go", label: "Pull Requests", hint: "g p", run: () => navigate("/pulls") },
-      { id: "r", group: "Go", label: "Runs", hint: "g r", run: () => navigate("/runs") },
-      ...(ctx ? [{ id: "c", group: "Go", label: `Code: ${ctx.owner}/${ctx.repo}`, hint: "g c", run: () => navigate(`/${ctx.owner}/${ctx.repo}`) },
-        { id: "hist", group: "Go", label: `History: ${ctx.owner}/${ctx.repo}`, run: () => navigate(`/${ctx.owner}/${ctx.repo}/commits`) }] : []),
-      { id: "a", group: "Go", label: "Agents", hint: "g a", agent: true, run: () => navigate("/agents") },
-      { id: "l", group: "Go", label: "Leases", hint: "g l", agent: true, run: () => navigate("/leases") },
-      ...(user?.is_site_admin ? [{ id: "adm", group: "Go", label: "Site administration", run: () => navigate("/admin") }] : []),
-      { id: "theme", group: "Action", label: "Toggle theme", run: toggleTheme },
-      ...(import.meta.env.DEV ? [{ id: "agents", group: "Action", label: "Toggle agent features (demo)", run: toggleAgents }] : []),
-      { id: "org", group: "Action", label: "New Organization", run: () => setCreateOrg(true) },
-      { id: "repo", group: "Action", label: "New Repository", run: () => setCreate(true) },
-      { id: "keys", group: "Action", label: "Show keyboard shortcuts", hint: "?", run: () => setHelp(true) },
+      { id: "h", group: "Go to", label: "Home", hint: "g h", run: () => navigate("/") },
+      { id: "i", group: "Go to", label: "Issues", hint: "g i", run: () => navigate("/issues") },
+      { id: "p", group: "Go to", label: "Pull Requests", hint: "g p", run: () => navigate("/pulls") },
+      { id: "m", group: "Go to", label: "Milestones", hint: "g m", run: () => navigate("/milestones") },
+      { id: "e", group: "Go to", label: "Explore", hint: "g e", run: () => navigate("/explore/repos") },
+      { id: "r", group: "Go to", label: "Runs", hint: "g r", run: () => navigate("/runs") },
+      ...(ctx ? [{ id: "c", group: "Go to", label: `Code: ${ctx.owner}/${ctx.repo}`, hint: "g c", run: () => navigate(`/${ctx.owner}/${ctx.repo}`) },
+        { id: "hist", group: "Go to", label: `History: ${ctx.owner}/${ctx.repo}`, run: () => navigate(`/${ctx.owner}/${ctx.repo}/commits`) }] : []),
+      ...(user?.is_site_admin ? [{ id: "adm", group: "Go to", label: "Site administration", run: () => navigate("/admin") }] : []),
+      { id: "a", group: "Agents", label: "Agents", hint: "g a", agent: true, run: () => navigate("/agents") },
+      { id: "l", group: "Agents", label: "Leases", hint: "g l", agent: true, run: () => navigate("/leases") },
+      { id: "theme", group: "Actions", label: "Toggle theme", run: toggleTheme },
+      ...(import.meta.env.DEV ? [{ id: "agents", group: "Actions", label: "Toggle agent features (demo)", run: toggleAgents }] : []),
+      { id: "org", group: "Actions", label: "New Organization", run: () => setCreateOrg(true) },
+      { id: "repo", group: "Actions", label: "New Repository", run: () => setCreate(true) },
+      { id: "newrepo", group: "Actions", label: "New Repository (full page)", run: () => navigate("/new/repo") },
+      { id: "keys", group: "Actions", label: "Show keyboard shortcuts", hint: "?", run: () => setHelp(true) },
     ];
-    return all.filter((c) => !c.agent || agents);
-  }, [mode, agents, navigate, toggleTheme, dyn, ctx?.owner, ctx?.repo, user?.is_site_admin]); // eslint-disable-line react-hooks/exhaustive-deps
+    return [...all.filter((c) => !c.agent || agents), ...jump];
+  }, [mode, jump, agents, navigate, toggleTheme, dyn, ctx?.owner, ctx?.repo, user?.is_site_admin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="app">
-      <TopBar onPalette={() => setMode("palette")} onNewRepo={() => setCreate(true)} onNewOrg={() => setCreateOrg(true)} onTheme={toggleTheme} />
-      <Rail />
-      <main id="main">{children}</main>
-      <CommandPalette open={mode !== null} commands={commands} onClose={() => setMode(null)} placeholder={mode === "files" ? "Find a file…" : mode === "refs" ? "Switch branch or tag…" : undefined} />
+      <TopBar onPalette={() => setMode("palette")} onTheme={toggleTheme} />
+      <main id="main">{children}<Footer /></main>
+      <CommandPalette open={mode !== null} commands={commands} onQuery={setPq} onClose={() => setMode(null)} placeholder={mode === "files" ? "Find a file…" : mode === "refs" ? "Switch branch or tag…" : undefined} />
       <ShortcutSheet open={help} onClose={() => setHelp(false)} />
       <NewRepoDialog open={create} onClose={() => setCreate(false)} />
       <NewOrgDialog open={createOrg} onClose={() => setCreateOrg(false)} onCreated={() => void reloadOrgs()} />

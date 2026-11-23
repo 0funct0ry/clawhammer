@@ -47,5 +47,5 @@ it("posts a comment and closes the Issue", async () => {
 it("renders the 404 page for a missing Issue", async () => {
   mockFetch(routes({ "GET /api/v1/repos/bob/atlas-api/issues/1": { status: 404, body: { rule: "issue.not_found", detail: "issue not found" } } }));
   render(<Router><IssueDetail owner="bob" repo="atlas-api" n={1} /></Router>);
-  expect(await screen.findByText("This page does not exist.")).toBeInTheDocument();
+  expect(await screen.findByText(/The page does not exist/)).toBeInTheDocument();
 });

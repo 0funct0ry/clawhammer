@@ -14,7 +14,7 @@ beforeEach(() => { signInAs(); setShowAgents(true); window.history.pushState(nul
 it("opens the grouped palette with Ctrl+K and navigates to the global lists", async () => {
   mount();
   await userEvent.keyboard("{Control>}k{/Control}");
-  expect(screen.getByText("Go")).toHaveClass("grp");
+  expect(screen.getByText("Go to")).toHaveClass("grp");
   await userEvent.type(screen.getByLabelText("Command"), "pull requests{Enter}");
   expect(screen.getByTestId("p")).toHaveTextContent("/pulls");
 });
@@ -39,28 +39,25 @@ it("j/k outline rows", async () => {
   expect(screen.getByText("row one")).toHaveClass("sel");
 });
 
-it("the top-bar agent toggle removes Agents and Leases from the rail", async () => {
+it("the top-bar agent toggle removes Agents from the top bar", async () => {
   mount();
-  const rail = screen.getByRole("navigation", { name: "Primary" });
-  expect(rail).toHaveTextContent("Agents");
+  const nav = screen.getByRole("navigation", { name: "Primary" });
+  expect(nav).toHaveTextContent("Agents");
   await userEvent.click(screen.getByRole("button", { name: /toggle agent features/ }));
-  expect(rail).not.toHaveTextContent("Leases");
+  expect(nav).not.toHaveTextContent("Agents");
   expect(screen.getByRole("status")).toHaveTextContent(/Agent features off/);
   await act(async () => { setShowAgents(true); });
 });
 
-it("rail has only real global entries: no fake Repositories, Teams, counts or footer", () => {
+it("has no left rail: only the top bar navigation", () => {
   mount();
-  const rail = screen.getByRole("navigation", { name: "Primary" });
-  for (const t of ["Home", "Issues", "Pull Requests", "Agents"]) expect(rail).toHaveTextContent(t);
-  for (const t of ["atlas-api", "orbit-web", "backend", "embedded Runner"]) expect(rail).not.toHaveTextContent(t);
-  expect(rail.querySelector(".n, .live")).toBeNull();
+  expect(document.querySelector(".rail")).toBeNull();
+  expect(screen.getAllByRole("navigation")).toHaveLength(1);
 });
 
-it("New Organization from the + menu opens its own dialog", async () => {
+it("New Organization from the + menu opens the full page", async () => {
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Create" }));
   await userEvent.click(screen.getByRole("menuitem", { name: "New Organization" }));
-  expect(screen.getByRole("dialog", { name: "New Organization" })).toBeInTheDocument();
-  expect(screen.queryByRole("dialog", { name: "New Repository" })).toBeNull();
+  expect(screen.getByTestId("p")).toHaveTextContent("/new/org");
 });

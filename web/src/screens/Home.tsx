@@ -1,20 +1,69 @@
+import { useState } from "react";
+import { HeaderBand } from "../components/layout/HeaderBand";
+import { PageContainer } from "../components/layout/PageContainer";
+import { Avatar } from "../components/ui/Avatar";
+import { Segmented } from "../components/ui/Segmented";
+import { useShowAgents } from "../lib/agentFeatures";
 import { greeting } from "../lib/greeting";
+import type { IssuePage } from "../lib/issues";
 import { useUser } from "../lib/session";
-import { AssignedIssues } from "../parts/AssignedIssues";
-import { MyPulls } from "../parts/MyPulls";
+import { useApiGet } from "../lib/useApiGet";
+import { ActivityFeed } from "../parts/ActivityFeed";
+import { ContextSwitcher } from "../parts/ContextSwitcher";
+import { Kpi } from "../parts/Kpi";
+import { OrgList } from "../parts/OrgList";
+import { RepoList } from "../parts/RepoList";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Card } from "../components/ui/Card";
+import { CardContent } from "../components/ui/CardContent";
+import { CardHeader } from "../components/ui/CardHeader";
+import { CardTitle } from "../components/ui/CardTitle";
 
-/** Home: greeting, your open Pull Requests and the Issues assigned to you, both from the search API. Agent and Run panels arrive with their back ends. */
+/**
+ * Dashboard (`/`): header band with greeting and KPIs (review requested, assigned Issues, Run pass rate and active Agents*),
+ * a context switcher (you or an Organization), the activity feed on the left, and Repositories, Organizations and Agent
+ * cards* on the right. Run and Agent figures stay empty states until Runs (M13) and Agents (M20) exist.
+ */
 export function Home() {
   const user = useUser();
+  const [agents] = useShowAgents();
+  const [context, setContext] = useState("me");
+  const [view, setView] = useState("all");
   const g = greeting();
+  const review = useApiGet<IssuePage>(`/search/pulls?q=${encodeURIComponent("is:open review-requested:@me")}&limit=1`);
+  const assigned = useApiGet<IssuePage>(`/search/issues?q=${encodeURIComponent("is:open assignee:@me")}&limit=1`);
+  const name = user?.display_name ?? "there";
   return (
-    <div className="page">
-      <h1 className="h1">{g.hello}, {user?.display_name.split(" ")[0] ?? "there"}</h1>
-      <p className="sub">{g.date}. Your open Pull Requests and assigned Issues are below.</p>
-      <div className="grid2" style={{ marginTop: 18 }}>
-        <MyPulls title="My PRs" />
-        <AssignedIssues title="Assigned to you" />
-      </div>
-    </div>
+    <>
+      <HeaderBand leading={<Avatar name={name} size="lg" />} title={`${g.hello}, ${name.split(" ")[0]}`} description={`${g.date}.`}>
+        <div className="flex flex-wrap gap-3">
+          <Kpi label="Review requested" value={review.data?.open_count} />
+          <Kpi label="Assigned Issues" value={assigned.data?.open_count} />
+          <Kpi label="Runs passing (7d)" value="–" />
+          {agents && <Kpi label="Active Agents" value={0} />}
+        </div>
+      </HeaderBand>
+      <PageContainer>
+        <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
+          <div className="grid gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <ContextSwitcher value={context} onChange={setContext} />
+              <Segmented label="Activity filter" options={[{ value: "all", label: "All activity" }, { value: "mine", label: "Mine" }]} value={view} onChange={setView} />
+            </div>
+            {agents && (
+              <Card><CardHeader><CardTitle>Plans awaiting your decision</CardTitle></CardHeader><CardContent><EmptyState icon="bot" title="No Plans awaiting a decision" /></CardContent></Card>
+            )}
+            <ActivityFeed context={context} mine={view === "mine"} me={user?.username ?? ""} />
+          </div>
+          <div className="grid gap-4">
+            <RepoList owner={context === "me" ? undefined : context} />
+            <OrgList />
+            {agents && (
+              <Card><CardHeader><CardTitle>Agent activity</CardTitle></CardHeader><CardContent><EmptyState icon="bot" title="No Agent activity yet" /></CardContent></Card>
+            )}
+          </div>
+        </div>
+      </PageContainer>
+    </>
   );
 }

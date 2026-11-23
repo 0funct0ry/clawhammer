@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Button } from "../components/Button";
+import { Button } from "../components/ui/Button";
 import { FormError } from "../components/FormError";
-import { Input } from "../components/Input";
+import { Input } from "../components/ui/Input";
+import { Field } from "../components/ui/Field";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
 import { setSession, type User } from "../lib/session";
@@ -24,13 +25,13 @@ export function Setup() {
     } catch (x) { setErr(errorText(x)); } finally { setBusy(false); }
   };
   return (
-    <AuthCard title="Set up clawhammer" subtitle="Create the first administrator. This page disappears once setup is done." onSubmit={submit}>
-      <div className="field"><label htmlFor="su-u">Username</label><Input id="su-u" value={f.username} onChange={set("username")} autoComplete="username" required /></div>
-      <div className="field"><label htmlFor="su-e">Email</label><Input id="su-e" type="email" value={f.email} onChange={set("email")} autoComplete="email" required /></div>
-      <div className="field"><label htmlFor="su-p">Password</label><Input id="su-p" type="password" value={f.password} onChange={set("password")} autoComplete="new-password" required /></div>
-      <div className="field"><label htmlFor="su-url">Public URL</label><Input id="su-url" value={f.url} onChange={set("url")} /><p className="hint">Used in links and clone URLs.</p></div>
+    <AuthCard title="Set up clawhammer" badge="Step 1 of 1" subtitle="Create the first administrator. This page disappears once setup is done." onSubmit={submit}>
+      <Field label="Username"><Input value={f.username} onChange={set("username")} autoComplete="username" required /></Field>
+      <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} autoComplete="email" required /></Field>
+      <Field label="Password"><Input type="password" value={f.password} onChange={set("password")} autoComplete="new-password" required /></Field>
+      <Field label="Public URL" help="Used in links and clone URLs."><Input value={f.url} onChange={set("url")} /></Field>
       <FormError message={err} />
-      <Button variant="pri" className="block" type="submit" disabled={busy}>Finish setup</Button>
+      <Button className="w-full" type="submit" disabled={busy}>Finish setup</Button>
     </AuthCard>
   );
 }

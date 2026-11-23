@@ -25,6 +25,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
+	"github.com/0funct0ry/clawhammer/internal/service/explore"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	"github.com/0funct0ry/clawhammer/internal/service/org"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
@@ -60,7 +61,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	reviews.Protect = protection
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Sigs: sigs, Orgs: org.New(st), Browse: br, Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
+		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,

@@ -141,7 +141,7 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, p CreatePara
 				return err
 			}
 		}
-		return nil
+		return q.InsertEvent(ctx, "repo.created", r.OwnerID, r.ID, actor.ID, map[string]any{}, now)
 	}); err != nil {
 		return nil, err
 	}

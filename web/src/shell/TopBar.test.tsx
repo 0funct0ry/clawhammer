@@ -1,54 +1,69 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { setShowAgents } from "../lib/agentFeatures";
 import { Router } from "../router/Router";
 import { TopBar } from "./TopBar";
 import { signInAs } from "../test-utils/session";
 
-beforeEach(() => { signInAs(); });
+const mount = () => render(<Router><TopBar onPalette={() => {}} onTheme={() => {}} /></Router>);
+beforeEach(() => { signInAs(); setShowAgents(false); window.history.pushState(null, "", "/"); });
 
-it("has the mockup controls and the account switcher", async () => {
+it("has the navigation links, the search box and no bell", async () => {
   const pal = vi.fn();
-  render(<Router><TopBar onPalette={pal} onNewRepo={() => {}} onNewOrg={() => {}} onTheme={() => {}} /></Router>);
-  for (const n of ["Create", "Toggle theme", "Demo: toggle agent features (off means absent)"]) expect(screen.getByRole("button", { name: n })).toHaveClass("ib");
-  // The bell stays hidden until Notifications exist (M16).
+  render(<Router><TopBar onPalette={pal} onTheme={() => {}} /></Router>);
+  const nav = screen.getByRole("navigation", { name: "Primary" });
+  for (const t of ["Issues", "Pull Requests", "Milestones", "Explore"]) expect(nav).toHaveTextContent(t);
+  expect(nav).not.toHaveTextContent("Agents");
   expect(screen.queryByRole("button", { name: "Notifications" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Search or jump to" }));
   expect(pal).toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "Switch account or Organization" }));
-  expect(screen.getByRole("menuitem", { name: /Daniel Brooks/ })).toBeInTheDocument();
+});
+
+it("shows Agents when agent features are on", () => {
+  setShowAgents(true);
+  mount();
+  expect(screen.getByRole("navigation", { name: "Primary" })).toHaveTextContent("Agents");
+});
+
+it("the + menu: New Repository and New Organization; no migration; Issue entry only inside a Repository", async () => {
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Create" }));
+  expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["New Repository", "New Organization"]);
+  await userEvent.click(screen.getByRole("menuitem", { name: "New Organization" }));
+  expect(window.location.pathname).toBe("/new/org");
+});
+
+it("the + menu offers New Issue for the current Repository", async () => {
+  window.history.pushState(null, "", "/acme/demo");
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Create" }));
+  expect(screen.getByRole("menuitem", { name: "New Issue in demo" })).toBeInTheDocument();
+});
+
+it("menus open with the keyboard and close on Escape", async () => {
+  mount();
+  screen.getByRole("button", { name: "Create" }).focus();
+  await userEvent.keyboard("{ArrowDown}");
+  expect(screen.getByRole("menu", { name: "Create" })).toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("menu")).toBeNull();
+});
+
+it("avatar menu shows Settings, Site administration only for admins, theme, shortcuts and sign out", async () => {
+  const { unmount } = mount();
+  await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+  expect(screen.getByText(/@daniel · site admin/)).toBeInTheDocument();
+  for (const n of ["Your profile", "Settings", "Site administration", "Toggle theme", "Keyboard shortcuts", "Sign out"]) expect(screen.getByRole("menuitem", { name: new RegExp(n) })).toBeInTheDocument();
+  unmount();
+  signInAs({ username: "bob", display_name: "Bob Stone", is_site_admin: false });
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+  expect(screen.queryByRole("menuitem", { name: "Site administration" })).toBeNull();
 });
 
 it("the demo agent toggle exists only in dev builds", () => {
   vi.stubEnv("DEV", false);
-  render(<Router><TopBar onPalette={() => {}} onNewRepo={() => {}} onNewOrg={() => {}} onTheme={() => {}} /></Router>);
+  mount();
   expect(screen.queryByRole("button", { name: /toggle agent features/ })).toBeNull();
   vi.unstubAllEnvs();
-});
-
-it("the + button is a dropdown with New Organization and New Repository", async () => {
-  const org = vi.fn();
-  const repo = vi.fn();
-  render(<Router><TopBar onPalette={() => {}} onNewRepo={repo} onNewOrg={org} onTheme={() => {}} /></Router>);
-  await userEvent.click(screen.getByRole("button", { name: "Create" }));
-  const items = screen.getAllByRole("menuitem").map((e) => e.textContent);
-  expect(items).toEqual(["New Organization", "New Repository"]);
-  await userEvent.click(screen.getByRole("menuitem", { name: "New Organization" }));
-  expect(org).toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "Create" }));
-  await userEvent.click(screen.getByRole("menuitem", { name: "New Repository" }));
-  expect(repo).toHaveBeenCalled();
-});
-
-it("account menu shows the real user, Settings, admin entry only for admins, and signs out", async () => {
-  const { unmount } = render(<Router><TopBar onPalette={() => {}} onNewRepo={() => {}} onNewOrg={() => {}} onTheme={() => {}} /></Router>);
-  await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
-  expect(screen.getByText("@daniel · site admin")).toBeInTheDocument();
-  expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
-  expect(screen.getByRole("menuitem", { name: "Site administration" })).toBeInTheDocument();
-  unmount();
-  signInAs({ username: "bob", display_name: "Bob Stone", is_site_admin: false });
-  render(<Router><TopBar onPalette={() => {}} onNewRepo={() => {}} onNewOrg={() => {}} onTheme={() => {}} /></Router>);
-  await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
-  expect(screen.queryByRole("menuitem", { name: "Site administration" })).toBeNull();
-  expect(screen.getByText("@bob")).toBeInTheDocument();
 });

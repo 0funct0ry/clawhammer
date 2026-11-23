@@ -9,5 +9,5 @@ it("lists Issues across Repositories with their repo name", async () => {
   render(<Router><GlobalIssues /></Router>);
   expect(await screen.findByText("Cross repo")).toBeInTheDocument();
   expect(screen.getByText(/bob\/atlas-api #4/)).toBeInTheDocument();
-  expect(screen.getByLabelText("Filter Issues")).toHaveValue("is:open assignee:@me");
+  expect(screen.getByRole("button", { name: "Assigned to you" })).toHaveAttribute("aria-current", "true");
 });

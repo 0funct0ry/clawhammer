@@ -17,7 +17,7 @@ it("renders a real user's profile with an empty Repository list", async () => {
 it("shows 404 for an unknown user", async () => {
   mockFetch({});
   render(<Router><UserProfile username="nobody" /></Router>);
-  expect(await screen.findByText("404")).toBeInTheDocument();
+  expect(await screen.findByText("Page not found")).toBeInTheDocument();
 });
 
 it("lists the user's Repositories", async () => {

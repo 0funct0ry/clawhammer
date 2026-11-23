@@ -9,6 +9,9 @@ export interface Repo {
   visibility: "public" | "internal" | "private";
   default_branch: string;
   is_archived: boolean;
+  /** Set by the server once forks and mirrors exist (M18); absent means a source Repository. */
+  is_fork?: boolean;
+  is_mirror?: boolean;
   empty: boolean;
   size_bytes: number;
   pushed_at: string | null;

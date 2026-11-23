@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Button } from "../components/Button";
+import { Button } from "../components/ui/Button";
 import { FormError } from "../components/FormError";
-import { Input } from "../components/Input";
+import { Input } from "../components/ui/Input";
+import { Field } from "../components/ui/Field";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
 import { setSession, type User } from "../lib/session";
@@ -28,11 +29,11 @@ export function Register() {
   return (
     <AuthCard title="Create your account" subtitle={invite ? "You were invited to join this instance." : "Choose a username, it becomes your personal account."} onSubmit={submit}
       footer={<>Already have an account? <Link to="/sign-in">Sign in</Link></>}>
-      <div className="field"><label htmlFor="rg-u">Username</label><Input id="rg-u" value={f.username} onChange={set("username")} autoComplete="username" required /></div>
-      <div className="field"><label htmlFor="rg-e">Email</label><Input id="rg-e" type="email" value={f.email} onChange={set("email")} autoComplete="email" required /></div>
-      <div className="field"><label htmlFor="rg-p">Password</label><Input id="rg-p" type="password" value={f.password} onChange={set("password")} autoComplete="new-password" required /></div>
+      <Field label="Username"><Input value={f.username} onChange={set("username")} autoComplete="username" required /></Field>
+      <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} autoComplete="email" required /></Field>
+      <Field label="Password"><Input type="password" value={f.password} onChange={set("password")} autoComplete="new-password" required /></Field>
       <FormError message={err} />
-      <Button variant="pri" className="block" type="submit" disabled={busy}>Create account</Button>
+      <Button className="w-full" type="submit" disabled={busy}>Create account</Button>
     </AuthCard>
   );
 }

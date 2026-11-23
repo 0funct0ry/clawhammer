@@ -8,8 +8,8 @@ import { signInAs } from "./test-utils/session";
 const b = "/acme/demo";
 // [path, text the screen shows with no data behind it: a real empty state or a static layout]
 const pages: [string, string][] = [
-  ["/", "My PRs"], ["/setup", "Set up clawhammer"], ["/sign-in", "Sign in"],
-  ["/issues", "j / k to move, o to open"], ["/pulls", "j / k to move, o to open"], ["/runs", "No Runs yet"], [`${b}/runs`, "No Runs yet"], [`${b}/runs/318`, "No Runs yet"],
+  ["/", "Activity"], ["/setup", "Set up clawhammer"], ["/sign-in", "Sign in"],
+  ["/issues", "Assigned to you"], ["/pulls", "Review requested"], ["/milestones", "Milestones"], ["/explore/repos", "Explore"], ["/explore/users", "Explore"], ["/new/repo", "Create a new Repository"], ["/new/org", "Create a new Organization"], ["/new/migrate", "Migrate a Repository"], ["/runs", "No Runs yet"], [`${b}/runs`, "No Runs yet"], [`${b}/runs/318`, "No Runs yet"],
   [`${b}/releases`, "No Releases yet"], [`${b}/settings`, "Danger zone"], [`${b}/settings/access`, "Deploy keys"],
   [`${b}/settings/protection`, "Protection rules"], [`${b}/settings/pipelines`, "No Secrets or Variables yet"], [`${b}/settings/mirrors`, "No Mirrors yet"],
   [`${b}/settings/webhooks`, "No Webhooks yet"], ["/admin", "Site administration"], ["/admin/organizations", "Nothing to show yet"],
@@ -39,7 +39,7 @@ describe("with agent features off", () => {
   it.each(agentPages)("%s is absent (404)", (p) => {
     setShowAgents(false);
     const { unmount } = visit(p);
-    expect(screen.getByText("404")).toBeInTheDocument();
+    expect(screen.getByText("Page not found")).toBeInTheDocument();
     expect(screen.getByText(/absent rather than disabled/)).toBeInTheDocument();
     unmount();
     setShowAgents(true);
@@ -56,7 +56,7 @@ describe("with agent features off", () => {
 
 it("unknown paths show 404 inside the shell", () => {
   visit("/acme/demo/nothing/at/all");
-  expect(screen.getByText("404")).toBeInTheDocument();
+  expect(screen.getByText("Page not found")).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
 });
 
@@ -88,7 +88,7 @@ describe("no mock data on real pages", () => {
   it("an unknown Repository under any owner, even northwind, is the 404 page", async () => {
     mockFetch({ "GET /api/v1/repos/northwind/atlas-api": { status: 404, body: { title: "not found" } } });
     visit("/northwind/atlas-api");
-    expect(await screen.findByText("404")).toBeInTheDocument();
+    expect(await screen.findByText("Page not found")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/atlas-api\/|Core HTTP API/);
   });
 

@@ -23,5 +23,5 @@ it("lists members and lets owners add one", async () => {
 it("shows 404 for a Team you cannot see", async () => {
   mockFetch({ "GET /api/v1/orgs/acme": { body: { ...info, can_manage: false } }, "GET /api/v1/orgs/acme/teams/backend": { status: 404, body: { rule: "org.not_found" } } });
   render(<Router><TeamPage org="acme" team="backend" /></Router>);
-  expect(await screen.findByText("404")).toBeInTheDocument();
+  expect(await screen.findByText("Page not found")).toBeInTheDocument();
 });

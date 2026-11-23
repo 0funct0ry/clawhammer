@@ -18,5 +18,5 @@ it("renders an Organization page for an org slug", async () => {
 it("shows 404 for an unknown slug", async () => {
   mockFetch({ "GET /api/v1/owners/nope": { status: 404, body: { rule: "org.not_found" } } });
   render(<Router><OwnerPage owner="nope" /></Router>);
-  expect(await screen.findByText("404")).toBeInTheDocument();
+  expect(await screen.findByText("Page not found")).toBeInTheDocument();
 });
