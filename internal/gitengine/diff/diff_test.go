@@ -1,6 +1,7 @@
 package diff
 
 import (
+	"encoding/json"
 	"math/rand"
 	"os"
 	"os/exec"
@@ -89,5 +90,23 @@ func TestGoldenAgainstGit(t *testing.T) {
 		if got != want {
 			t.Fatalf("case %d:\n got:\n%s\nwant:\n%s", i, got, want)
 		}
+	}
+}
+
+func TestKindJSON(t *testing.T) {
+	b, err := json.Marshal([]Line{{Kind: Add, New: 43, Text: "package main"}, {Kind: Del}, {Kind: Context}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `[{"kind":"+","new":43,"text":"package main"},{"kind":"-","text":""},{"kind":" ","text":""}]`; string(b) != want {
+		t.Fatalf("got %s", b)
+	}
+	var back []Line
+	if err := json.Unmarshal(b, &back); err != nil || back[0].Kind != Add || back[1].Kind != Del || back[2].Kind != Context {
+		t.Fatal(back, err)
+	}
+	var k Kind
+	if err := json.Unmarshal([]byte(`"x"`), &k); err == nil {
+		t.Fatal("accepted invalid kind")
 	}
 }

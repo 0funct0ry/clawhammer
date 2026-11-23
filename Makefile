@@ -82,6 +82,8 @@ fmt:
 
 ## lint: Run linter
 lint:
+	@echo "Running web linter (no mock imports in shipped screens)..."
+	@cd web && pnpm lint
 	@echo "Running linter..."
 	@if command -v $(GOLINT) >/dev/null 2>&1; then \
 		$(GOLINT) run; \

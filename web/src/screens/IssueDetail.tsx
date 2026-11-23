@@ -17,14 +17,13 @@ import { useKey } from "../lib/useKey";
 import { useUser } from "../lib/session";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
-import { IssueDetailMock } from "./IssueDetailMock";
 import { NotFound } from "./NotFound";
 import { RepoGate } from "./RepoGate";
 
 /** Issue page: title and state, body, timeline (comments plus label/assignee/close events), reactions, composer with Close/Reopen, and the sidebar. Keys: `e` edit title, `r` reply, ⌘Enter submit. */
 export function IssueDetail({ owner, repo, n }: { owner: string; repo: string; n: number }) {
   return (
-    <RepoGate owner={owner} repo={repo} mock={<IssueDetailMock owner={owner} repo={repo} n={n} />}>
+    <RepoGate owner={owner} repo={repo}>
       {(d) => <DetailBody owner={owner} repo={repo} n={n} visibility={d.repo.visibility} />}
     </RepoGate>
   );

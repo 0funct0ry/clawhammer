@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import type { DiffRow } from "../mock/data";
+import type { DiffRow } from "../lib/types";
 import { Chip } from "./Chip";
 
 /** Render `<w>…</w>` markers in mock diff text as word-level highlights. */

@@ -14,13 +14,12 @@ import { useUser } from "../lib/session";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
 import { useNavigate } from "../router/hooks";
-import { IssueListMock } from "./IssueListMock";
 import { RepoGate } from "./RepoGate";
 
-/** Issue list of a Repository: search box (SPEC §9.2 syntax), Labels/Assignee menus, open/closed counts, New Issue (`c`) and keyboard-navigable rows. The demo Organization keeps the mockup list. */
+/** Issue list of a Repository: search box (SPEC §9.2 syntax), Labels/Assignee menus, open/closed counts, New Issue (`c`) and keyboard-navigable rows. */
 export function IssueList({ owner, repo }: { owner: string; repo: string }) {
   return (
-    <RepoGate owner={owner} repo={repo} mock={<IssueListMock owner={owner} repo={repo} />}>
+    <RepoGate owner={owner} repo={repo}>
       {(d) => <ListBody owner={owner} repo={repo} visibility={d.repo.visibility} />}
     </RepoGate>
   );

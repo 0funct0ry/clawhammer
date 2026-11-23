@@ -12,8 +12,9 @@ import { useMyOrgs } from "../lib/myOrgs";
 
 /**
  * Mockup top bar: brand, account/Organization switcher (`.ws`), search that opens
- * the palette, then Create (dropdown: New Organization, New Repository), Notifications, theme toggle, the demo agent-features
- * toggle and the signed-in avatar.
+ * the palette, then Create (dropdown: New Organization, New Repository), theme toggle, the
+ * agent-features demo toggle (dev builds only) and the signed-in avatar. Notifications stay hidden
+ * until they exist (M16).
  */
 export function TopBar({ onPalette, onNewRepo, onNewOrg, onTheme }: { onPalette: () => void; onNewRepo: () => void; onNewOrg: () => void; onTheme: () => void }) {
   const navigate = useNavigate();
@@ -38,9 +39,8 @@ export function TopBar({ onPalette, onNewRepo, onNewOrg, onTheme }: { onPalette:
         { id: "org", icon: <Icon name="org" />, label: "New Organization", onSelect: onNewOrg },
         { id: "repo", icon: <Icon name="repo" />, label: "New Repository", onSelect: onNewRepo },
       ]} />
-      <IconButton label="Notifications" dot onClick={() => navigate("/")}><svg width="16" height="16" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20h4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></IconButton>
       <IconButton label="Toggle theme" onClick={onTheme}><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></IconButton>
-      <IconButton label="Demo: toggle agent features (off means absent)" onClick={toggleAgents}><svg width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="11" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M12 3v4M9 12h.01M15 12h.01" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg></IconButton>
+      {import.meta.env.DEV && <IconButton label="Demo: toggle agent features (off means absent)" onClick={toggleAgents}><svg width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="11" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M12 3v4M9 12h.01M15 12h.01" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg></IconButton>}
       <Menu label="Account menu" triggerClass="ib" trigger={<Avatar who={me} name={user.display_name} />}
         header={<><Avatar who={me} name={user.display_name} size={32} /><div style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{user.display_name}</div><div className="hint">@{me}{user.is_site_admin ? " · site admin" : ""}</div></div></>}
         items={[

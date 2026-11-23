@@ -15,7 +15,10 @@ export interface Repo {
   created_at: string;
 }
 
-export interface RepoResponse { repo: Repo; clone: { http: string; ssh?: string } }
+/** Open totals shown in the Repository header (GET /repos/{o}/{r}). */
+export interface RepoCounts { open_issues: number; open_pulls: number; releases: number }
+
+export interface RepoResponse { repo: Repo; clone: { http: string; ssh?: string }; counts?: RepoCounts }
 
 /** A Personal Access Token as listed by GET /user/tokens (the secret is only returned at creation). */
 export interface Token {

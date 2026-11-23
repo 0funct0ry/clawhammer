@@ -6,13 +6,12 @@ import { ago, repoApi, repoBase, short, type RefDoc } from "../lib/browse";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
 import { Link } from "../router/Link";
-import { RepoBranchesMock } from "./RepoBranchesMock";
 import { RepoGate } from "./RepoGate";
 
 /** Branches (ahead/behind the default branch) or tags (`kind`) of a Repository, each linking to its tree and, for branches, to a compare view. */
 export function RepoBranches({ owner, repo, kind = "branches" }: { owner: string; repo: string; kind?: "branches" | "tags" }) {
   return (
-    <RepoGate owner={owner} repo={repo} mock={<RepoBranchesMock owner={owner} repo={repo} />}>
+    <RepoGate owner={owner} repo={repo}>
       {(d) => <RefsBody owner={owner} repo={repo} kind={kind} def={d.repo.default_branch} visibility={d.repo.visibility} />}
     </RepoGate>
   );

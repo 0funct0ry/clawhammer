@@ -11,20 +11,20 @@ const mount = () => render(<Router><AppShell><Where /><div data-row="" onClick={
 
 beforeEach(() => { signInAs(); setShowAgents(true); window.history.pushState(null, "", "/"); });
 
-it("opens the grouped palette with Ctrl+K and navigates", async () => {
+it("opens the grouped palette with Ctrl+K and navigates to the global lists", async () => {
   mount();
   await userEvent.keyboard("{Control>}k{/Control}");
-  expect(screen.getByText("Jump")).toHaveClass("grp");
+  expect(screen.getByText("Go")).toHaveClass("grp");
   await userEvent.type(screen.getByLabelText("Command"), "pull requests{Enter}");
-  expect(screen.getByTestId("p")).toHaveTextContent("/northwind/atlas-api/pulls");
+  expect(screen.getByTestId("p")).toHaveTextContent("/pulls");
 });
 
 it("supports g-sequences, ? sheet and Esc", async () => {
   mount();
   await userEvent.keyboard("gi");
-  expect(screen.getByTestId("p")).toHaveTextContent("/northwind/atlas-api/issues");
+  expect(screen.getByTestId("p")).toHaveTextContent("/issues");
   await userEvent.keyboard("gr");
-  expect(screen.getByTestId("p")).toHaveTextContent("/northwind/atlas-api/runs");
+  expect(screen.getByTestId("p")).toHaveTextContent("/runs");
   await userEvent.keyboard("?");
   expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
@@ -49,12 +49,12 @@ it("the top-bar agent toggle removes Agents and Leases from the rail", async () 
   await act(async () => { setShowAgents(true); });
 });
 
-it("rail has the mockup sections and footer", () => {
+it("rail has only real global entries: no fake Repositories, Teams, counts or footer", () => {
   mount();
   const rail = screen.getByRole("navigation", { name: "Primary" });
-  for (const t of ["Home", "Repositories", "Issues", "Pull Requests", "Runs", "Releases", "Admin", "atlas-api", "orbit-web", "harbor-cli", "infra", "backend", "platform"]) expect(rail).toHaveTextContent(t);
-  expect(rail).toHaveTextContent(/v1\.0\.0, SQLite, embedded Runner/);
-  expect(rail.querySelector(".n")).toHaveTextContent("14");
+  for (const t of ["Home", "Issues", "Pull Requests", "Agents"]) expect(rail).toHaveTextContent(t);
+  for (const t of ["atlas-api", "orbit-web", "backend", "embedded Runner"]) expect(rail).not.toHaveTextContent(t);
+  expect(rail.querySelector(".n, .live")).toBeNull();
 });
 
 it("New Organization from the + menu opens its own dialog", async () => {

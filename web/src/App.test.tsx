@@ -5,24 +5,18 @@ import { Router } from "./router/Router";
 import { setShowAgents } from "./lib/agentFeatures";
 import { signInAs } from "./test-utils/session";
 
-const b = "/northwind/atlas-api";
-// [path, text the mockup shows on that view]
+const b = "/acme/demo";
+// [path, text the screen shows with no data behind it: a real empty state or a static layout]
 const pages: [string, string][] = [
-  ["/", "My PRs"], ["/setup", "Set up clawhammer"], ["/sign-in", "Sign in"], ["/northwind", "Repositories"],
-  [b, "README.md"], [`${b}/tree/cmd`, "README.md"], [`${b}/blob/internal/retry/backoff.go`, "26 lines, 612 B, Go"],
-  [`${b}/commits`, "History of main"], [`${b}/commit/a91f0c2`, "Merge #54: tidy worker shutdown"], [`${b}/branches`, "Ahead / behind main"],
-  ["/issues", "j / k to move, o to open"], [`${b}/issues`, "14 open"], [`${b}/issues/42`, "Retry backoff makes one attempt fewer than max_attempts"],
-  ["/pulls", "131 merged"], [`${b}/pulls`, "131 merged"], [`${b}/pulls/57`, "Squash and merge"], [`${b}/pulls/57/commits`, "Add failing table test for Backoff attempts"],
-  [`${b}/pulls/57/checks`, "ci / test (go 1.22)"], [`${b}/pulls/57/files`, "3 files changed, +31 −3"],
-  ["/runs", "All Runs"], [`${b}/runs`, "All Runs"], [`${b}/runs/318`, "Re-run failed Jobs"], [`${b}/runs/318/jobs/test-1.22`, "undefined: slices.Repeat"],
-  [`${b}/releases`, "atlas-api_0.9.0_linux_amd64.tar.gz"], [`${b}/settings`, "Danger zone"], [`${b}/settings/access`, "Deploy keys"],
-  [`${b}/settings/protection`, "Protection rules"], [`${b}/settings/pipelines`, "DEPLOY_TOKEN"], [`${b}/settings/mirrors`, "No Mirrors yet"],
-  [`${b}/settings/webhooks`, "Webhooks"], ["/admin", "Site administration"], ["/admin/organizations", "northwind"],
-  ["/admin/runners", "mac-mini-01"], ["/admin/mirrors", "auth failed: token expired"], ["/admin/tasks", "mirror.sync"], ["/admin/storage", "orbit-web"], ["/admin/settings", "Registration"],
+  ["/", "My PRs"], ["/setup", "Set up clawhammer"], ["/sign-in", "Sign in"],
+  ["/issues", "j / k to move, o to open"], ["/pulls", "j / k to move, o to open"], ["/runs", "No Runs yet"], [`${b}/runs`, "No Runs yet"], [`${b}/runs/318`, "No Runs yet"],
+  [`${b}/releases`, "No Releases yet"], [`${b}/settings`, "Danger zone"], [`${b}/settings/access`, "Deploy keys"],
+  [`${b}/settings/protection`, "Protection rules"], [`${b}/settings/pipelines`, "No Secrets or Variables yet"], [`${b}/settings/mirrors`, "No Mirrors yet"],
+  [`${b}/settings/webhooks`, "No Webhooks yet"], ["/admin", "Site administration"], ["/admin/organizations", "Nothing to show yet"],
+  ["/admin/runners", "Nothing to show yet"], ["/admin/storage", "Nothing to show yet"],
 ];
 const agentPages: [string, string][] = [
-  [`${b}/pulls/57/trajectory`, "Expand all"], [`${b}/settings/agents`, "Autonomy Policy"], ["/agents", "Every Agent has a human Sponsor"],
-  ["/leases", "Updates live."], [`${b}/leases`, "Updates live."], ["/northwind/-/agents/scout", "Runaway guard"],
+  [`${b}/settings/agents`, "No Autonomy Policy"], ["/agents", "No Agents yet"], ["/leases", "No Leases held"], [`${b}/leases`, "No Leases held"], ["/acme/-/agents/scout", "No such Agent"],
 ];
 
 function visit(p: string) {
@@ -32,11 +26,10 @@ function visit(p: string) {
 
 beforeEach(() => { signInAs(); mockFetch({}); });
 
-describe("with agent features on (mockup default)", () => {
+describe("with agent features on (dev)", () => {
   it.each([...pages, ...agentPages])("%s shows %s", async (p, text) => {
     setShowAgents(true);
     const { unmount } = visit(p);
-    // The Repository home first asks the API whether this is a real Repository, then falls back to the mock page.
     await waitFor(() => expect(document.body.textContent).toContain(text));
     unmount();
   });
@@ -54,20 +47,15 @@ describe("with agent features off", () => {
 
   it("hides agent surfaces on shared pages", () => {
     setShowAgents(false);
-    const { unmount } = visit(`${b}/issues/42`);
-    expect(screen.queryByLabelText("Plan")).toBeNull();
-    expect(screen.queryByText("Break Lease")).toBeNull();
-    unmount();
-    const r2 = visit("/");
-    expect(screen.queryByText("Agent activity")).toBeNull();
-    expect(screen.queryByText("Plans awaiting your decision")).toBeNull();
-    r2.unmount();
+    const r = visit("/");
+    expect(screen.queryByRole("link", { name: "Agents" })).toBeNull();
+    r.unmount();
     setShowAgents(true);
   });
 });
 
 it("unknown paths show 404 inside the shell", () => {
-  visit("/northwind/atlas-api/nothing/at/all");
+  visit("/acme/demo/nothing/at/all");
   expect(screen.getByText("404")).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
 });
@@ -93,5 +81,20 @@ describe("real data screens", () => {
     b2.unmount();
     visit("/settings");
     expect(screen.getByLabelText("Display name")).toHaveValue("Daniel Brooks");
+  });
+});
+
+describe("no mock data on real pages", () => {
+  it("an unknown Repository under any owner, even northwind, is the 404 page", async () => {
+    mockFetch({ "GET /api/v1/repos/northwind/atlas-api": { status: 404, body: { title: "not found" } } });
+    visit("/northwind/atlas-api");
+    expect(await screen.findByText("404")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/atlas-api\/|Core HTTP API/);
+  });
+
+  it("the shell shows no fake Repositories, counts or live dots", () => {
+    visit("/");
+    expect(document.body.textContent).not.toMatch(/northwind|atlas-api|orbit-web|embedded Runner/);
+    expect(document.querySelector(".rail .n, .rail .live")).toBeNull();
   });
 });

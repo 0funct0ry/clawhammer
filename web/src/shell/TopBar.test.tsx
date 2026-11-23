@@ -9,11 +9,20 @@ beforeEach(() => { signInAs(); });
 it("has the mockup controls and the account switcher", async () => {
   const pal = vi.fn();
   render(<Router><TopBar onPalette={pal} onNewRepo={() => {}} onNewOrg={() => {}} onTheme={() => {}} /></Router>);
-  for (const n of ["Create", "Notifications", "Toggle theme", "Demo: toggle agent features (off means absent)"]) expect(screen.getByRole("button", { name: n })).toHaveClass("ib");
+  for (const n of ["Create", "Toggle theme", "Demo: toggle agent features (off means absent)"]) expect(screen.getByRole("button", { name: n })).toHaveClass("ib");
+  // The bell stays hidden until Notifications exist (M16).
+  expect(screen.queryByRole("button", { name: "Notifications" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Search or jump to" }));
   expect(pal).toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Switch account or Organization" }));
   expect(screen.getByRole("menuitem", { name: /Daniel Brooks/ })).toBeInTheDocument();
+});
+
+it("the demo agent toggle exists only in dev builds", () => {
+  vi.stubEnv("DEV", false);
+  render(<Router><TopBar onPalette={() => {}} onNewRepo={() => {}} onNewOrg={() => {}} onTheme={() => {}} /></Router>);
+  expect(screen.queryByRole("button", { name: /toggle agent features/ })).toBeNull();
+  vi.unstubAllEnvs();
 });
 
 it("the + button is a dropdown with New Organization and New Repository", async () => {

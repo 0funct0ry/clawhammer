@@ -112,7 +112,16 @@ func (d *Deps) getRepo(c *gin.Context) {
 	if !scopeOK(c, domain.ScopeRepoRead, r.ID) {
 		return
 	}
-	c.JSON(http.StatusOK, d.repoJSON(c, r))
+	out := d.repoJSON(c, r)
+	if d.Issues != nil {
+		counts, err := d.Issues.RepoCounts(c.Request.Context(), r)
+		if err != nil {
+			d.fail(c, err)
+			return
+		}
+		out["counts"] = counts
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 type updateRepoReq struct {

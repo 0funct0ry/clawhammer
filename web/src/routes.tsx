@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import type { Params } from "./router/match";
-import { ORG, REPO } from "./mock/data";
 import { Admin } from "./screens/Admin";
 import { AgentProfile } from "./screens/AgentProfile";
 import { AgentsList } from "./screens/AgentsList";
 import { Home } from "./screens/Home";
 import { IssueDetail } from "./screens/IssueDetail";
 import { GlobalIssues } from "./screens/GlobalIssues";
+import { GlobalPulls } from "./screens/GlobalPulls";
 import { IssueList } from "./screens/IssueList";
 import { Leases } from "./screens/Leases";
 import { OrgSettings } from "./screens/OrgSettings";
@@ -32,9 +32,8 @@ import { SignIn } from "./screens/SignIn";
 
 export interface Route { pattern: string; bare?: boolean; render: (p: Params) => ReactNode }
 const o = (p: Params) => ({ owner: p.owner, repo: p.repo });
-const d = { owner: ORG, repo: REPO };
 
-/** Route table (SPEC §19.3), matched top to bottom. `bare` routes render without the app shell. Global /issues, /pulls, /runs show the mock Repository's lists, like the mockup's rail. */
+/** Route table (SPEC §19.3), matched top to bottom. `bare` routes render without the app shell. Global /issues and /pulls search every Repository you can read; /runs and /leases are empty states until their back ends exist. */
 export const routes: Route[] = [
   { pattern: "/setup", bare: true, render: () => <Setup /> },
   { pattern: "/sign-in", bare: true, render: () => <SignIn /> },
@@ -45,10 +44,10 @@ export const routes: Route[] = [
   { pattern: "/admin", render: () => <Admin /> },
   { pattern: "/admin/:section", render: (p) => <Admin section={p.section} /> },
   { pattern: "/issues", render: () => <GlobalIssues /> },
-  { pattern: "/pulls", render: () => <PullList {...d} /> },
-  { pattern: "/runs", render: () => <RunList {...d} /> },
+  { pattern: "/pulls", render: () => <GlobalPulls /> },
+  { pattern: "/runs", render: () => <RunList /> },
   { pattern: "/agents", render: () => <AgentsList /> },
-  { pattern: "/leases", render: () => <Leases {...d} /> },
+  { pattern: "/leases", render: () => <Leases /> },
   { pattern: "/:owner/-/agents", render: () => <AgentsList /> },
   { pattern: "/:owner/-/agents/:slug", render: (p) => <AgentProfile owner={p.owner} slug={p.slug} /> },
   { pattern: "/:owner/-/settings", render: (p) => <OrgSettings org={p.owner} /> },

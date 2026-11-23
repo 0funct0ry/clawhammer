@@ -8,7 +8,6 @@ import { ApiError, api } from "../lib/api";
 import { ago, repoApi, repoBase, short, type CommitDoc, type CommitsDoc } from "../lib/browse";
 import { RepoHead } from "../parts/RepoHead";
 import { useNavigate } from "../router/hooks";
-import { RepoCommitsMock } from "./RepoCommitsMock";
 import { RepoGate } from "./RepoGate";
 
 /**
@@ -17,7 +16,7 @@ import { RepoGate } from "./RepoGate";
  */
 export function RepoCommits({ owner, repo, rest = "", path = "" }: { owner: string; repo: string; rest?: string; path?: string }) {
   return (
-    <RepoGate owner={owner} repo={repo} mock={<RepoCommitsMock owner={owner} repo={repo} />}>
+    <RepoGate owner={owner} repo={repo}>
       {(d) => <CommitsBody owner={owner} repo={repo} rest={rest} path={path} visibility={d.repo.visibility} />}
     </RepoGate>
   );

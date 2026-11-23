@@ -23,10 +23,11 @@ it("browses the tree and README once the Repository has a push", async () => {
   expect(screen.getByRole("heading", { name: "Hello" })).toBeInTheDocument();
 });
 
-it("falls back to the mock page for the demo Organization", async () => {
+it("shows 404, not a mock page, for a missing Repository under any owner", async () => {
   mockFetch({});
   render(<Router><RepoCode owner="northwind" repo="atlas-api" /></Router>);
-  expect((await screen.findAllByText("README.md")).length).toBeGreaterThan(0);
+  expect(await screen.findByText("404")).toBeInTheDocument();
+  expect(screen.queryByText("README.md")).toBeNull();
 });
 
 it("shows 404 for an unknown user's Repository", async () => {

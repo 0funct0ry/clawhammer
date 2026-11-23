@@ -298,6 +298,28 @@ func (s *Service) List(ctx context.Context, actor *store.UserRow, r *domain.Repo
 	return p, nil
 }
 
+// Counts are the open totals shown in the Repository header.
+type Counts struct {
+	OpenIssues int `json:"open_issues"`
+	OpenPulls  int `json:"open_pulls"`
+	Releases   int `json:"releases"` // Releases arrive in M17; always 0 until then
+}
+
+// RepoCounts returns the open Issue and Pull Request totals of a Repository
+// the caller has already been allowed to read.
+func (s *Service) RepoCounts(ctx context.Context, r *domain.Repo) (*Counts, error) {
+	q := s.Store.Q()
+	oi, _, err := q.IssueCounts(ctx, store.IssueFilter{RepoID: r.ID, Kind: "issue"})
+	if err != nil {
+		return nil, err
+	}
+	op, _, err := q.IssueCounts(ctx, store.IssueFilter{RepoID: r.ID, Kind: "pr"})
+	if err != nil {
+		return nil, err
+	}
+	return &Counts{OpenIssues: oi, OpenPulls: op}, nil
+}
+
 // Search runs a query across every Repository the actor may read.
 func (s *Service) Search(ctx context.Context, actor *store.UserRow, query, cursor string, limit int) (*Page, error) {
 	me := ""

@@ -2,11 +2,13 @@ import { createStore } from "./store";
 import { toast } from "../components/toastBus";
 
 const KEY = "cwh-agents";
-const read = () => { try { return localStorage.getItem(KEY) !== "off"; } catch { return true; } };
+// Production builds never show agent surfaces (features.agents is false until M20); dev builds
+// keep the demo switch, on unless switched off.
+const read = () => { if (!import.meta.env.DEV) return false; try { return localStorage.getItem(KEY) !== "off"; } catch { return true; } };
 
 /**
- * Demo switch from the mockup's top bar ("off means absent"). It only drives
- * mock screens; the server still reports features.agents=false until M20.
+ * Dev-only demo switch ("off means absent"). Production builds start with it off and have no
+ * control to turn it on; the server reports features.agents=false until M20.
  */
 export const agentStore = createStore<boolean>(read());
 

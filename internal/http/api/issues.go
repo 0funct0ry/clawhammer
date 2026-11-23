@@ -66,6 +66,16 @@ func (d *Deps) searchIssues(c *gin.Context) {
 	c.JSON(http.StatusOK, p)
 }
 
+func (d *Deps) searchPulls(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	p, err := d.Pulls.Search(c.Request.Context(), actor(c), c.Query("q"), c.Query("cursor"), limit)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, p)
+}
+
 type createIssueReq struct {
 	Title     string   `json:"title"`
 	Body      string   `json:"body"`

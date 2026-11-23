@@ -1,4 +1,4 @@
-import type { Status } from "../mock/data";
+import type { Status } from "../lib/types";
 
 /** 15px status glyph from the mockup (`st()`): ok, err, run (spinning), warn, q, skip, open, pr, draft. */
 export function StatusIcon({ s }: { s: Status }) {

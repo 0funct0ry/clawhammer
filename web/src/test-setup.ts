@@ -11,4 +11,5 @@ Object.defineProperty(globalThis, "localStorage", {
     clear: () => mem.clear(),
   },
 });
-window.scrollTo = () => {};
+// Node-environment tests (e.g. the ESLint rule test) have no window.
+if (typeof window !== "undefined") window.scrollTo = () => {};

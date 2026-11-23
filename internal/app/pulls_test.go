@@ -63,6 +63,18 @@ func TestPullRequestsAPI(t *testing.T) {
 	if pa["number"].(float64) != 2 || pa["kind"] != "pr" {
 		t.Fatalf("PR shares the Issue sequence: %v", pa)
 	}
+	// M10.1: repository header counts and the cross-repository PR search.
+	if got := e.do("GET", base, nil, cookie, csrf).json()["counts"].(map[string]any); got["open_issues"].(float64) != 1 || got["open_pulls"].(float64) != 1 || got["releases"].(float64) != 0 {
+		t.Fatalf("counts: %v", got)
+	}
+	if r := e.do("GET", "/api/v1/search/pulls?q="+url.QueryEscape("is:open author:@me"), nil, cookie, csrf); r.Code != 200 {
+		t.Fatalf("search/pulls: %d %s", r.Code, r.Body.String())
+	} else if l := r.json()["issues"].([]any); len(l) != 1 || l[0].(map[string]any)["kind"] != "pr" {
+		t.Fatalf("search/pulls: %v", l)
+	}
+	if l := e.do("GET", "/api/v1/search/pulls?q=is:open", nil, "", "").json()["issues"].([]any); len(l) != 0 {
+		t.Fatalf("anonymous sees private PRs: %v", l)
+	}
 	if r := e.do("POST", base+"/pulls", map[string]any{"head": "feat-a"}, cookie, csrf); r.Code != 409 {
 		t.Fatalf("duplicate PR: %d %s", r.Code, r.Body.String())
 	}

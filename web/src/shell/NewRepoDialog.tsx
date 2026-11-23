@@ -51,7 +51,7 @@ export function NewRepoDialog({ open, onClose }: { open: boolean; onClose: () =>
             { id: "me", group: "Personal account", label: me.username, onSelect: () => setOwner(me.username) },
             ...orgs.map((o) => ({ id: o.slug, group: "Organizations", label: o.slug, onSelect: () => setOwner(o.slug) })),
           ]} /></div>}
-        <div className="field"><label htmlFor="nr-name">Name</label><Input id="nr-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="atlas-api" /></div>
+        <div className="field"><label htmlFor="nr-name">Name</label><Input id="nr-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="my-service" /></div>
         <div className="field"><label htmlFor="nr-desc">Description</label><Input id="nr-desc" value={description} onChange={(e) => setDescription(e.target.value)} /></div>
         <div className="field"><label>Visibility</label>
           <div className="tier" role="radiogroup" aria-label="Visibility">

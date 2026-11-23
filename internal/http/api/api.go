@@ -161,6 +161,7 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/milestones", d.listMilestones)
 	rb.GET("/issue-templates", d.issueTemplates)
 	g.GET("/search/issues", d.optionalAuth(), d.searchIssues)
+	g.GET("/search/pulls", d.optionalAuth(), d.searchPulls)
 	r.GET("/:owner/:repo/raw/*rest", d.requireSetup(), d.optionalAuth(), d.raw)
 
 	a := g.Group("", d.requireAuth())

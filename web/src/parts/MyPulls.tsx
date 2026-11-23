@@ -3,9 +3,9 @@ import { PullRow } from "../components/PullRow";
 import type { IssuePage } from "../lib/issues";
 import { useApiGet } from "../lib/useApiGet";
 
-/** Home panel "My PRs": your open Pull Requests across Repositories (GET /search/issues?q=is:pr is:open author:@me), with an empty state. */
+/** Home panel "My PRs": your open Pull Requests across Repositories (GET /search/pulls?q=is:open author:@me), with an empty state. */
 export function MyPulls({ title = "My Pull Requests" }: { title?: string }) {
-  const s = useApiGet<IssuePage>(`/search/issues?q=${encodeURIComponent("is:pr is:open author:@me")}&limit=6`);
+  const s = useApiGet<IssuePage>(`/search/pulls?q=${encodeURIComponent("is:open author:@me")}&limit=6`);
   return (
     <Box title={title} right={s.data?.issues.length ?? 0}>
       <div className="list">

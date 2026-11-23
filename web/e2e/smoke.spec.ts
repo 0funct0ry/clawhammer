@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-const b = "/northwind/atlas-api";
+// Earlier specs created boss/atlas-api (empty) and boss/pulls-demo (Pull Request #2).
+const b = "/boss/atlas-api";
+const p = "/boss/pulls-demo";
 const routes = [
-  "/", "/northwind", "/boss", "/settings", "/settings/password", "/settings/keys", "/admin/users", "/admin/invites", b, `${b}/blob/internal/retry/backoff.go`, `${b}/commits`, `${b}/branches`,
-  `${b}/issues`, `${b}/issues/42`, `${b}/pulls`, `${b}/pulls/57`, `${b}/pulls/57/files`, `${b}/pulls/57/trajectory`,
-  `${b}/runs`, `${b}/runs/318`, `${b}/runs/318/jobs/test-1.22`, `${b}/releases`, `${b}/leases`, `${b}/settings/agents`,
-  "/agents", "/northwind/-/agents/scout", "/admin", "/admin/runners",
+  "/", "/boss", "/settings", "/settings/password", "/settings/keys", "/admin/users", "/admin/invites",
+  "/issues", "/pulls", "/runs", "/leases", "/agents", "/admin", "/admin/runners",
+  b, `${b}/issues`, `${b}/pulls`, `${b}/runs`, `${b}/runs/1`, `${b}/releases`, `${b}/leases`, `${b}/settings`, `${b}/settings/pipelines`, `${b}/settings/webhooks`, `${b}/settings/agents`,
+  p, `${p}/commits`, `${p}/branches`, `${p}/blob/main/README.md`, `${p}/pulls/2`, `${p}/pulls/2/files`, `${p}/pulls/2/trajectory`,
 ];
 
 test.beforeEach(async ({ request }) => {
@@ -28,7 +30,7 @@ test("keyboard: palette and g-navigation", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("g");
   await page.keyboard.press("i");
-  await expect(page).toHaveURL(/\/northwind\/atlas-api\/issues$/);
+  await expect(page).toHaveURL(/\/issues$/);
   await page.keyboard.press("Control+k");
   await page.getByLabel("Command").fill("runs");
   await page.keyboard.press("Enter");

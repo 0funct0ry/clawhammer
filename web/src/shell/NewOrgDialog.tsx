@@ -41,7 +41,7 @@ export function NewOrgDialog({ open, onClose, onCreated }: { open: boolean; onCl
       <Button variant="pri" disabled={!slug || bad || busy} onClick={create}>Create Organization</Button>
     </>}>
       <div className="form">
-        <div className="field"><label htmlFor="no-slug">Organization name</label><Input id="no-slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} placeholder="northwind" aria-invalid={bad} />
+        <div className="field"><label htmlFor="no-slug">Organization name</label><Input id="no-slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} placeholder="acme" aria-invalid={bad} />
           <div className="hint" style={{ marginTop: 4, color: bad ? "var(--err)" : undefined }}>{bad ? "Use lowercase letters, digits and hyphens, starting and ending with a letter or digit." : <>Your Repositories will live at <code>/{slug || "name"}/…</code>. Names are shared with Users and Agents.</>}</div></div>
         <div className="field"><label htmlFor="no-disp">Display name</label><Input id="no-disp" value={name} onChange={(e) => setName(e.target.value)} placeholder="Northwind Labs" /></div>
         <div className="field"><label htmlFor="no-desc">Description</label><Input id="no-desc" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>

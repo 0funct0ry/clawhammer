@@ -277,6 +277,13 @@ table.t.t-actions tbody tr:hover td{background:var(--blue-bg)}
 /* additions for the React port (not in the mockup) */
 #root{height:100%}
 .app>main{grid-column:2}
+/* The whole trigger is the hit target: clicks on its icon/avatar children land on the button. */
+.mtrig>*{pointer-events:none}
+/* Diff toolbar: summary left, controls right; the two groups wrap as wholes on narrow widths. */
+.difftb{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:10px}
+.difftb .grp{flex-wrap:nowrap;white-space:nowrap}
+.difftb .seg{display:inline-flex;gap:4px}
+.diff td.mk{width:1%;padding:0 4px;color:var(--muted);user-select:none;text-align:center}
 .menu{position:absolute;z-index:45;top:calc(100% + 6px);left:0;min-width:240px;max-width:min(340px,calc(100vw - 16px));background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:5px}
 .menu.right{left:auto;right:0}
 .menu button{display:flex;width:100%;gap:10px;align-items:center;padding:7px 10px;border:0;background:none;border-radius:6px;cursor:pointer;text-align:left;color:var(--text)}

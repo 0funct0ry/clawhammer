@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import type { LogLine } from "../mock/data";
+import type { LogLine } from "../lib/types";
 
 /**
  * Mockup `.log` terminal panel: numbered lines coloured by kind (step, dim,

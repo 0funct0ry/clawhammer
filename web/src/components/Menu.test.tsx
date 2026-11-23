@@ -54,3 +54,14 @@ it("is clamped inside the viewport every time it opens near the right edge", asy
   }
   vi.restoreAllMocks();
 });
+
+it("opens when the trigger's icon child is clicked and reports aria-expanded", async () => {
+  const user = userEvent.setup();
+  render(<Menu label="Create" triggerClass="ib" trigger={<svg data-testid="icon" />} items={[{ id: "a", label: "New Repository", onSelect: () => {} }]} />);
+  const btn = screen.getByRole("button", { name: "Create" });
+  expect(btn).toHaveAttribute("aria-expanded", "false");
+  expect(btn).toHaveClass("mtrig");
+  await user.click(screen.getByTestId("icon"));
+  expect(btn).toHaveAttribute("aria-expanded", "true");
+  expect(btn).toHaveAttribute("aria-controls", screen.getByRole("menu").id);
+});

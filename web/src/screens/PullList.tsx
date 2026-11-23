@@ -13,13 +13,12 @@ import { useUser } from "../lib/session";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
 import { useNavigate } from "../router/hooks";
-import { PullListMock } from "./PullListMock";
 import { RepoGate } from "./RepoGate";
 
-/** Pull Request list of a Repository: search box (Issue syntax, "is:pr" implied), open/closed counts, Open Pull Request (`c`) and keyboard-navigable rows. The demo Organization keeps the mockup list. */
+/** Pull Request list of a Repository: search box (Issue syntax, "is:pr" implied), open/closed counts, Open Pull Request (`c`) and keyboard-navigable rows. */
 export function PullList({ owner, repo }: { owner: string; repo: string }) {
   return (
-    <RepoGate owner={owner} repo={repo} mock={<PullListMock owner={owner} repo={repo} />}>
+    <RepoGate owner={owner} repo={repo}>
       {(d) => <ListBody owner={owner} repo={repo} visibility={d.repo.visibility} />}
     </RepoGate>
   );

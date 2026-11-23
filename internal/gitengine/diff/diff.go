@@ -5,6 +5,8 @@
 package diff
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 )
 
@@ -17,6 +19,24 @@ const (
 	Add     Kind = '+'
 	Del     Kind = '-'
 )
+
+// MarshalJSON encodes a Kind as its one-character marker (" ", "+", "-")
+// so clients do not receive the raw byte value (43 for '+').
+func (k Kind) MarshalJSON() ([]byte, error) { return json.Marshal(string(rune(k))) }
+
+// UnmarshalJSON accepts the one-character marker written by MarshalJSON.
+func (k *Kind) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	switch s {
+	case " ", "+", "-":
+		*k = Kind(s[0])
+		return nil
+	}
+	return fmt.Errorf("diff: invalid line kind %q", s)
+}
 
 // Line is one line in a hunk. Old and New are 1-based line numbers (0 when the
 // line does not exist on that side).

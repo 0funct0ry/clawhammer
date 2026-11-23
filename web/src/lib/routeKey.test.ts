@@ -1,12 +1,13 @@
 import { railKey } from "./routeKey";
 
-it("maps paths to rail entries", () => {
+it("maps global paths to rail entries", () => {
   expect(railKey("/")).toBe("home");
-  expect(railKey("/northwind/atlas-api")).toBe("repo");
-  expect(railKey("/northwind/atlas-api/blob/x.go")).toBe("repo");
-  expect(railKey("/northwind/atlas-api/pulls/57/files")).toBe("pulls");
-  expect(railKey("/northwind/atlas-api/runs/318")).toBe("runs");
-  expect(railKey("/northwind/-/agents/scout")).toBe("agents");
-  expect(railKey("/northwind/atlas-api/leases")).toBe("leases");
-  expect(railKey("/admin/runners")).toBe("admin");
+  expect(railKey("/issues")).toBe("issues");
+  expect(railKey("/pulls")).toBe("pulls");
+  expect(railKey("/acme/-/agents/scout")).toBe("agents");
+  expect(railKey("/admin/users")).toBe("admin");
+});
+
+it("highlights nothing on owner, Repository and settings pages", () => {
+  for (const p of ["/settings", "/acme", "/acme/-/settings", "/acme/demo", "/acme/demo/settings", "/acme/demo/pulls/4"]) expect(railKey(p)).toBe("");
 });

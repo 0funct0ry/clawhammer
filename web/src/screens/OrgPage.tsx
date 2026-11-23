@@ -32,7 +32,10 @@ export function OrgPage({ info }: { info: OrgInfo }) {
             : <div className="list">{list.map((r) => <RepoRow key={r.id} repo={r} />)}</div>}
         </Box>
         <aside className="side">
-          {info.role && <section><h5>Teams</h5>{(teams.data?.teams ?? []).map((t) => <div key={t.id}><Link to={`/${o.slug}/-/teams/${t.slug}`}>{t.name}</Link></div>)}</section>}
+          {info.role && <section><h5>Teams</h5>
+            {(teams.data?.teams ?? []).map((t) => <div key={t.id}><Link to={`/${o.slug}/-/teams/${t.slug}`}>{t.name}</Link></div>)}
+            {teams.data && teams.data.teams.length === 0 && <p className="hint">No Teams yet.{info.can_manage && <> <Link to={`/${o.slug}/-/settings`}>Create one in Settings</Link>.</>}</p>}
+          </section>}
           {info.role && <section><h5>Members</h5><div className="row" style={{ flexWrap: "wrap" }}>{(members.data?.members ?? []).map((m) => <Link key={m.id} to={`/${m.username}`} aria-label={m.username}><Avatar who={m.username} name={m.display_name} /></Link>)}</div></section>}
         </aside>
       </div>

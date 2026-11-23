@@ -58,3 +58,11 @@ describe("review hooks", () => {
     expect(screen.getByText("thread T1")).toBeInTheDocument();
   });
 });
+
+it("keeps line numbers and the +/− marker out of the code cell", () => {
+  const f = { path: "main.go", status: "A" as const, added: 1, deleted: 0, binary: false, hunks: [{ old_start: 0, old_lines: 0, new_start: 43, new_lines: 1, lines: [{ kind: "+" as const, new: 43, text: "package main" }] }] };
+  const { container } = render(<FileDiffView file={f} />);
+  const cells = [...container.querySelectorAll("tr[data-kind='+'] td")].map((td) => td.textContent);
+  expect(cells).toEqual(["", "43", "+", "package main"]);
+  expect(container.textContent).not.toContain("43package");
+});

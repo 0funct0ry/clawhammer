@@ -9,13 +9,12 @@ import { ago, repoApi, repoBase, short, type CommitDetailDoc } from "../lib/brow
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
 import { Link } from "../router/Link";
-import { RepoCommitMock } from "./RepoCommitMock";
 import { RepoGate } from "./RepoGate";
 
 /** One commit (SPEC §8.1): subject, body, author, parents, parsed trailers (Co-authored-by, Generated-by) and the diff against the first parent with split and whitespace options. */
 export function RepoCommit({ owner, repo, sha }: { owner: string; repo: string; sha: string }) {
   return (
-    <RepoGate owner={owner} repo={repo} mock={<RepoCommitMock owner={owner} repo={repo} sha={sha} />}>
+    <RepoGate owner={owner} repo={repo}>
       {(d) => <CommitBody owner={owner} repo={repo} sha={sha} visibility={d.repo.visibility} />}
     </RepoGate>
   );

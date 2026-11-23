@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Kbd } from "./Kbd";
 
 export interface MenuItem {
@@ -26,6 +26,7 @@ export interface MenuItem {
  */
 export function Menu({ trigger, items, label, triggerClass = "btn", header }: { trigger: ReactNode; items: MenuItem[]; label: string; triggerClass?: string; header?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const id = useId();
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -68,9 +69,9 @@ export function Menu({ trigger, items, label, triggerClass = "btn", header }: { 
   let group = "";
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-flex" }}>
-      <button type="button" className={triggerClass} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={open ? undefined : label} onClick={() => { setPos(null); setOpen(!open); }}>{trigger}</button>
+      <button type="button" className={`${triggerClass} mtrig`} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={label} title={open ? undefined : label} onClick={() => { setPos(null); setOpen(!open); }}>{trigger}</button>
       {open && (
-        <div ref={panel} className="menu" role="menu" style={{ position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? "visible" : "hidden" }}>
+        <div ref={panel} id={id} className="menu" role="menu" style={{ position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? "visible" : "hidden" }}>
           {header && <div className="mhead">{header}</div>}
           {items.map((it) => {
             const hd = it.group && it.group !== group ? <div className="grp">{(group = it.group)}</div> : null;

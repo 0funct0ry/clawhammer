@@ -16,16 +16,15 @@ import { PrTrajectory } from "./PrTrajectory";
 import { PullChecks } from "./PullChecks";
 import { PullCommits } from "./PullCommits";
 import { PullConversation } from "./PullConversation";
-import { PullDetailMock } from "./PullDetailMock";
 import { PullFiles } from "./PullFiles";
 import { RepoGate } from "./RepoGate";
 
-/** Pull Request page: title and state row, then Conversation · Commits · Checks · Files · Trajectory* tabs (`tab` from the URL). The demo Organization keeps the mockup page. */
+/** Pull Request page: title and state row, then Conversation · Commits · Checks · Files · Trajectory* tabs (`tab` from the URL). */
 export function PullDetail({ owner, repo, n, tab = "conversation" }: { owner: string; repo: string; n: number; tab?: string }) {
   const [agents] = useShowAgents();
   if (tab === "trajectory" && !agents) return <NotFound agentOff />;
   return (
-    <RepoGate owner={owner} repo={repo} mock={<PullDetailMock owner={owner} repo={repo} n={n} tab={tab} />}>
+    <RepoGate owner={owner} repo={repo}>
       {(d) => <DetailBody owner={owner} repo={repo} n={n} tab={tab} visibility={d.repo.visibility} />}
     </RepoGate>
   );

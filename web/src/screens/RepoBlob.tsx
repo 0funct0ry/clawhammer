@@ -11,7 +11,6 @@ import { Icon } from "../icons/Icon";
 import { encodePath, humanSize, repoApi, repoBase, type BlobDoc } from "../lib/browse";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
-import { RepoBlobMock } from "./RepoBlobMock";
 import { RepoGate } from "./RepoGate";
 
 /** Parse `#L10` / `#L10-L20` into the inclusive list of highlighted lines. */
@@ -29,7 +28,7 @@ export function readRange(hash: string): number[] {
  */
 export function RepoBlob({ owner, repo, rest }: { owner: string; repo: string; rest: string }) {
   return (
-    <RepoGate owner={owner} repo={repo} mock={<RepoBlobMock owner={owner} repo={repo} path={rest} />}>
+    <RepoGate owner={owner} repo={repo}>
       {(d) => <BlobBody owner={owner} repo={repo} rest={rest} visibility={d.repo.visibility} />}
     </RepoGate>
   );

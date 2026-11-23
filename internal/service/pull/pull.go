@@ -251,6 +251,12 @@ func (s *Service) List(ctx context.Context, actor *store.UserRow, r *domain.Repo
 	return s.Issues.List(ctx, actor, r, "is:pr "+query, cursor, limit)
 }
 
+// Search lists Pull Requests across every Repository the actor may read;
+// query uses the Issue search syntax ("is:pr" is implied).
+func (s *Service) Search(ctx context.Context, actor *store.UserRow, query, cursor string, limit int) (*issue.Page, error) {
+	return s.Issues.Search(ctx, actor, "is:pr "+query, cursor, limit)
+}
+
 // Patch holds optional changes; nil fields stay as they are.
 type Patch struct {
 	Title *string

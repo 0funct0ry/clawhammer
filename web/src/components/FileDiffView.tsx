@@ -35,7 +35,8 @@ export function rangeText(file: FileDoc, side: "left" | "right", start: number, 
 /**
  * One file of a real diff from the server (`FileDoc`): sticky header with status, rename source,
  * +/− counts and a Viewed checkbox, then hunks in unified or `split` layout. Binary files show a
- * placeholder; files whose hunks were withheld (`lazy`, SPEC §8.2 large-diff thresholds) show a
+ * placeholder. Unified rows have separate old/new number columns and a +/− marker column, so the
+ * code cell holds only the line text; files whose hunks were withheld (`lazy`, SPEC §8.2 large-diff thresholds) show a
  * "Load diff" button that calls `onLoad`.
  *
  * Review hooks (all optional): `onLineClick` turns line numbers into "Comment on line N" buttons (Shift
@@ -47,7 +48,7 @@ export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, ow
   owners?: string[]; threads?: Thread[]; renderThread?: (t: Thread, original: string[]) => ReactNode;
   composer?: Anchor | null; renderComposer?: (a: Anchor, selected: string[]) => ReactNode; onLineClick?: (line: number, side: "left" | "right", shift: boolean) => void;
 }) {
-  const span = split ? 4 : 3;
+  const span = 4;
   const num = (n: number | null | undefined, side: "left" | "right") => {
     if (n === undefined || n === null) return "";
     if (!onLineClick) return n;
@@ -85,12 +86,12 @@ export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, ow
           <tbody>
             {file.hunks.map((h, hi) => (
               <Fragment key={hi}>
-                <tr className="h"><td className="ln" /><td className="ln" />{split && <><td /><td /></>}<td colSpan={split ? 1 : 1}>{hdr(h)}</td></tr>
+                <tr className="h"><td className="ln" /><td className="ln" /><td colSpan={2}>{hdr(h)}</td></tr>
                 {split
                   ? pairs(h.lines).map(([l, r], i) => (
                     <Fragment key={i}>
                       <tr>
-                        <td className="ln">{l?.kind === "-" ? num(l.old, "left") : l?.kind === " " ? num(l.new, "right") : ""}</td>
+                        <td className="ln">{l?.kind === "-" ? num(l.old, "left") : l?.kind === " " ? (l.old ?? "") : ""}</td>
                         <td className={l?.kind === "-" ? "d" : ""}>{l ? l.text : ""}</td>
                         <td className="ln">{r?.kind === "+" || r?.kind === " " ? num(r.new, "right") : ""}</td>
                         <td className={r?.kind === "+" ? "a" : ""}>{r ? r.text : ""}</td>
@@ -103,7 +104,7 @@ export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, ow
                     <Fragment key={i}>
                       <tr className={l.kind === "+" ? "a" : l.kind === "-" ? "d" : ""} data-kind={l.kind}>
                         <td className="ln">{l.kind === "-" ? num(l.old, "left") : (l.old ?? "")}</td><td className="ln">{l.kind === "-" ? "" : num(l.new, "right")}</td>
-                        <td>{l.kind}{l.text}</td>
+                        <td className="mk" aria-hidden="true">{l.kind === " " ? "" : l.kind}</td><td>{l.text}</td>
                       </tr>
                       {l.kind === "-" ? below("left", l.old) : below("right", l.new)}
                     </Fragment>

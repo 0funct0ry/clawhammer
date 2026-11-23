@@ -135,3 +135,30 @@ func TestIssueSearchParity(t *testing.T) {
 		}
 	})
 }
+
+// TestRepoHeaderCounts covers the open Issue/PR totals used by the Repository
+// header and the author filter used by Home and /search/pulls (M10.1).
+func TestRepoHeaderCounts(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, s *Store) {
+		ctx := context.Background()
+		r, uid := newIssueRepo(t, s)
+		addIssue(t, s, r, uid, "one", "")
+		addIssue(t, s, r, uid, "two", "")
+		pr := &domain.Issue{ID: domain.NewID(), RepoID: r.ID, Kind: "pr", Title: "feature", Author: domain.Person{ID: uid}}
+		if err := s.Tx(ctx, func(q *Q) error { return q.CreateIssue(ctx, pr, time.Now()) }); err != nil {
+			t.Fatal(err)
+		}
+		q := s.Q()
+		if o, _, err := q.IssueCounts(ctx, IssueFilter{RepoID: r.ID, Kind: "issue"}); err != nil || o != 2 {
+			t.Fatalf("issues: %d %v", o, err)
+		}
+		if o, _, err := q.IssueCounts(ctx, IssueFilter{RepoID: r.ID, Kind: "pr"}); err != nil || o != 1 {
+			t.Fatalf("pulls: %d %v", o, err)
+		}
+		// The author filter is case-insensitive on the slug.
+		l, err := q.ListIssues(ctx, IssueFilter{Kind: "issue", State: "open", Author: "Daniel", Limit: 10})
+		if err != nil || len(l) != 2 {
+			t.Fatalf("author issues: %v %v", l, err)
+		}
+	})
+}
