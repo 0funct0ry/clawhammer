@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/0funct0ry/clawhammer/internal/config"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -25,7 +26,7 @@ type HostEntry struct {
 	SSHHostKeys map[string]string `toml:"ssh_host_keys,omitempty"`
 }
 
-// Hosts is the content of ~/.config/clawhammer/hosts.toml.
+// Hosts is the content of $XDG_CONFIG_HOME/clawhammer/hosts.toml (default ~/.config/clawhammer/hosts.toml).
 type Hosts struct {
 	Default string               `toml:"default,omitempty"`
 	Hosts   map[string]HostEntry `toml:"hosts"`
@@ -36,14 +37,11 @@ func HostsPath() (string, error) {
 	if p := os.Getenv("CLAWHAMMER_HOSTS"); p != "" {
 		return p, nil
 	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
+	dir := config.ConfigDir()
+	if dir == "" {
+		return "", errors.New("cannot determine the home directory for hosts.toml")
 	}
-	if home, e := os.UserHomeDir(); e == nil && os.Getenv("XDG_CONFIG_HOME") == "" {
-		dir = filepath.Join(home, ".config")
-	}
-	return filepath.Join(dir, "clawhammer", "hosts.toml"), nil
+	return filepath.Join(dir, "hosts.toml"), nil
 }
 
 // LoadHosts reads the file; a missing file is an empty store.

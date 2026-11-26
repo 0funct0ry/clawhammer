@@ -23,6 +23,6 @@ var adminUserPromoteCmd = &cobra.Command{
 
 func init() {
 	adminUserCmd.AddCommand(adminUserPromoteCmd)
-	flagreg.String(adminUserPromoteCmd.Flags(), "data-dir", "Data directory")
-	flagreg.String(adminUserPromoteCmd.Flags(), "database", "Database URL")
+	flagreg.String(adminUserPromoteCmd.Flags(), "data-dir", config.DataDirHelp())
+	flagreg.String(adminUserPromoteCmd.Flags(), "database", "Database URL (default: sqlite://<data-dir>/clawhammer.db)")
 }

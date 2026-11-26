@@ -2,13 +2,13 @@
 title: "Configuration"
 ---
 
-Precedence: **flags > environment > config file > defaults**. Environment variables use the `CLAWHAMMER_` prefix and `__` for nesting, for example `CLAWHAMMER_DATABASE__URL`. The config file is `--config`, then `./clawhammer.toml`, then `<data>/clawhammer.toml`. **Unknown keys are an error.**
+Precedence: **flags > environment > config file > defaults**. Environment variables use the `CLAWHAMMER_` prefix and `__` for nesting, for example `CLAWHAMMER_DATABASE__URL`. The config file is the first of `--config`, `./clawhammer.toml`, `$XDG_CONFIG_HOME/clawhammer/clawhammer.toml` (`~/.config/clawhammer/clawhammer.toml` when `XDG_CONFIG_HOME` is unset or relative) and `/etc/clawhammer/clawhammer.toml` that exists; files are never merged, and the data directory is never searched, so `data_dir` can be set in the file. The default `data_dir` is `$XDG_DATA_HOME/clawhammer` when `XDG_DATA_HOME` is an absolute path, otherwise `~/.local/share/clawhammer`. **Unknown keys are an error.**
 
 ```toml
 [server]
 url        = "http://localhost:7420"      # public base URL used in links
 listen     = "127.0.0.1:7420"
-data_dir   = "~/.local/share/clawhammer"
+data_dir   = "~/.local/share/clawhammer"  # or $XDG_DATA_HOME/clawhammer when XDG_DATA_HOME is set
 trusted_proxies = []                      # proxies whose X-Forwarded-For is trusted
 
 [database]

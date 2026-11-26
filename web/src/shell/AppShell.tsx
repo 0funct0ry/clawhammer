@@ -20,7 +20,7 @@ import { useKeyboard } from "./useKeyboard";
 type Mode = "palette" | "files" | "refs" | null;
 export { repoOf };
 const GO: Record<string, [string, boolean?]> = {
-  h: ["/"], i: ["/issues"], p: ["/pulls"], m: ["/milestones"], e: ["/explore/repos"], r: ["/runs"], a: ["/agents", true], l: ["/leases", true],
+  h: ["/"], i: ["/issues"], p: ["/pulls"], m: ["/milestones"], s: ["/settings"], e: ["/explore/repos"], r: ["/runs"], a: ["/agents", true], l: ["/leases", true],
 };
 
 /**
@@ -69,6 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       { id: "i", group: "Go to", label: "Issues", hint: "g i", run: () => navigate("/issues") },
       { id: "p", group: "Go to", label: "Pull Requests", hint: "g p", run: () => navigate("/pulls") },
       { id: "m", group: "Go to", label: "Milestones", hint: "g m", run: () => navigate("/milestones") },
+      { id: "s", group: "Go to", label: "Settings", hint: "g s", run: () => navigate("/settings") },
       { id: "e", group: "Go to", label: "Explore", hint: "g e", run: () => navigate("/explore/repos") },
       { id: "r", group: "Go to", label: "Runs", hint: "g r", run: () => navigate("/runs") },
       ...(ctx ? [{ id: "c", group: "Go to", label: `Code: ${ctx.owner}/${ctx.repo}`, hint: "g c", run: () => navigate(`/${ctx.owner}/${ctx.repo}`) },
@@ -89,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="app">
       <TopBar onPalette={() => setMode("palette")} onTheme={toggleTheme} />
-      <main id="main">{children}<Footer /></main>
+      <main id="main"><div className="flex min-h-full flex-col"><div className="flex-1">{children}</div><Footer /></div></main>
       <CommandPalette open={mode !== null} commands={commands} onQuery={setPq} onClose={() => setMode(null)} placeholder={mode === "files" ? "Find a file…" : mode === "refs" ? "Switch branch or tag…" : undefined} />
       <ShortcutSheet open={help} onClose={() => setHelp(false)} />
       <NewRepoDialog open={create} onClose={() => setCreate(false)} />

@@ -54,3 +54,16 @@ it("does not fire disabled items", async () => {
   await userEvent.click(screen.getByRole("menuitem", { name: "Disabled" }));
   expect(fn).not.toHaveBeenCalled();
 });
+
+it("renders a header block and icons, and reserves the check column only for checkable menus", async () => {
+  const items: MenuEntry[] = [{ type: "header", content: <b>Card</b> }, { label: "Plain", icon: <svg data-testid="ic" />, onSelect: () => {}, shortcut: "G S" }];
+  const { unmount } = render(<DropdownMenu label="User" trigger="U" items={items} />);
+  await userEvent.click(screen.getByRole("button", { name: "User" }));
+  expect(screen.getByText("Card")).toBeInTheDocument();
+  expect(screen.getByTestId("ic")).toBeInTheDocument();
+  expect(screen.getByRole("menuitem").querySelector(".w-4")).toBeNull();
+  unmount();
+  render(<DropdownMenu label="User" trigger="U" items={mk()} />);
+  await userEvent.click(screen.getByRole("button", { name: "User" }));
+  expect(screen.getByRole("menuitemcheckbox").querySelector(".w-4")).not.toBeNull();
+});

@@ -3,7 +3,9 @@ package app
 import (
 	"crypto/rand"
 	"fmt"
+	"log/slog"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,4 +66,48 @@ func isLoopback(addr string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// logStartupConfig tells the operator which config file, data directory and
+// database the server is actually using (SPEC §4.1).
+func logStartupConfig(log *slog.Logger, cfg *config.Config) {
+	file := cfg.File
+	if file == "" {
+		file = "none (defaults, environment and flags only)"
+	}
+	log.Info("configuration", "config_file", file)
+	log.Info("data directory", "path", cfg.Server.DataDir)
+	log.Info("database", "url", RedactURL(cfg.Database.URL))
+}
+
+// sensitiveQuery lists URL query keys whose values are secrets or point at
+// secret material.
+var sensitiveQuery = map[string]bool{
+	"password": true, "sslpassword": true, "passfile": true, "pass": true,
+	"pwd": true, "secret": true, "token": true, "sslkey": true,
+}
+
+// RedactURL masks secrets in a database URL for logging: the userinfo
+// password and sensitive query parameters. It fails closed: a URL that does
+// not parse is never echoed back.
+func RedactURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "<unparseable database URL>"
+	}
+	if u.User != nil {
+		if _, ok := u.User.Password(); ok {
+			u.User = url.UserPassword(u.User.Username(), "xxxxx")
+		}
+	}
+	if u.RawQuery != "" {
+		q := u.Query()
+		for k := range q {
+			if sensitiveQuery[strings.ToLower(k)] {
+				q.Set(k, "xxxxx")
+			}
+		}
+		u.RawQuery = q.Encode()
+	}
+	return u.String()
 }

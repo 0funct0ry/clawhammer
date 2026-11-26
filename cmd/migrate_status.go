@@ -23,6 +23,6 @@ var migrateStatusCmd = &cobra.Command{
 
 func init() {
 	migrateCmd.AddCommand(migrateStatusCmd)
-	flagreg.String(migrateStatusCmd.Flags(), "data-dir", "Data directory")
-	flagreg.String(migrateStatusCmd.Flags(), "database", "Database URL")
+	flagreg.String(migrateStatusCmd.Flags(), "data-dir", config.DataDirHelp())
+	flagreg.String(migrateStatusCmd.Flags(), "database", "Database URL (default: sqlite://<data-dir>/clawhammer.db)")
 }

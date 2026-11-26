@@ -83,3 +83,97 @@ func TestParseSize(t *testing.T) {
 		t.Fatal("want error")
 	}
 }
+
+func TestDefaultDataDirXDG(t *testing.T) {
+	xdg := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", xdg)
+	c, err := Load("", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(xdg, "clawhammer")
+	if c.Server.DataDir != want {
+		t.Fatalf("data dir %q, want %q", c.Server.DataDir, want)
+	}
+	if c.Database.URL != "sqlite://"+filepath.Join(want, "clawhammer.db") {
+		t.Fatalf("db url %q", c.Database.URL)
+	}
+
+	// Relative XDG_DATA_HOME is ignored per the XDG spec.
+	t.Setenv("XDG_DATA_HOME", "relative/dir")
+	c, _ = Load("", nil)
+	if !strings.HasSuffix(c.Server.DataDir, filepath.Join(".local", "share", "clawhammer")) {
+		t.Fatalf("relative XDG not ignored: %q", c.Server.DataDir)
+	}
+
+	// An explicit data_dir still wins.
+	t.Setenv("CLAWHAMMER_SERVER__DATA_DIR", filepath.Join(xdg, "explicit"))
+	c, _ = Load("", nil)
+	if c.Server.DataDir != filepath.Join(xdg, "explicit") {
+		t.Fatalf("explicit data dir lost: %q", c.Server.DataDir)
+	}
+}
+
+func TestConfigFileSearch(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	wd := t.TempDir()
+	t.Chdir(wd)
+
+	// Nothing anywhere: defaults.
+	if f := FindConfigFile(); f != "" && !strings.HasPrefix(f, SystemConfigDir) {
+		t.Fatalf("unexpected file %q", f)
+	}
+
+	// ~/.config fallback.
+	def := filepath.Join(home, ".config", "clawhammer")
+	_ = os.MkdirAll(def, 0o755)
+	_ = os.WriteFile(filepath.Join(def, "clawhammer.toml"), []byte("[server]\nurl = \"http://home\"\n"), 0o644)
+	c, err := Load("", nil)
+	if err != nil || c.Server.URL != "http://home" {
+		t.Fatalf("home config: %v %+v", err, c)
+	}
+
+	// Absolute XDG_CONFIG_HOME beats ~/.config; relative is ignored.
+	xdg := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(xdg, "clawhammer"), 0o755)
+	_ = os.WriteFile(filepath.Join(xdg, "clawhammer", "clawhammer.toml"), []byte("[server]\nurl = \"http://xdg\"\n"), 0o644)
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	if c, _ = Load("", nil); c.Server.URL != "http://xdg" {
+		t.Fatalf("xdg config: %+v", c.Server)
+	}
+	t.Setenv("XDG_CONFIG_HOME", "rel")
+	if c, _ = Load("", nil); c.Server.URL != "http://home" {
+		t.Fatalf("relative XDG_CONFIG_HOME not ignored: %+v", c.Server)
+	}
+
+	// ./clawhammer.toml beats the config dir.
+	_ = os.WriteFile(filepath.Join(wd, "clawhammer.toml"), []byte("[server]\nurl = \"http://cwd\"\n"), 0o644)
+	if c, _ = Load("", nil); c.Server.URL != "http://cwd" {
+		t.Fatalf("cwd config: %+v", c.Server)
+	}
+}
+
+// data_dir set in the config file takes effect (no circular lookup), and a
+// clawhammer.toml inside the data dir is not read.
+func TestDataDirFromFileNoCircularity(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Chdir(t.TempDir())
+	custom := filepath.Join(t.TempDir(), "d")
+	_ = os.MkdirAll(custom, 0o755)
+	_ = os.WriteFile(filepath.Join(custom, "clawhammer.toml"), []byte("[server]\nurl = \"http://indata\"\n"), 0o644)
+
+	f := filepath.Join(t.TempDir(), "c.toml")
+	_ = os.WriteFile(f, []byte("[server]\ndata_dir = \""+custom+"\"\n"), 0o644)
+	c, err := Load(f, nil)
+	if err != nil || c.Server.DataDir != custom {
+		t.Fatalf("data_dir from file: %v %q", err, c.Server.DataDir)
+	}
+	t.Setenv("CLAWHAMMER_SERVER__DATA_DIR", custom)
+	if c, _ = Load("", nil); c.Server.URL == "http://indata" {
+		t.Fatal("config read from inside the data dir")
+	}
+}

@@ -33,6 +33,8 @@ type Config struct {
 
 	// NoMigrate skips automatic migrations on server start (flag only).
 	NoMigrate bool `mapstructure:"-"`
+	// File is the config file that was loaded ("" when running on defaults).
+	File string `mapstructure:"-"`
 }
 
 // Server holds HTTP settings.
@@ -229,12 +231,70 @@ func ExpandHome(p string) string {
 	return p
 }
 
+// DefaultDataDir returns the default data directory: $XDG_DATA_HOME/clawhammer
+// when XDG_DATA_HOME is set to an absolute path (per the XDG spec, relative
+// values are ignored), otherwise ~/.local/share/clawhammer.
+func DefaultDataDir() string {
+	if x := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(x) {
+		return filepath.Join(x, "clawhammer")
+	}
+	return "~/.local/share/clawhammer"
+}
+
+// ConfigSearchHelp describes the config file search order for CLI help text.
+const ConfigSearchHelp = "default: the first of ./clawhammer.toml, " +
+	"$XDG_CONFIG_HOME/clawhammer/clawhammer.toml (~/.config/clawhammer/clawhammer.toml when unset), " +
+	"/etc/clawhammer/clawhammer.toml that exists; the data directory is never searched"
+
+// DataDirHelp describes the data directory default for CLI help text.
+func DataDirHelp() string {
+	return "Data directory (default: " + DefaultDataDir() + "; $XDG_DATA_HOME/clawhammer when XDG_DATA_HOME is an absolute path, else ~/.local/share/clawhammer)"
+}
+
+// ConfigDir returns the per-user config directory for clawhammer:
+// $XDG_CONFIG_HOME/clawhammer when XDG_CONFIG_HOME is an absolute path,
+// otherwise ~/.config/clawhammer. Empty when the home directory is unknown.
+func ConfigDir() string {
+	if x := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(x) {
+		return filepath.Join(x, "clawhammer")
+	}
+	if h, err := os.UserHomeDir(); err == nil {
+		return filepath.Join(h, ".config", "clawhammer")
+	}
+	return ""
+}
+
+// SystemConfigDir is where packages ship the system-wide config file.
+const SystemConfigDir = "/etc/clawhammer"
+
+// FindConfigFile implements the SPEC §4.1 search order when --config is not
+// given: ./clawhammer.toml, $XDG_CONFIG_HOME/clawhammer/clawhammer.toml,
+// /etc/clawhammer/clawhammer.toml (each also as .yaml/.yml). The first file
+// found wins; it returns "" when there is none.
+func FindConfigFile() string {
+	dirs := []string{"."}
+	if d := ConfigDir(); d != "" {
+		dirs = append(dirs, d)
+	}
+	dirs = append(dirs, SystemConfigDir)
+	for _, d := range dirs {
+		for _, ext := range []string{"toml", "yaml", "yml"} {
+			p := filepath.Join(d, "clawhammer."+ext)
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				return p
+			}
+		}
+	}
+	return ""
+}
+
 // Load builds the effective configuration. file may be empty; flags may be nil.
 func Load(file string, flags *pflag.FlagSet) (*Config, error) {
 	v := viper.New()
 	for k, d := range defaults {
 		v.SetDefault(k, d)
 	}
+	v.SetDefault("server.data_dir", DefaultDataDir())
 	v.SetEnvPrefix("CLAWHAMMER")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "__"))
 	v.AutomaticEnv()
@@ -249,17 +309,14 @@ func Load(file string, flags *pflag.FlagSet) (*Config, error) {
 		}
 	}
 
+	// The config file is found without consulting the data directory, so
+	// server.data_dir can be set in it (SPEC §4.1).
+	if file == "" {
+		file = FindConfigFile()
+	}
 	if file != "" {
 		v.SetConfigFile(file)
-	} else {
-		v.SetConfigName("clawhammer")
-		v.SetConfigType("toml")
-		v.AddConfigPath(".")
-		v.AddConfigPath(ExpandHome(v.GetString("server.data_dir")))
-	}
-	if err := v.ReadInConfig(); err != nil {
-		var nf viper.ConfigFileNotFoundError
-		if file != "" || !errors.As(err, &nf) {
+		if err := v.ReadInConfig(); err != nil {
 			return nil, fmt.Errorf("read config: %w", err)
 		}
 	}
@@ -273,6 +330,7 @@ func Load(file string, flags *pflag.FlagSet) (*Config, error) {
 	if err := v.Unmarshal(&c); err != nil {
 		return nil, err
 	}
+	c.File = file
 	if flags != nil {
 		if f := flags.Lookup("no-migrate"); f != nil {
 			c.NoMigrate = f.Value.String() == "true"

@@ -23,6 +23,6 @@ var adminUserDisableCmd = &cobra.Command{
 
 func init() {
 	adminUserCmd.AddCommand(adminUserDisableCmd)
-	flagreg.String(adminUserDisableCmd.Flags(), "data-dir", "Data directory")
-	flagreg.String(adminUserDisableCmd.Flags(), "database", "Database URL")
+	flagreg.String(adminUserDisableCmd.Flags(), "data-dir", config.DataDirHelp())
+	flagreg.String(adminUserDisableCmd.Flags(), "database", "Database URL (default: sqlite://<data-dir>/clawhammer.db)")
 }

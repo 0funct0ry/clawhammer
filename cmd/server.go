@@ -13,7 +13,18 @@ import (
 var serverCmd = &cobra.Command{
 	Use:   "server",
 	Short: "Run the clawhammer server",
-	Args:  cobra.NoArgs,
+	Long: `Run the clawhammer server.
+
+Config file (first found wins): --config, ./clawhammer.toml,
+$XDG_CONFIG_HOME/clawhammer/clawhammer.toml (default ~/.config/clawhammer/clawhammer.toml),
+/etc/clawhammer/clawhammer.toml. The data directory is never searched.
+Precedence: flags > environment (CLAWHAMMER_*) > config file > defaults.
+
+Data directory: $XDG_DATA_HOME/clawhammer, or ~/.local/share/clawhammer when
+XDG_DATA_HOME is unset or relative (override: --data-dir, server.data_dir).
+It holds the SQLite database (clawhammer.db), repos/, blobs/, ssh/ and master.key.
+The startup log reports the config file and data directory actually in use.`,
+	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := config.Load(cfgFile, cmd.Flags())
 		if err != nil {
@@ -31,8 +42,8 @@ func init() {
 	f := serverCmd.Flags()
 	flagreg.String(f, "listen", "HTTP listen address (default 127.0.0.1:7420)")
 	flagreg.String(f, "url", "Public base URL")
-	flagreg.String(f, "data-dir", "Data directory")
-	flagreg.String(f, "database", "Database URL")
+	flagreg.String(f, "data-dir", config.DataDirHelp())
+	flagreg.String(f, "database", "Database URL (default: sqlite://<data-dir>/clawhammer.db)")
 	flagreg.String(f, "ssh-listen", "SSH listen address")
 	flagreg.Bool(f, "no-migrate", "Do not run migrations on start")
 	flagreg.String(f, "log-level", "Log level: debug, info, warn, error")

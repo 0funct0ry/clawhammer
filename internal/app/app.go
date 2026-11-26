@@ -140,6 +140,7 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 			log.Warn("database has pending migrations; run `clawhammer migrate up`", "pending", n)
 		}
 	}
+	logStartupConfig(log, cfg)
 	for _, w := range Warnings(cfg) {
 		log.Warn(w)
 	}

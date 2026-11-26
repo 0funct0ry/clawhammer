@@ -53,7 +53,7 @@ it("avatar menu shows Settings, Site administration only for admins, theme, shor
   const { unmount } = mount();
   await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
   expect(screen.getByText(/@daniel · site admin/)).toBeInTheDocument();
-  for (const n of ["Your profile", "Settings", "Site administration", "Toggle theme", "Keyboard shortcuts", "Sign out"]) expect(screen.getByRole("menuitem", { name: new RegExp(n) })).toBeInTheDocument();
+  for (const n of ["Your profile", "Starred", "Settings", "Site administration", "Toggle theme", "Keyboard shortcuts", "Sign out"]) expect(screen.getByRole("menuitem", { name: new RegExp(n) })).toBeInTheDocument();
   unmount();
   signInAs({ username: "bob", display_name: "Bob Stone", is_site_admin: false });
   mount();

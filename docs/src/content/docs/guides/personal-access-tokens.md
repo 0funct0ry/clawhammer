@@ -20,4 +20,4 @@ echo "$TOKEN" | clawhammer auth login --host forge.example.com
 curl -H "Authorization: Bearer $TOKEN" https://forge.example.com/api/v1/repos
 ```
 
-Credentials from `clawhammer auth login` are stored in `~/.config/clawhammer/hosts.toml` (mode 0600).
+Credentials from `clawhammer auth login` are stored in `$XDG_CONFIG_HOME/clawhammer/hosts.toml` (default `~/.config/clawhammer/hosts.toml`) (mode 0600).

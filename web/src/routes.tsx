@@ -7,6 +7,7 @@ import { Home } from "./screens/Home";
 import { IssueDetail } from "./screens/IssueDetail";
 import { GlobalIssues } from "./screens/GlobalIssues";
 import { Explore } from "./screens/Explore";
+import { Starred } from "./screens/Starred";
 import { NewIssue } from "./screens/NewIssue";
 import { RepoLabels } from "./screens/RepoLabels";
 import { RepoMilestones } from "./screens/RepoMilestones";
@@ -68,6 +69,7 @@ export const routes: Route[] = [
   { pattern: "/runs", render: () => <RunList /> },
   { pattern: "/agents", render: () => <AgentsList /> },
   { pattern: "/leases", render: () => <Leases /> },
+  { pattern: "/-/starred", render: () => <Starred /> },
   { pattern: "/-/components", render: () => <Suspense fallback={null}><ComponentGallery /></Suspense> },
   { pattern: "/:owner/-/agents", render: () => <AgentsList /> },
   { pattern: "/:owner/-/agents/:slug", render: (p) => <AgentProfile owner={p.owner} slug={p.slug} /> },

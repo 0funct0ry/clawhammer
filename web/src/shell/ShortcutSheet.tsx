@@ -2,7 +2,7 @@ import { Dialog } from "../components/Dialog";
 import { Kbd } from "../components/Kbd";
 
 const rows: [string, string][] = [
-  ["Command palette", "⌘K"], ["Search", "/"], ["This sheet", "?"], ["Home", "g h"], ["Issues", "g i"], ["Pull Requests", "g p"], ["Milestones", "g m"], ["Explore", "g e"],
+  ["Command palette", "⌘K"], ["Search", "/"], ["This sheet", "?"], ["Home", "g h"], ["Issues", "g i"], ["Pull Requests", "g p"], ["Milestones", "g m"], ["Settings", "g s"], ["Explore", "g e"],
   ["Runs", "g r"], ["Code", "g c"], ["Agents", "g a"], ["Leases", "g l"], ["Move in lists", "j / k"], ["Open", "o"],
   ["Create", "c"], ["File finder", "t"], ["Switch ref", "w"], ["Follow log", "f"], ["Next / previous file", "] / ["],
   ["Next / previous failure", "n / p"], ["Submit", "⌘Enter"], ["Close", "Esc"],
