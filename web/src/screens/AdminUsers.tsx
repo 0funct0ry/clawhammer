@@ -6,12 +6,17 @@ import { FormError } from "../components/FormError";
 import { Table } from "../components/Table";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
+import { useClientTable } from "../lib/useClientTable";
 import { useUser, type User } from "../lib/session";
+import { AdminPager, AdminToolbar } from "./AdminToolbar";
 
-/** Admin › Users: every account with role and status; promote to site admin, disable or re-enable. Backed by /admin/users. */
+type Row = User & { disabled_at?: string };
+
+/** Admin › Users: every account with role and status in a searchable, sortable, paginated table; promote to site admin, disable or re-enable. Backed by /admin/users. */
 export function AdminUsers() {
   const me = useUser();
-  const [users, setUsers] = useState<User[] & { disabled_at?: string }[] | null>(null);
+  const [users, setUsers] = useState<Row[] | null>(null);
+  const t = useClientTable<Row>(users ?? [], (u) => `${u.username} ${u.display_name} ${u.email}`, { name: (a, b) => a.username.localeCompare(b.username), newest: (a, b) => b.created_at.localeCompare(a.created_at), admins: (a, b) => Number(b.is_site_admin) - Number(a.is_site_admin) });
   const [err, setErr] = useState("");
   const load = useCallback(() => { api<{ items: User[] }>("GET", "/admin/users").then((r) => setUsers(r.items)).catch((e) => setErr(errorText(e))); }, []);
   useEffect(load, [load]);
@@ -21,8 +26,9 @@ export function AdminUsers() {
   };
   return (
     <Box title="Users" right={users?.length}>
+      <AdminToolbar label="Search users" q={t.q} onQ={t.setQ} sort={t.sort} onSort={t.setSort} sorts={[{ value: "name", label: "Username" }, { value: "newest", label: "Newest" }, { value: "admins", label: "Admins first" }]} />
       <FormError message={err} />
-      {users && <Table rows={users as (User & { disabled_at?: string })[]} columns={[
+      {users && <Table rows={t.rows} columns={[
         { key: "n", header: "User", render: (u) => <><b>{u.display_name}</b> <span className="hint">@{u.username}</span></> },
         { key: "e", header: "Email", render: (u) => u.email },
         { key: "r", header: "Role", render: (u) => <Chip tone={u.is_site_admin ? "blue" : "ghost"}>{u.is_site_admin ? "site admin" : "member"}</Chip> },
@@ -33,6 +39,7 @@ export function AdminUsers() {
             {u.disabled_at ? <Button sm onClick={() => act(u.username, "enable")}>Enable</Button> : <Button sm onClick={() => act(u.username, "disable")}>Disable</Button>}
           </span>) },
       ]} />}
+      <AdminPager page={t.page} pageCount={t.pageCount} onChange={t.setPage} />
     </Box>
   );
 }

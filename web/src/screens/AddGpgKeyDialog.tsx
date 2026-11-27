@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { FormError } from "../components/FormError";
+import { CodeEditor } from "../components/ui/CodeEditor";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
 
@@ -22,8 +23,8 @@ export function AddGpgKeyDialog({ open, onClose, onAdded }: { open: boolean; onC
       <Button variant="pri" disabled={!key.trim()} onClick={add}>Add GPG key</Button>
     </>}>
       <div className="form">
-        <div className="field"><label htmlFor="gk-key">Public key</label>
-          <textarea id="gk-key" className="input mono" rows={8} value={key} onChange={(e) => setKey(e.target.value)} placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----" spellCheck={false} />
+        <div className="field"><label>Public key</label>
+          <CodeEditor label="Public key" language="text" fileName="key.asc" value={key} onChange={setKey} height={180} />
           <span className="hint">Export it with <code>gpg --armor --export you@example.com</code>.</span></div>
         <FormError message={err} />
       </div>

@@ -10,12 +10,17 @@ import { api, ApiError } from "../lib/api";
 import { errorText } from "../lib/errorText";
 import type { OrgInfo, OrgMember, Team } from "../lib/orgs";
 import { useApiGet } from "../lib/useApiGet";
+import { OrgHeader } from "../parts/OrgHeader";
+import { useNavigate } from "../router/hooks";
 import { Link } from "../router/Link";
+import { useUser } from "../lib/session";
 import { NotFound } from "./NotFound";
 
 /** `/{org}/-/teams/{team}`: a Team's members and default role. Members of the Organization can see it; owners can add or remove members. Non-members get the 404 page. */
 export function TeamPage({ org, team }: { org: string; team: string }) {
   const base = `/orgs/${org}/teams/${team}`;
+  const navigate = useNavigate();
+  const me = useUser();
   const info = useApiGet<OrgInfo>(`/orgs/${org}`);
   const [data, setData] = useState<{ team: Team; members: OrgMember[] } | null>(null);
   const [missing, setMissing] = useState(false);
@@ -29,9 +34,11 @@ export function TeamPage({ org, team }: { org: string; team: string }) {
   const act = async (fn: () => Promise<unknown>, done: string) => { setErr(""); try { await fn(); toast(done); await load(); } catch (e) { setErr(errorText(e)); } };
   return (
     <div className="page">
+      {info.data && <OrgHeader info={info.data} tab="teams" />}
       <h1 className="h1">{data.team.name} <Chip>{data.team.default_role}</Chip></h1>
       <p className="hint">Team in <Link to={`/${org}`}>{org}</Link></p>
       <FormError message={err} />
+      {me && data.members.some((m) => m.username === me.username) && <p><Button sm onClick={() => act(async () => { await api("DELETE", `${base}/members/${me.username}`); navigate(`/${org}/-/teams`); }, `Left ${data.team.name}`)}>Leave Team</Button></p>}
       <Box title="Members" right={data.members.length}>
         {manage && <div className="row" style={{ padding: "10px 14px", gap: 8 }}>
           <UserPicker label="Username" value={user} onChange={setUser} exclude={data.members.map((m) => m.username)} />

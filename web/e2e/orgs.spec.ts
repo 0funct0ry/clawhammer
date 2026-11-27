@@ -19,7 +19,9 @@ test("create an Organization, a Team and an internal Repository", async ({ page 
   await expect(page.getByText("Northwind Labs")).toBeVisible();
 
   await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page).toHaveURL(/\/northwind\/-\/settings$/);
+  await expect(page).toHaveURL(/\/northwind\/-\/settings\/organization$/);
+  await page.getByRole("navigation", { name: "Organization" }).getByRole("link", { name: "Teams" }).click();
+  await page.getByRole("button", { name: "New Team" }).click();
   await page.getByLabel("Team name").fill("backend");
   await page.getByRole("radio", { name: "write" }).click();
   await page.getByRole("button", { name: "Create Team" }).click();

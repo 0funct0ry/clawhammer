@@ -94,6 +94,13 @@ type User struct {
 	IsSiteAdmin bool       `json:"is_site_admin"`
 	CreatedAt   time.Time  `json:"created_at"`
 	DisabledAt  *time.Time `json:"disabled_at,omitempty"`
+	Bio         string     `json:"bio"`
+	Website     string     `json:"website"`
+	Location    string     `json:"location"`
+	// Preferences: theme (system|light|dark), tab size and diff view; blank in other people's profiles.
+	Theme    string `json:"theme,omitempty"`
+	TabSize  int    `json:"tab_size,omitempty"`
+	DiffView string `json:"diff_view,omitempty"`
 }
 
 // ValidateTeamSlug checks a Team slug (unique within its Organization, not global).

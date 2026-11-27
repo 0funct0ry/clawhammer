@@ -20,6 +20,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/explore"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
+	"github.com/0funct0ry/clawhammer/internal/service/maintenance"
 	"github.com/0funct0ry/clawhammer/internal/service/org"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/service/pull"
@@ -49,6 +50,9 @@ type Deps struct {
 	Browse          *browse.Service
 	Tokens          *token.Service
 	SSHKeys         *sshkey.Service
+	Maintenance     *maintenance.Service
+	// Config is the effective configuration with secrets removed, shown read-only in site administration.
+	Config any
 	// SSH describes the built-in SSH server; nil when it is disabled.
 	SSH           *SSHInfo
 	ServerURL     string
@@ -136,11 +140,20 @@ func Register(r gin.IRouter, d *Deps) {
 	g.POST("/auth/register", d.register)
 	g.GET("/auth/invite", d.inviteCheck)
 	g.GET("/users/:user", d.optionalAuth(), d.profile)
+	g.GET("/users/:user/pins", d.optionalAuth(), d.userRepos(func(d *Deps, c *gin.Context) ([]*domain.Repo, error) {
+		return d.Repos.PinnedBy(c.Request.Context(), actor(c), c.Param("user"))
+	}))
+	g.GET("/users/:user/starred", d.optionalAuth(), d.userRepos(func(d *Deps, c *gin.Context) ([]*domain.Repo, error) {
+		return d.Repos.StarredBy(c.Request.Context(), actor(c), c.Param("user"))
+	}))
+	g.GET("/users/:user/contributions", d.optionalAuth(), d.contributions)
+	g.GET("/avatars/:slug", d.serveAvatar)
 	g.GET("/principals/:slug", d.optionalAuth(), d.principalProfile)
 	g.GET("/owners/:slug", d.optionalAuth(), d.owner)
 	g.GET("/orgs/:org", d.optionalAuth(), d.getOrg)
 	g.GET("/orgs/:org/members", d.optionalAuth(), d.listOrgMembers)
 	g.GET("/orgs/:org/teams", d.optionalAuth(), d.listTeams)
+	g.GET("/orgs/:org/labels", d.optionalAuth(), d.listOrgLabels)
 	g.GET("/orgs/:org/teams/:team", d.optionalAuth(), d.getTeam)
 	g.GET("/repos", d.optionalAuth(), d.listRepos)
 	g.GET("/repos/:owner/:name", d.optionalAuth(), d.getRepo)
@@ -165,6 +178,7 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/pulls", d.listPulls)
 	rb.GET("/pulls/template", d.pullTemplate)
 	rb.GET("/pulls/settings", d.pullSettings)
+	rb.GET("/features", d.getFeatures)
 	rb.GET("/pulls/:n", d.getPull)
 	rb.GET("/pulls/:n/status", d.pullStatus)
 	rb.GET("/pulls/:n/compare", d.pullCompare)
@@ -193,6 +207,8 @@ func Register(r gin.IRouter, d *Deps) {
 	a.DELETE("/repos/:owner/:name/branches/*branch", d.deleteBranch)
 	a.GET("/user/starred", d.listStarred)
 	a.PUT("/user/starred/:owner/:name", d.starRepo(true))
+	a.PUT("/user/pins/:owner/:name", d.pinRepo(true))
+	a.DELETE("/user/pins/:owner/:name", d.pinRepo(false))
 	a.DELETE("/user/starred/:owner/:name", d.starRepo(false))
 	a.GET("/repos/:owner/:name/subscription", d.getSubscription)
 	a.PUT("/repos/:owner/:name/subscription", d.putSubscription)
@@ -213,6 +229,7 @@ func Register(r gin.IRouter, d *Deps) {
 	a.DELETE("/repos/:owner/:name/pulls/:n/reviewers/:slug", d.removeReviewer)
 	a.POST("/repos/:owner/:name/pulls/:n/suggestions/apply", d.applySuggestions)
 	a.PUT("/repos/:owner/:name/pulls/settings", d.setPullSettings)
+	a.PUT("/repos/:owner/:name/features", d.putFeatures)
 	a.GET("/repos/:owner/:name/protection", d.listProtection)
 	a.GET("/repos/:owner/:name/protection/preview", d.previewProtection)
 	a.POST("/repos/:owner/:name/protection", d.createProtection)
@@ -248,6 +265,7 @@ func Register(r gin.IRouter, d *Deps) {
 	a.DELETE("/repos/:owner/:name/milestones/:title", d.deleteMilestone)
 	a.PATCH("/repos/:owner/:name", d.updateRepo)
 	a.POST("/repos/:owner/:name/rename", d.renameRepo)
+	a.DELETE("/repos/:owner/:name", d.deleteRepo)
 	a.POST("/repos/:owner/:name/transfer", d.transferRepo)
 	a.GET("/repos/:owner/:name/access", d.listAccess)
 	a.PUT("/repos/:owner/:name/collaborators/:user", d.putCollaborator)
@@ -265,10 +283,25 @@ func Register(r gin.IRouter, d *Deps) {
 	a.DELETE("/orgs/:org/members/:user", d.removeOrgMember)
 	a.POST("/orgs/:org/transfer", d.transferOrgOwner)
 	a.POST("/orgs/:org/teams", d.createTeam)
+	a.POST("/orgs/:org/labels", d.createOrgLabel)
+	a.PATCH("/orgs/:org/labels/:label", d.updateOrgLabel)
+	a.DELETE("/orgs/:org/labels/:label", d.deleteOrgLabel)
 	a.DELETE("/orgs/:org/teams/:team", d.deleteTeam)
 	a.PUT("/orgs/:org/teams/:team/members/:user", d.addTeamMember)
 	a.DELETE("/orgs/:org/teams/:team/members/:user", d.removeTeamMember)
 	a.POST("/orgs/:org/repos", d.createOrgRepo)
+	a.PATCH("/user/profile", requireSession(), d.updatePublicProfile)
+	a.PUT("/user/preferences", requireSession(), d.setPreferences)
+	a.GET("/user/sessions", requireSession(), d.listSessions)
+	a.DELETE("/user/sessions/:id", requireSession(), d.revokeSession)
+	a.GET("/user/emails", requireSession(), d.listEmails)
+	a.POST("/user/emails", requireSession(), d.addEmail)
+	a.POST("/user/emails/verify", requireSession(), d.verifyEmail)
+	a.DELETE("/user/emails/:id", requireSession(), d.removeEmail)
+	a.POST("/user/emails/:id/primary", requireSession(), d.makePrimaryEmail)
+	a.PUT("/user/avatar", requireSession(), d.uploadAvatar)
+	a.DELETE("/user/avatar", requireSession(), d.deleteAvatar)
+	a.DELETE("/user", requireSession(), d.deleteAccount)
 	a.GET("/user/tokens", requireSession(), d.listTokens)
 	a.POST("/user/tokens", requireSession(), d.createToken)
 	a.DELETE("/user/tokens/:id", requireSession(), d.revokeToken)
@@ -288,6 +321,15 @@ func Register(r gin.IRouter, d *Deps) {
 	adm.POST("/users/:user/disable", d.disableUser)
 	adm.POST("/users/:user/enable", d.enableUser)
 	adm.POST("/users/:user/promote", d.promoteUser)
+	adm.GET("/stats", d.adminStats)
+	adm.GET("/orgs", d.adminOrgs)
+	adm.GET("/repos", d.adminRepos)
+	adm.DELETE("/repos/:owner/:name", d.adminDeleteRepo)
+	adm.GET("/storage", d.adminStorage)
+	adm.GET("/config", d.adminConfig)
+	adm.GET("/audit", d.adminAudit)
+	adm.GET("/tasks", d.adminTasks)
+	adm.POST("/tasks", d.adminStartTask)
 }
 
 func (d *Deps) readyz(c *gin.Context) {

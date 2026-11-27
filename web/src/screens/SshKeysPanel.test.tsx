@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { typeInEditor } from "../test-utils/cmReady";
 import userEvent from "@testing-library/user-event";
 import { mockFetch } from "../test-utils/mockFetch";
 import { SshKeysPanel } from "./SshKeysPanel";
@@ -28,7 +29,7 @@ it("adds a key and reloads the list", async () => {
   });
   render(<SshKeysPanel />);
   await userEvent.click(await screen.findByRole("button", { name: "Add SSH key" }));
-  await userEvent.type(screen.getByLabelText("Key"), "ssh-ed25519 AAAA");
+  await typeInEditor("Key", "ssh-ed25519 AAAA");
   await userEvent.click(screen.getAllByRole("button", { name: "Add SSH key" }).at(-1)!);
   expect(await screen.findByText("SHA256:abc")).toBeInTheDocument();
   expect(JSON.parse(String(calls.find((c) => c.key === "POST /api/v1/user/keys")!.init?.body))).toEqual({ title: "", key: "ssh-ed25519 AAAA" });

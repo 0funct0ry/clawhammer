@@ -432,3 +432,9 @@ func (q *Q) SearchUsers(ctx context.Context, prefix string, limit int) ([]domain
 	}
 	return out, rows.Err()
 }
+
+// DeleteRepo removes a Repository row; dependent rows cascade.
+func (q *Q) DeleteRepo(ctx context.Context, id string) error {
+	_, err := q.exec(ctx, `DELETE FROM repos WHERE id = ?`, id)
+	return err
+}

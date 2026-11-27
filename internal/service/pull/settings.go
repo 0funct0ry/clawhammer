@@ -39,6 +39,9 @@ func (s *Service) SetSettings(ctx context.Context, actor *store.UserRow, r *doma
 	if len(clean) == 0 {
 		return in, invalid("pull.no_strategy", "enable at least one merge strategy")
 	}
+	if len(in.Template) > 64<<10 {
+		return in, invalid("pull.template_too_large", "the template can be at most 64 KB")
+	}
 	in.MergeStrategies = clean
 	err := s.Store.Tx(ctx, func(q *store.Q) error { return q.SetPullSettings(ctx, r.ID, in) })
 	return in, err

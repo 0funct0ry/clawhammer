@@ -19,6 +19,8 @@ import { GlobalPulls } from "./screens/GlobalPulls";
 import { IssueList } from "./screens/IssueList";
 import { Leases } from "./screens/Leases";
 import { OrgSettings } from "./screens/OrgSettings";
+import { OrgMembers } from "./screens/OrgMembers";
+import { OrgTeams } from "./screens/OrgTeams";
 import { OwnerPage } from "./screens/OwnerPage";
 import { TeamPage } from "./screens/TeamPage";
 import { PullDetail } from "./screens/PullDetail";
@@ -74,6 +76,9 @@ export const routes: Route[] = [
   { pattern: "/:owner/-/agents", render: () => <AgentsList /> },
   { pattern: "/:owner/-/agents/:slug", render: (p) => <AgentProfile owner={p.owner} slug={p.slug} /> },
   { pattern: "/:owner/-/settings", render: (p) => <OrgSettings org={p.owner} /> },
+  { pattern: "/:owner/-/settings/:section", render: (p) => <OrgSettings org={p.owner} section={p.section} /> },
+  { pattern: "/:owner/-/members", render: (p) => <OrgMembers org={p.owner} /> },
+  { pattern: "/:owner/-/teams", render: (p) => <OrgTeams org={p.owner} /> },
   { pattern: "/:owner/-/teams/:team", render: (p) => <TeamPage org={p.owner} team={p.team} /> },
   { pattern: "/:owner", render: (p) => <OwnerPage owner={p.owner} /> },
   { pattern: "/:owner/:repo", render: (p) => <RepoCode {...o(p)} /> },

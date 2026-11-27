@@ -5,7 +5,7 @@ import { FormError } from "../components/FormError";
 import { Input } from "../components/Input";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
-import { EMPTY_RULES, type ProtectionRules } from "../lib/protection";
+import { blocks, EMPTY_RULES, type ProtectionRules } from "../lib/protection";
 
 const FLAGS: [keyof ProtectionRules, string][] = [
   ["require_pr", "Require a Pull Request (no direct pushes)"], ["require_human_approval", "Require an approval from a User"],
@@ -61,6 +61,12 @@ export function AddProtectionDialog({ open, owner, repo, onClose, onAdded }: { o
             <input type="checkbox" checked={rules[k] as boolean} onChange={(e) => setRules({ ...rules, [k]: e.target.checked })} aria-label={label} />{label}
           </label>
         ))}
+        <div className="field"><label>What this rule blocks</label>
+          {(() => {
+            const list = blocks({ ...rules, required_checks: checks.split(",").map((c) => c.trim()).filter(Boolean) }, kind);
+            return list.length === 0 ? <span className="hint">Nothing yet. Turn on a restriction above.</span> : <ul aria-label="What this rule blocks" style={{ margin: 0, paddingLeft: 18 }}>{list.map((b) => <li key={b}>{b}</li>)}</ul>;
+          })()}
+        </div>
         <FormError message={err} />
       </div>
     </Dialog>

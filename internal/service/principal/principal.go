@@ -240,6 +240,7 @@ func (s *Service) Profile(ctx context.Context, username string) (*domain.User, e
 	}
 	pub := u.User
 	pub.Email = ""
+	pub.Theme, pub.TabSize, pub.DiffView = "", 0, ""
 	return &pub, nil
 }
 

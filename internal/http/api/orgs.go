@@ -491,3 +491,76 @@ func (d *Deps) searchUsers(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"users": us})
 }
+
+func (d *Deps) deleteRepo(c *gin.Context) {
+	r, ok := d.repoAdmin(c)
+	if !ok {
+		return
+	}
+	if err := d.Repos.Delete(c.Request.Context(), actor(c), r); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) listOrgLabels(c *gin.Context) {
+	o, ok := d.orgFor(c)
+	if !ok {
+		return
+	}
+	ls, err := d.Orgs.Labels(c.Request.Context(), o)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"labels": ls})
+}
+
+func (d *Deps) createOrgLabel(c *gin.Context) {
+	var req domain.Label
+	if c.ShouldBindJSON(&req) != nil {
+		bad(c)
+		return
+	}
+	o, ok := d.orgFor(c)
+	if !ok || !orgScope(c) {
+		return
+	}
+	l, err := d.Orgs.CreateLabel(c.Request.Context(), actor(c), o, req)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, l)
+}
+
+func (d *Deps) updateOrgLabel(c *gin.Context) {
+	var req domain.Label
+	if c.ShouldBindJSON(&req) != nil {
+		bad(c)
+		return
+	}
+	o, ok := d.orgFor(c)
+	if !ok || !orgScope(c) {
+		return
+	}
+	l, err := d.Orgs.UpdateLabel(c.Request.Context(), actor(c), o, c.Param("label"), req)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, l)
+}
+
+func (d *Deps) deleteOrgLabel(c *gin.Context) {
+	o, ok := d.orgFor(c)
+	if !ok || !orgScope(c) {
+		return
+	}
+	if err := d.Orgs.DeleteLabel(c.Request.Context(), actor(c), o, c.Param("label")); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}

@@ -11,12 +11,13 @@ let csrf = "";
 /** Remember the CSRF token returned by sign-in / GET /user; sent on unsafe requests. */
 export function setCsrf(token: string) { csrf = token; }
 
-/** Performs a JSON request and returns the parsed body (undefined for 204). Throws ApiError on non-2xx. */
+/** Performs a JSON request (a Blob body, such as an avatar File, is sent as-is) and returns the parsed body (undefined for 204). Throws ApiError on non-2xx. */
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const raw = typeof Blob !== "undefined" && body instanceof Blob;
+  if (body !== undefined && !raw) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrf) headers["X-Clawhammer-CSRF"] = csrf;
-  const res = await fetch(`/api/v1${path}`, { method, headers, credentials: "same-origin", body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(`/api/v1${path}`, { method, headers, credentials: "same-origin", body: body === undefined ? undefined : raw ? (body as Blob) : JSON.stringify(body) });
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   let data: unknown;

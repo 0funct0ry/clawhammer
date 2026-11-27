@@ -10,10 +10,10 @@ const b = "/acme/demo";
 const pages: [string, string][] = [
   ["/", "Activity"], ["/setup", "Set up clawhammer"], ["/sign-in", "Sign in"],
   ["/issues", "Assigned to you"], ["/pulls", "Review requested"], ["/milestones", "Milestones"], ["/explore/repos", "Explore"], ["/explore/users", "Explore"], ["/new/repo", "Create a new Repository"], ["/new/org", "Create a new Organization"], ["/new/migrate", "Migrate a Repository"], ["/runs", "No Runs yet"], [`${b}/runs`, "No Runs yet"], [`${b}/runs/318`, "No Runs yet"],
-  [`${b}/releases`, "No Releases yet"], [`${b}/settings`, "Danger zone"], [`${b}/settings/access`, "Deploy keys"],
-  [`${b}/settings/protection`, "Protection rules"], [`${b}/settings/pipelines`, "No Secrets or Variables yet"], [`${b}/settings/mirrors`, "No Mirrors yet"],
-  [`${b}/settings/webhooks`, "No Webhooks yet"], ["/admin", "Site administration"], ["/admin/organizations", "Nothing to show yet"],
-  ["/admin/runners", "Nothing to show yet"], ["/admin/storage", "Nothing to show yet"],
+  [`${b}/releases`, "No Releases yet"], [`${b}/settings`, "Danger zone"], [`${b}/settings/deploy-keys`, "Deploy keys"],
+  [`${b}/settings/branches`, "Branch protection"], [`${b}/settings/secrets`, "No Secrets yet"], [`${b}/settings/mirrors`, "No Mirrors yet"],
+  [`${b}/settings/webhooks`, "No Webhooks yet"], ["/admin", "Site administration"],
+  ["/admin/runners", "No Runners yet"], ["/admin/mirrors", "No Mirrors yet"],
 ];
 const agentPages: [string, string][] = [
   [`${b}/settings/agents`, "No Autonomy Policy"], ["/agents", "No Agents yet"], ["/leases", "No Leases held"], [`${b}/leases`, "No Leases held"], ["/acme/-/agents/scout", "No such Agent"],
@@ -65,7 +65,7 @@ describe("real data screens", () => {
     mockFetch({ "GET /api/v1/owners/daniel": { body: { kind: "user", slug: "daniel", display_name: "Daniel Brooks" } }, "GET /api/v1/users/daniel": { body: { user: { id: "1", username: "daniel", display_name: "Daniel Brooks", is_site_admin: true, created_at: "" } } } });
     visit("/daniel");
     expect(await screen.findByText("Daniel Brooks")).toBeInTheDocument();
-    expect(screen.getByText("No Repositories yet")).toBeInTheDocument();
+    expect(screen.getByText("Nothing pinned yet")).toBeInTheDocument();
   });
 
   it("/admin/users lists real users, /admin/invites lists invites, /settings shows the form", async () => {

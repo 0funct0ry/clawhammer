@@ -3,6 +3,7 @@ import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { FormError } from "../components/FormError";
 import { Input } from "../components/Input";
+import { CodeEditor } from "../components/ui/CodeEditor";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
 import type { SshKey } from "../lib/repos";
@@ -35,8 +36,8 @@ export function AddSshKeyDialog({ open, path, deploy = false, onClose, onAdded }
     </>}>
       <div className="form">
         <div className="field"><label htmlFor="sk-title">Title</label><Input id="sk-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={deploy ? "CI server" : "laptop"} /></div>
-        <div className="field"><label htmlFor="sk-key">Key</label>
-          <textarea id="sk-key" className="input mono" rows={5} value={key} onChange={(e) => setKey(e.target.value)} placeholder="ssh-ed25519 AAAA… you@host" spellCheck={false} />
+        <div className="field"><label>Key</label>
+          <CodeEditor label="Key" language="text" fileName="key.pub" value={key} onChange={setKey} height={120} />
           <span className="hint">Paste the content of your <code>.pub</code> file: ed25519, ecdsa, or rsa with at least 3072 bits.</span></div>
         {deploy && (
           <label style={{ display: "flex", gap: 8, alignItems: "center" }}>

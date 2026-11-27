@@ -2,9 +2,12 @@
 package app
 
 import (
+	"net/url"
+
 	"context"
 	"errors"
 	"fmt"
+	"github.com/go-viper/mapstructure/v2"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -29,6 +32,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/explore"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
+	"github.com/0funct0ry/clawhammer/internal/service/maintenance"
 	"github.com/0funct0ry/clawhammer/internal/service/org"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
@@ -65,7 +69,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	branches := branch.New(repos, protection)
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, Tokens: token.New(st), SSHKeys: sshkey.New(st), ServerURL: cfg.Server.URL,
+		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -201,4 +205,26 @@ func sweepSessions(ctx context.Context, st *store.Store) {
 			_ = st.Q().DeleteExpiredSessions(ctx, time.Now())
 		}
 	}
+}
+
+// redactedConfig returns the effective configuration keyed by its config-file names, with secrets replaced by "***".
+func redactedConfig(cfg *config.Config) map[string]any {
+	c := *cfg
+	if c.Storage.S3.SecretKey != "" {
+		c.Storage.S3.SecretKey = "***"
+	}
+	if c.Storage.S3.AccessKey != "" {
+		c.Storage.S3.AccessKey = "***"
+	}
+	if u, err := url.Parse(c.Database.URL); err == nil && u.User != nil {
+		if _, has := u.User.Password(); has {
+			u.User = url.UserPassword(u.User.Username(), "***")
+			c.Database.URL = u.String()
+		}
+	}
+	out := map[string]any{}
+	if err := mapstructure.Decode(c, &out); err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	return out
 }

@@ -23,13 +23,14 @@ export function RepoHead({ owner, repo, tab, visibility }: { owner: string; repo
   const n = (v?: number) => (v ? v : undefined);
   const b = `/${owner}/${repo}`;
   const vis = visibility ?? d?.repo.visibility;
+  const f = d?.features;
   const items = [
     { id: "code", label: "Code", to: b }, { id: "issues", label: "Issues", to: `${b}/issues`, count: n(c?.open_issues) },
     { id: "pulls", label: "Pull Requests", to: `${b}/pulls`, count: n(c?.open_pulls) }, { id: "runs", label: "Runs", to: `${b}/runs` },
     { id: "releases", label: "Releases", to: `${b}/releases`, count: n(c?.releases) }, { id: "activity", label: "Activity", to: `${b}/activity` },
     ...(agents ? [{ id: "leases", label: "Leases", to: `${b}/leases` }] : []),
     { id: "settings", label: "Settings", to: `${b}/settings` },
-  ];
+  ].filter((i) => !(i.id === "issues" && f?.issues === false) && !(i.id === "pulls" && f?.pulls === false) && !(i.id === "releases" && f?.releases === false) && !(i.id === "runs" && f?.pipelines === false));
   const soc = d?.social;
   const description = d && (d.repo.description || soc?.topics.length || soc?.website || d.repo.pushed_at) ? (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

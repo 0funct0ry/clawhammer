@@ -160,3 +160,36 @@ func (s *Service) Transfer(ctx context.Context, actor *store.UserRow, r *domain.
 	}
 	return s.Store.Q().RepoByID(ctx, r.ID)
 }
+
+// Delete permanently removes the Repository (database rows and the Git data on disk). It needs admin rights and is audited.
+func (s *Service) Delete(ctx context.Context, actor *store.UserRow, r *domain.Repo) error {
+	if !s.Can(ctx, actor, r, Admin) {
+		return domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
+	}
+	err := s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.DeleteRepo(ctx, r.ID); err != nil {
+			return err
+		}
+		return q.WriteAudit(ctx, store.AuditEntry{ActorID: actor.ID, Action: "repo.delete", Subject: r.Owner + "/" + r.Name}, s.Now())
+	})
+	if err != nil {
+		return err
+	}
+	if err := s.Engine.Remove(r.OwnerID, r.ID); err != nil && s.Log != nil {
+		s.Log.Warn("repo delete: remove git data", "repo", r.ID, "err", err)
+	}
+	return nil
+}
+
+// Features returns the Repository's feature switches.
+func (s *Service) Features(ctx context.Context, r *domain.Repo) (domain.RepoFeatures, error) {
+	return s.Store.Q().RepoFeaturesFor(ctx, r.ID)
+}
+
+// SetFeatures changes the feature switches (admin only).
+func (s *Service) SetFeatures(ctx context.Context, actor *store.UserRow, r *domain.Repo, f domain.RepoFeatures) (domain.RepoFeatures, error) {
+	if !s.Can(ctx, actor, r, Admin) {
+		return f, domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
+	}
+	return f, s.Store.Tx(ctx, func(q *store.Q) error { return q.SetRepoFeatures(ctx, r.ID, f) })
+}

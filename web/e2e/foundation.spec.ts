@@ -62,6 +62,7 @@ test("admin creates an invite; a second user registers and has a profile", async
   await expect(p2).toHaveURL(/\/$/);
   await p2.goto("/bob");
   await expect(p2.getByText("@bob")).toBeVisible();
+  await p2.getByRole("button", { name: "Repositories" }).click();
   await expect(p2.getByText("No Repositories yet")).toBeVisible();
   await p2.goto("/admin");
   await expect(p2.getByText("Site administration")).toHaveCount(0); // not an admin: menu entry hidden

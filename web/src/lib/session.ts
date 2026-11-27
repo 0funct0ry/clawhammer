@@ -1,5 +1,9 @@
 import { api, ApiError, setCsrf } from "./api";
 import { createStore } from "./store";
+import { applyTheme } from "./theme";
+
+/** The user's stored theme follows them to every browser: apply it when the user loads. */
+const follow = (u: User) => { if (u.theme) applyTheme(u.theme); };
 
 /** The signed-in user as returned by GET /user. */
 export interface User {
@@ -9,6 +13,12 @@ export interface User {
   email?: string;
   is_site_admin: boolean;
   created_at: string;
+  bio?: string;
+  website?: string;
+  location?: string;
+  theme?: "system" | "light" | "dark";
+  tab_size?: number;
+  diff_view?: "unified" | "split";
 }
 
 export interface SessionState {
@@ -29,6 +39,7 @@ interface SessionBody { user: User; csrf: string }
 /** Marks the session authenticated after sign-in, setup or registration. */
 export function setSession(b: SessionBody) {
   setCsrf(b.csrf);
+  follow(b.user);
   sessionStore.set((s) => ({ ...s, status: "authed", user: b.user }));
 }
 
@@ -45,6 +56,7 @@ export async function loadSession(): Promise<void> {
     try {
       const b = await api<SessionBody>("GET", "/user");
       setCsrf(b.csrf);
+      follow(b.user);
       sessionStore.set({ status: "authed", user: b.user, registration });
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 401) throw e;

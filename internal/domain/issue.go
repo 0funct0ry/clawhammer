@@ -178,4 +178,14 @@ type PullRequest struct {
 type PullSettings struct {
 	MergeStrategies     []string `json:"merge_strategies"`
 	DeleteBranchOnMerge bool     `json:"delete_branch_on_merge"`
+	// Template is the Pull Request description template edited in settings; empty falls back to .clawhammer/pull_request_template.md.
+	Template string `json:"template"`
+}
+
+// RepoFeatures are the per-Repository feature switches (all on by default).
+type RepoFeatures struct {
+	Issues    bool `json:"issues"`
+	Pulls     bool `json:"pulls"`
+	Releases  bool `json:"releases"`
+	Pipelines bool `json:"pipelines"`
 }

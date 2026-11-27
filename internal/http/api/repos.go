@@ -119,6 +119,9 @@ func (d *Deps) getRepo(c *gin.Context) {
 	if st, err := d.Repos.StatsOf(c.Request.Context(), r); err == nil {
 		out["stats"] = st
 	}
+	if f, err := d.Repos.Features(c.Request.Context(), r); err == nil {
+		out["features"] = f
+	}
 	if d.Issues != nil {
 		counts, err := d.Issues.RepoCounts(c.Request.Context(), r)
 		if err != nil {
@@ -281,4 +284,72 @@ func (d *Deps) revokeToken(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) userRepos(fn func(*Deps, *gin.Context) ([]*domain.Repo, error)) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		rs, err := fn(d, c)
+		if err != nil {
+			d.fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"repos": rs})
+	}
+}
+
+func (d *Deps) pinRepo(on bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+		if err == nil && on {
+			err = d.Repos.Pin(c.Request.Context(), actor(c), r)
+		} else if err == nil {
+			err = d.Repos.Unpin(c.Request.Context(), actor(c), r)
+		}
+		if err != nil {
+			d.fail(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	}
+}
+
+func (d *Deps) contributions(c *gin.Context) {
+	days, err := d.Repos.Contributions(c.Request.Context(), actor(c), c.Param("user"))
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"days": days})
+}
+
+func (d *Deps) getFeatures(c *gin.Context) {
+	r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+	if err == nil {
+		var f domain.RepoFeatures
+		if f, err = d.Repos.Features(c.Request.Context(), r); err == nil {
+			c.JSON(http.StatusOK, f)
+			return
+		}
+	}
+	d.fail(c, err)
+}
+
+func (d *Deps) putFeatures(c *gin.Context) {
+	var req domain.RepoFeatures
+	if c.ShouldBindJSON(&req) != nil {
+		bad(c)
+		return
+	}
+	r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+	if err == nil && !scopeOK(c, domain.ScopeRepoAdmin, r.ID) {
+		return
+	}
+	if err == nil {
+		var f domain.RepoFeatures
+		if f, err = d.Repos.SetFeatures(c.Request.Context(), actor(c), r, req); err == nil {
+			c.JSON(http.StatusOK, f)
+			return
+		}
+	}
+	d.fail(c, err)
 }

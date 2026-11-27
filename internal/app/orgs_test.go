@@ -176,3 +176,127 @@ func TestUnknownMemberAndUserSuggestions(t *testing.T) {
 		t.Fatal("anonymous must not search users", w.Code)
 	}
 }
+
+func TestDeleteRepository(t *testing.T) {
+	e := newEnv(t, "invite")
+	boss, bcsrf := e.setup()
+	sarah, scsrf := e.signInAs(boss, bcsrf, "sarah")
+	tom, tcsrf := e.signInAs(boss, bcsrf, "tom")
+	if w := e.do("POST", "/api/v1/repos", map[string]any{"name": "doomed"}, sarah, scsrf); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := e.do("DELETE", "/api/v1/repos/sarah/doomed", nil, tom, tcsrf); w.Code != 403 && w.Code != 404 {
+		t.Fatal("non-admin must not delete", w.Code)
+	}
+	if w := e.do("DELETE", "/api/v1/repos/sarah/doomed", nil, sarah, scsrf); w.Code != 204 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := e.do("GET", "/api/v1/repos/sarah/doomed", nil, sarah, ""); w.Code != 404 {
+		t.Fatal("deleted repo must 404", w.Code)
+	}
+}
+
+func TestOrgLabelsAPI(t *testing.T) {
+	e := newEnv(t, "invite")
+	boss, bcsrf := e.setup()
+	sarah, scsrf := e.signInAs(boss, bcsrf, "sarah")
+	tom, tcsrf := e.signInAs(boss, bcsrf, "tom")
+	if w := e.do("POST", "/api/v1/orgs", map[string]any{"slug": "acme"}, sarah, scsrf); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := e.do("POST", "/api/v1/orgs/acme/labels", map[string]any{"name": "bug", "color": "#D73A4A"}, tom, tcsrf); w.Code != 403 {
+		t.Fatal("non-owner must not create", w.Code)
+	}
+	if w := e.do("POST", "/api/v1/orgs/acme/labels", map[string]any{"name": "bug", "color": "#D73A4A"}, sarah, scsrf); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := e.do("POST", "/api/v1/orgs/acme/labels", map[string]any{"name": "BUG"}, sarah, scsrf); w.Code != 409 {
+		t.Fatal("case-insensitive duplicate must conflict", w.Code)
+	}
+	if w := e.do("PATCH", "/api/v1/orgs/acme/labels/bug", map[string]any{"name": "defect", "color": "000000"}, sarah, scsrf); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w := e.do("GET", "/api/v1/orgs/acme/labels", nil, tom, "")
+	if w.Code != 200 || len(w.json()["labels"].([]any)) != 1 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := e.do("DELETE", "/api/v1/orgs/acme/labels/defect", nil, sarah, scsrf); w.Code != 204 {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestPinsAndContributions(t *testing.T) {
+	e := newEnv(t, "invite")
+	boss, bcsrf := e.setup()
+	sarah, scsrf := e.signInAs(boss, bcsrf, "sarah")
+	names := []string{"a1", "a2", "a3", "a4", "a5", "a6", "a7"}
+	for _, n := range names {
+		if w := e.do("POST", "/api/v1/repos", map[string]any{"name": n, "visibility": "public"}, sarah, scsrf); w.Code != 201 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	for _, n := range names[:6] {
+		if w := e.do("PUT", "/api/v1/user/pins/sarah/"+n, nil, sarah, scsrf); w.Code != 204 {
+			t.Fatal(n, w.Code, w.Body.String())
+		}
+	}
+	if w := e.do("PUT", "/api/v1/user/pins/sarah/a7", nil, sarah, scsrf); w.Code != 409 {
+		t.Fatal("seventh pin must conflict", w.Code)
+	}
+	if w := e.do("PUT", "/api/v1/user/pins/sarah/a1", nil, sarah, scsrf); w.Code != 204 {
+		t.Fatal("re-pinning is a no-op", w.Code)
+	}
+	if w := e.do("DELETE", "/api/v1/user/pins/sarah/a1", nil, sarah, scsrf); w.Code != 204 {
+		t.Fatal(w.Code)
+	}
+	w := e.do("GET", "/api/v1/users/sarah/pins", nil, "", "")
+	if w.Code != 200 || len(w.json()["repos"].([]any)) != 5 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := e.do("POST", "/api/v1/repos/sarah/a2/issues", map[string]any{"title": "first"}, sarah, scsrf); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w = e.do("GET", "/api/v1/users/sarah/contributions", nil, "", "")
+	days, _ := w.json()["days"].([]any)
+	if w.Code != 200 || len(days) != 1 || days[0].(map[string]any)["Issues"].(float64) != 1 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := e.do("GET", "/api/v1/users/nobody/contributions", nil, "", ""); w.Code != 404 {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestRepoFeaturesAndPullTemplate(t *testing.T) {
+	e := newEnv(t, "invite")
+	boss, bcsrf := e.setup()
+	sarah, scsrf := e.signInAs(boss, bcsrf, "sarah")
+	tom, tcsrf := e.signInAs(boss, bcsrf, "tom")
+	if w := e.do("POST", "/api/v1/repos", map[string]any{"name": "app", "visibility": "public"}, sarah, scsrf); w.Code != 201 {
+		t.Fatal(w.Code)
+	}
+	w := e.do("GET", "/api/v1/repos/sarah/app/features", nil, tom, "")
+	if w.Code != 200 || w.json()["issues"] != true || w.json()["pipelines"] != true {
+		t.Fatal("features default to on", w.Body.String())
+	}
+	body := map[string]any{"issues": false, "pulls": true, "releases": true, "pipelines": false}
+	if w := e.do("PUT", "/api/v1/repos/sarah/app/features", body, tom, tcsrf); w.Code != 403 {
+		t.Fatal("non-admin must be refused", w.Code)
+	}
+	if w := e.do("PUT", "/api/v1/repos/sarah/app/features", body, sarah, scsrf); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := e.do("GET", "/api/v1/repos/sarah/app/features", nil, "", ""); w.json()["issues"] != false || w.json()["pulls"] != true {
+		t.Fatal(w.Body.String())
+	}
+
+	set := map[string]any{"merge_strategies": []string{"squash"}, "delete_branch_on_merge": true, "template": "## Summary\n"}
+	if w := e.do("PUT", "/api/v1/repos/sarah/app/pulls/settings", set, sarah, scsrf); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := e.do("GET", "/api/v1/repos/sarah/app/pulls/template", nil, "", ""); w.json()["body"] != "## Summary\n" {
+		t.Fatal(w.Body.String())
+	}
+	if w := e.do("GET", "/api/v1/repos/sarah/app/pulls/settings", nil, "", ""); w.json()["template"] != "## Summary\n" || w.json()["delete_branch_on_merge"] != true {
+		t.Fatal(w.Body.String())
+	}
+}

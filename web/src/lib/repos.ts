@@ -36,7 +36,10 @@ export interface RepoSocial {
 /** Summary-bar numbers of the Code view (GET /repos/{o}/{r} `stats`). */
 export interface RepoStats { commits: number; branches: number; tags: number }
 
-export interface RepoResponse { repo: Repo; clone: { http: string; ssh?: string }; counts?: RepoCounts; social?: RepoSocial; stats?: RepoStats }
+export interface RepoResponse { repo: Repo; clone: { http: string; ssh?: string }; counts?: RepoCounts; social?: RepoSocial; stats?: RepoStats; features?: RepoFeatures }
+
+/** Per-Repository feature switches (GET /repos/{o}/{r}/features). A switched-off feature has no tab in the Repository header. */
+export interface RepoFeatures { issues: boolean; pulls: boolean; releases: boolean; pipelines: boolean }
 
 /** A Personal Access Token as listed by GET /user/tokens (the secret is only returned at creation). */
 export interface Token {

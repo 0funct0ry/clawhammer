@@ -4,12 +4,17 @@ import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import { EmptyState } from "../components/EmptyState";
 import { toast } from "../components/toastBus";
+import { DangerZone } from "../components/ui/DangerZone";
+import { FormRow } from "../components/ui/FormRow";
+import { SettingsLayout, type SettingsGroup } from "../components/ui/SettingsLayout";
 import { useShowAgents } from "../lib/agentFeatures";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
 import { useRepo } from "../lib/useRepo";
 import { RepoHead } from "../parts/RepoHead";
-import { Link } from "../router/Link";
+import { useNavigate } from "../router/hooks";
+import { RepoFeaturesForm } from "./RepoFeaturesForm";
+import { RepoPullSettingsForm } from "./RepoPullSettingsForm";
 import { CollaboratorsPanel } from "./CollaboratorsPanel";
 import { DeployKeysPanel } from "./DeployKeysPanel";
 import { ProtectionPanel } from "./ProtectionPanel";
@@ -18,60 +23,78 @@ import { SettingsPolicy } from "./SettingsPolicy";
 import { TransferRepoDialog } from "./TransferRepoDialog";
 import { VisibilityDialog } from "./VisibilityDialog";
 
-const SECTIONS: [string, string][] = [["general", "General"], ["access", "Access"], ["protection", "Protection"], ["pipelines", "Pipelines"], ["mirrors", "Mirrors"], ["webhooks", "Webhooks"]];
+const GROUPS: SettingsGroup[] = [
+  { items: [{ id: "repository", label: "Repository" }, { id: "collaborators", label: "Collaborators" }] },
+  { heading: "Code", items: [{ id: "branches", label: "Branches" }, { id: "tags", label: "Tags" }, { id: "deploy-keys", label: "Deploy keys" }] },
+  { heading: "Integrations", items: [{ id: "webhooks", label: "Webhooks" }, { id: "mirrors", label: "Mirrors" }] },
+  { heading: "Pipelines", items: [{ id: "secrets", label: "Secrets" }, { id: "variables", label: "Variables" }, { id: "runners", label: "Runners" }] },
+  { heading: "Agents", items: [{ id: "agents", label: "Autonomy Policy", agentOnly: true }] },
+];
+const LEGACY: Record<string, string> = { general: "repository", access: "collaborators", protection: "branches", pipelines: "secrets" };
+const TITLES: Record<string, [string, string]> = {
+  repository: ["Repository", "Name, description and danger zone."], collaborators: ["Collaborators", "Teams and people with access."],
+  branches: ["Branches", "Protection rules for branches."], tags: ["Tags", "Protection rules for tags."], "deploy-keys": ["Deploy keys", "SSH keys for one Repository."],
+  webhooks: ["Webhooks", "Send an HTTP request when an Event happens."], mirrors: ["Mirrors", "Keep another remote in sync."],
+  secrets: ["Secrets", "Passed to this Repository's Pipelines."], variables: ["Variables", "Plain values for Pipelines."], runners: ["Runners", "Runners that can pick up this Repository's Jobs."],
+  agents: ["Autonomy Policy", "What Agents may do here."],
+};
 
-/** Repository settings (mockup `V.policy` layout): section nav on the left; Agents and policy* is the mockup's design, the other sections follow its box/table style. */
-export function RepoSettings({ owner, repo, section = "general" }: { owner: string; repo: string; section?: string }) {
+/** Repository settings on SettingsLayout. Old section ids (general, access, protection) redirect to their new homes. */
+export function RepoSettings({ owner, repo, section = "repository" }: { owner: string; repo: string; section?: string }) {
   const [agents] = useShowAgents();
+  const navigate = useNavigate();
   const info = useRepo(owner, repo);
   const [visOpen, setVisOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [vis, setVis] = useState<string | null>(null);
   const [desc, setDesc] = useState<string | null>(null);
+  const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const b = `/${owner}/${repo}/settings`;
+  if (LEGACY[section]) { navigate(`${b}/${LEGACY[section]}`, { replace: true }); return null; }
+  if (!TITLES[section] || (section === "agents" && !agents)) return <NotFound agentOff={section === "agents"} />;
   const visibility = vis ?? info.data?.repo.visibility ?? "";
+  const enc = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const save = () => {
     if (desc === null) return;
     setSaving(true);
-    api("PATCH", `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, { description: desc })
-      .then(() => { toast("Saved"); setSaved(desc); })
-      .catch((e) => toast(errorText(e)))
-      .finally(() => setSaving(false));
+    api("PATCH", enc, { description: desc }).then(() => { toast("Saved"); setSaved(desc); }).catch((e) => toast(errorText(e))).finally(() => setSaving(false));
   };
-  if (section === "agents" && !agents) return <NotFound agentOff />;
-  const b = `/${owner}/${repo}/settings`;
+  const [title, description] = TITLES[section]!;
   return (
     <div className="page">
       <RepoHead owner={owner} repo={repo} tab="settings" visibility={vis ?? undefined} />
-      <div className="grid2" style={{ gridTemplateColumns: "190px 1fr" }}>
-        <aside className="side"><section>
-          {SECTIONS.map(([id, l]) => <Link key={id} to={`${b}/${id}`} className={`nav${section === id ? " on" : ""}`}>{l}</Link>)}
-          {agents && <Link to={`${b}/agents`} className={`nav${section === "agents" ? " on" : ""}`}>Agents and policy</Link>}
-        </section></aside>
-        <div>
-          {section === "agents" && <SettingsPolicy />}
-          {section === "general" && <>
-            <h2 className="h1" style={{ fontSize: 17 }}>General</h2>
-            <div className="form" style={{ marginTop: 14 }}>
-              <div className="field"><label>Repository name</label><code>{repo}</code> <span className="hint">Rename it with Transfer below.</span></div>
-              {info.data && <div className="field"><label htmlFor="s-desc">Description</label><Input id="s-desc" value={desc ?? info.data.repo.description} onChange={(e) => setDesc(e.target.value)} /></div>}
-              <div className="field"><label>Default branch</label><code>{info.data?.repo.default_branch ?? "main"}</code></div>
-              <div><Button variant="pri" disabled={desc === null || desc === saved || saving} onClick={save}>Save</Button></div>
-            </div>
-            <Box title="Danger zone" style={{ marginTop: 18, borderColor: "var(--destructive)" }}><div className="list">
-              <div>Change visibility <span className="hint">Currently {visibility}</span><span className="end"><Button sm onClick={() => setVisOpen(true)}>Change</Button></span></div>
-              <div>Transfer or rename <span className="hint">Old URLs redirect for 90 days</span><span className="end"><Button sm onClick={() => setMoveOpen(true)}>Transfer</Button></span></div>
-              <div>Archive this Repository <span className="hint">Read-only everywhere</span><span className="end"><Button sm onClick={() => toast("Archive arrives in M11")}>Archive</Button></span></div>
-            </div></Box>
-          </>}
-          {section === "access" && <div className="stack"><Box title="Access" right="Users and Teams"><CollaboratorsPanel owner={owner} repo={repo} orgOwned={info.data?.repo.owner_kind === "org"} /></Box><Box title="Deploy keys" right="SSH keys for one Repository"><DeployKeysPanel owner={owner} repo={repo} /></Box></div>}
-          {section === "protection" && <Box title="Protection rules" right="Branches and tags"><ProtectionPanel owner={owner} repo={repo} /></Box>}
-          {section === "pipelines" && <Box title="Secrets and Variables"><EmptyState title="No Secrets or Variables yet" hint="Secrets and Variables are passed to this Repository's Pipelines. They can be added once Pipelines are available." /></Box>}
-          {section === "mirrors" && <Box title="Mirrors"><div className="empty">No Mirrors yet. Add a push or pull Mirror to keep another remote in sync.</div></Box>}
-          {section === "webhooks" && <Box title="Webhooks"><EmptyState title="No Webhooks yet" hint="A Webhook sends an HTTP request to another service when an Event happens in this Repository." /></Box>}
-        </div>
-      </div>
+      <SettingsLayout groups={GROUPS} base={b} active={section} agents={agents} title={title} description={description}>
+        {section === "agents" && <SettingsPolicy />}
+        {section === "repository" && <>
+          <div>
+            {info.data && <FormRow label="Description" htmlFor="s-desc"><Input id="s-desc" value={desc ?? info.data.repo.description} onChange={(e) => setDesc(e.target.value)} /></FormRow>}
+            <FormRow label="Default branch"><code>{info.data?.repo.default_branch ?? "main"}</code></FormRow>
+            <FormRow label="Rename" help="Old URLs redirect for 90 days." htmlFor="s-name">
+              <div className="row"><Input id="s-name" value={newName} placeholder={repo} onChange={(e) => setNewName(e.target.value)} />
+                <Button disabled={!newName || newName === repo} onClick={() => api("POST", `${enc}/rename`, { name: newName }).then(() => navigate(`/${owner}/${newName}/settings`)).catch((e) => toast(errorText(e)))}>Rename</Button></div>
+            </FormRow>
+            <div><Button variant="pri" disabled={desc === null || desc === saved || saving} onClick={save}>Save</Button></div>
+          </div>
+          <Box title="Features"><div className="px-3"><RepoFeaturesForm owner={owner} repo={repo} /></div></Box>
+          <Box title="Pull Requests"><div className="px-3 pb-3"><RepoPullSettingsForm owner={owner} repo={repo} /></div></Box>
+          <DangerZone actions={[
+            { id: "vis", title: "Change visibility", help: `Currently ${visibility}`, button: "Change", confirmName: `${owner}/${repo}`, confirmLabel: "Change visibility", onConfirm: () => setVisOpen(true) },
+            { id: "transfer", title: "Transfer this Repository", help: "Old URLs redirect for 90 days", button: "Transfer", confirmName: `${owner}/${repo}`, confirmLabel: "Continue", onConfirm: () => setMoveOpen(true) },
+            { id: "archive", title: "Archive this Repository", help: "Read-only everywhere", button: "Archive", confirmName: `${owner}/${repo}`, confirmLabel: "Archive", onConfirm: () => toast("Archive arrives in M11") },
+            { id: "delete", title: "Delete this Repository", help: "This cannot be undone", button: "Delete", confirmName: `${owner}/${repo}`, onConfirm: () => api("DELETE", enc).then(() => navigate("/")).catch((e) => toast(errorText(e))) },
+          ]} />
+        </>}
+        {section === "collaborators" && <Box title="Access" right="Users and Teams"><CollaboratorsPanel owner={owner} repo={repo} orgOwned={info.data?.repo.owner_kind === "org"} /></Box>}
+        {section === "branches" && <Box title="Branch protection"><ProtectionPanel owner={owner} repo={repo} kind="branch" /></Box>}
+        {section === "tags" && <Box title="Tag protection"><ProtectionPanel owner={owner} repo={repo} kind="tag" /></Box>}
+        {section === "deploy-keys" && <Box title="Deploy keys"><DeployKeysPanel owner={owner} repo={repo} /></Box>}
+        {section === "webhooks" && <Box title="Webhooks"><EmptyState title="No Webhooks yet" hint="A Webhook sends an HTTP request to another service when an Event happens in this Repository." /></Box>}
+        {section === "mirrors" && <Box title="Mirrors"><EmptyState title="No Mirrors yet" hint="Add a push or pull Mirror to keep another remote in sync." /></Box>}
+        {(section === "secrets" || section === "variables") && <Box title={title}><EmptyState title={`No ${title} yet`} hint={`${title} are passed to this Repository's Pipelines. They can be added once Pipelines are available.`} /></Box>}
+        {section === "runners" && <Box title="Runners"><EmptyState title="No Runners yet" hint="Runners appear here once Pipelines are available." /></Box>}
+      </SettingsLayout>
       <VisibilityDialog open={visOpen} owner={owner} repo={repo} current={visibility} onClose={() => setVisOpen(false)} onChanged={setVis} />
       <TransferRepoDialog open={moveOpen} owner={owner} repo={repo} onClose={() => setMoveOpen(false)} />
     </div>

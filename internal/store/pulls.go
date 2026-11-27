@@ -165,16 +165,16 @@ func (q *Q) OpenPullFor(ctx context.Context, repoID, headRepoID, headRef, baseRe
 
 // PullSettingsFor returns a Repository's pull-request settings (defaults when unset).
 func (q *Q) PullSettingsFor(ctx context.Context, repoID string) (domain.PullSettings, error) {
-	var s string
+	var s, tpl string
 	var del int
-	err := q.row(ctx, `SELECT merge_strategies, delete_branch_on_merge FROM repo_pull_settings WHERE repo_id = ?`, repoID).Scan(&s, &del)
+	err := q.row(ctx, `SELECT merge_strategies, delete_branch_on_merge, template FROM repo_pull_settings WHERE repo_id = ?`, repoID).Scan(&s, &del, &tpl)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.PullSettings{MergeStrategies: append([]string{}, domain.MergeStrategies...)}, nil
 	}
 	if err != nil {
 		return domain.PullSettings{}, err
 	}
-	out := domain.PullSettings{MergeStrategies: []string{}, DeleteBranchOnMerge: del == 1}
+	out := domain.PullSettings{MergeStrategies: []string{}, DeleteBranchOnMerge: del == 1, Template: tpl}
 	for _, v := range strings.Split(s, ",") {
 		if domain.ValidStrategy(v) {
 			out.MergeStrategies = append(out.MergeStrategies, v)
@@ -185,9 +185,9 @@ func (q *Q) PullSettingsFor(ctx context.Context, repoID string) (domain.PullSett
 
 // SetPullSettings upserts a Repository's pull-request settings.
 func (q *Q) SetPullSettings(ctx context.Context, repoID string, s domain.PullSettings) error {
-	_, err := q.exec(ctx, `INSERT INTO repo_pull_settings (repo_id, merge_strategies, delete_branch_on_merge) VALUES (?, ?, ?)
- ON CONFLICT (repo_id) DO UPDATE SET merge_strategies = excluded.merge_strategies, delete_branch_on_merge = excluded.delete_branch_on_merge`,
-		repoID, strings.Join(s.MergeStrategies, ","), Bool(s.DeleteBranchOnMerge))
+	_, err := q.exec(ctx, `INSERT INTO repo_pull_settings (repo_id, merge_strategies, delete_branch_on_merge, template) VALUES (?, ?, ?, ?)
+ ON CONFLICT (repo_id) DO UPDATE SET merge_strategies = excluded.merge_strategies, delete_branch_on_merge = excluded.delete_branch_on_merge, template = excluded.template`,
+		repoID, strings.Join(s.MergeStrategies, ","), Bool(s.DeleteBranchOnMerge), s.Template)
 	return err
 }
 

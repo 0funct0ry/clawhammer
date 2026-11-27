@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -255,4 +257,22 @@ func (q *Q) PulseCounts(ctx context.Context, repoID string, since time.Time) (Pu
 	}
 	err := one(&out.IssuesOpened, `SELECT COUNT(*) FROM issues WHERE repo_id = ? AND kind = 'issue' AND created_at >= ?`, repoID, ts)
 	return out, err
+}
+
+// RepoFeaturesFor returns a Repository's feature switches (all on when unset).
+func (q *Q) RepoFeaturesFor(ctx context.Context, repoID string) (domain.RepoFeatures, error) {
+	var i, p, r, pl int
+	err := q.row(ctx, `SELECT issues, pulls, releases, pipelines FROM repo_features WHERE repo_id = ?`, repoID).Scan(&i, &p, &r, &pl)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.RepoFeatures{Issues: true, Pulls: true, Releases: true, Pipelines: true}, nil
+	}
+	return domain.RepoFeatures{Issues: i == 1, Pulls: p == 1, Releases: r == 1, Pipelines: pl == 1}, err
+}
+
+// SetRepoFeatures upserts a Repository's feature switches.
+func (q *Q) SetRepoFeatures(ctx context.Context, repoID string, f domain.RepoFeatures) error {
+	_, err := q.exec(ctx, `INSERT INTO repo_features (repo_id, issues, pulls, releases, pipelines) VALUES (?, ?, ?, ?, ?)
+ ON CONFLICT (repo_id) DO UPDATE SET issues = excluded.issues, pulls = excluded.pulls, releases = excluded.releases, pipelines = excluded.pipelines`,
+		repoID, Bool(f.Issues), Bool(f.Pulls), Bool(f.Releases), Bool(f.Pipelines))
+	return err
 }

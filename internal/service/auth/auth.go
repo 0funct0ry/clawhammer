@@ -48,6 +48,7 @@ func (a *Service) SetClock(now func() time.Time) {
 
 // Session is an authenticated web session.
 type Session struct {
+	ID   string
 	User *store.UserRow
 	CSRF string
 }
@@ -110,10 +111,11 @@ func (a *Service) SignIn(ctx context.Context, login, password, ip, ua string) (s
 		return "", nil, err
 	}
 	now := a.Now()
-	if err := a.Store.Q().CreateSession(ctx, domain.NewID(), u.ID, hashTok, csrf, truncate(ua, 255), ip, now, now.Add(a.SessionTTL)); err != nil {
+	sid := domain.NewID()
+	if err := a.Store.Q().CreateSession(ctx, sid, u.ID, hashTok, csrf, truncate(ua, 255), ip, now, now.Add(a.SessionTTL)); err != nil {
 		return "", nil, err
 	}
-	return tok, &Session{User: u, CSRF: csrf}, nil
+	return tok, &Session{ID: sid, User: u, CSRF: csrf}, nil
 }
 
 // StartSession creates a session for an already-verified user (setup, registration).
@@ -127,10 +129,11 @@ func (a *Service) StartSession(ctx context.Context, u *store.UserRow, ip, ua str
 		return "", nil, err
 	}
 	now := a.Now()
-	if err := a.Store.Q().CreateSession(ctx, domain.NewID(), u.ID, hashTok, csrf, truncate(ua, 255), ip, now, now.Add(a.SessionTTL)); err != nil {
+	sid := domain.NewID()
+	if err := a.Store.Q().CreateSession(ctx, sid, u.ID, hashTok, csrf, truncate(ua, 255), ip, now, now.Add(a.SessionTTL)); err != nil {
 		return "", nil, err
 	}
-	return tok, &Session{User: u, CSRF: csrf}, nil
+	return tok, &Session{ID: sid, User: u, CSRF: csrf}, nil
 }
 
 // Authenticate resolves a session cookie value to its user.
@@ -147,7 +150,7 @@ func (a *Service) Authenticate(ctx context.Context, token string) (*Session, err
 	if err != nil || u.DisabledAt != nil {
 		return nil, domain.Err(domain.ErrNotFound, "session.not_found", "not signed in")
 	}
-	return &Session{User: u, CSRF: s.CSRF}, nil
+	return &Session{ID: s.ID, User: u, CSRF: s.CSRF}, nil
 }
 
 // SignOut deletes the session behind a cookie value.

@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/0funct0ry/clawhammer/internal/gitengine/storage"
@@ -164,3 +165,24 @@ const (
 	ArchiveZip   = storage.ArchiveZip
 	ArchiveTarGz = storage.ArchiveTarGz
 )
+
+// Dirs lists the (owner ID, repository ID) of every bare repository directory on disk.
+func (e *Engine) Dirs() [][2]string {
+	var out [][2]string
+	owners, err := os.ReadDir(e.root)
+	if err != nil {
+		return nil
+	}
+	for _, o := range owners {
+		if !o.IsDir() {
+			continue
+		}
+		repos, _ := os.ReadDir(filepath.Join(e.root, o.Name()))
+		for _, r := range repos {
+			if r.IsDir() && strings.HasSuffix(r.Name(), ".git") {
+				out = append(out, [2]string{o.Name(), strings.TrimSuffix(r.Name(), ".git")})
+			}
+		}
+	}
+	return out
+}

@@ -15,7 +15,7 @@ type UserRow struct {
 	PasswordHash string
 }
 
-const userSelect = `SELECT p.id, p.slug, p.display_name, u.email, u.is_site_admin, p.created_at, p.disabled_at, u.password_hash
+const userSelect = `SELECT p.id, p.slug, p.display_name, u.email, u.is_site_admin, p.created_at, p.disabled_at, u.password_hash, u.bio, u.website, u.location, u.theme, u.tab_size, u.diff_view
  FROM principals p JOIN users u ON u.principal_id = p.id`
 
 func scanUser(r interface{ Scan(...any) error }) (*UserRow, error) {
@@ -23,7 +23,7 @@ func scanUser(r interface{ Scan(...any) error }) (*UserRow, error) {
 	var admin int
 	var created Time
 	var disabled NullTime
-	if err := r.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &admin, &created, &disabled, &u.PasswordHash); err != nil {
+	if err := r.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &admin, &created, &disabled, &u.PasswordHash, &u.Bio, &u.Website, &u.Location, &u.Theme, &u.TabSize, &u.DiffView); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.Err(domain.ErrNotFound, "user.not_found", "user not found")
 		}

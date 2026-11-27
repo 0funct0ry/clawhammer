@@ -14,7 +14,10 @@ it("creates a token with the chosen scopes and hands back the secret", async () 
   await userEvent.click(screen.getByLabelText("mcp"));
   await userEvent.click(screen.getByRole("button", { name: "Create token" }));
   expect(onCreated).toHaveBeenCalledWith({ id: "1", name: "laptop" }, "cwh_pat_x");
-  expect(JSON.parse(String(calls[0].init?.body))).toEqual({ name: "laptop", scopes: ["repo:read", "mcp"] });
+  const body = JSON.parse(String(calls[0].init?.body));
+  expect(body).toMatchObject({ name: "laptop", scopes: ["repo:read", "mcp"] });
+  expect(Date.parse(body.expires_at)).toBeGreaterThan(Date.now()); // default 90 days
+  expect(body.repo_ids).toBeUndefined();
 });
 
 it("shows the server's error", async () => {

@@ -108,6 +108,9 @@ func (s *Service) Template(ctx context.Context, actor *store.UserRow, r *domain.
 	if err := s.readable(ctx, actor, r); err != nil {
 		return "", err
 	}
+	if set, err := s.Store.Q().PullSettingsFor(ctx, r.ID); err == nil && set.Template != "" {
+		return set.Template, nil
+	}
 	if r.Empty {
 		return "", nil
 	}

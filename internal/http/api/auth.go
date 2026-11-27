@@ -1,11 +1,13 @@
 package api
 
 import (
+	"io"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
@@ -154,4 +156,160 @@ func (d *Deps) principalProfile(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"kind": "user", "slug": u.Username, "display_name": u.DisplayName})
+}
+
+func (d *Deps) updatePublicProfile(c *gin.Context) {
+	var in struct {
+		DisplayName string `json:"display_name"`
+		Bio         string `json:"bio"`
+		Website     string `json:"website"`
+		Location    string `json:"location"`
+	}
+	if c.ShouldBindJSON(&in) != nil {
+		bad(c)
+		return
+	}
+	ctx, me := c.Request.Context(), session(c).User
+	if err := d.Principal.UpdatePublicProfile(ctx, me.ID, in.Bio, in.Website, in.Location); err != nil {
+		d.fail(c, err)
+		return
+	}
+	u, err := d.Principal.UpdateProfile(ctx, me.ID, in.DisplayName, me.Email)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, sessionBody{User: u.User, CSRF: session(c).CSRF})
+}
+
+func (d *Deps) setPreferences(c *gin.Context) {
+	var in struct {
+		Theme    string `json:"theme"`
+		TabSize  int    `json:"tab_size"`
+		DiffView string `json:"diff_view"`
+	}
+	if c.ShouldBindJSON(&in) != nil {
+		bad(c)
+		return
+	}
+	if err := d.Principal.SetPreferences(c.Request.Context(), session(c).User.ID, in.Theme, in.TabSize, in.DiffView); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) listSessions(c *gin.Context) {
+	ss, err := d.Principal.Sessions(c.Request.Context(), session(c).User.ID)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"sessions": ss, "current": session(c).ID})
+}
+
+func (d *Deps) revokeSession(c *gin.Context) {
+	if err := d.Principal.RevokeSession(c.Request.Context(), session(c).User.ID, c.Param("id")); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) listEmails(c *gin.Context) {
+	es, err := d.Principal.Emails(c.Request.Context(), session(c).User)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"emails": es})
+}
+
+func (d *Deps) addEmail(c *gin.Context) {
+	var in struct{ Email string }
+	if c.ShouldBindJSON(&in) != nil {
+		bad(c)
+		return
+	}
+	tok, err := d.Principal.AddEmail(c.Request.Context(), session(c).User, in.Email)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"verification_token": tok})
+}
+
+func (d *Deps) verifyEmail(c *gin.Context) {
+	var in struct{ Token string }
+	if c.ShouldBindJSON(&in) != nil {
+		bad(c)
+		return
+	}
+	if err := d.Principal.VerifyEmail(c.Request.Context(), session(c).User.ID, in.Token); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) removeEmail(c *gin.Context) {
+	if err := d.Principal.RemoveEmail(c.Request.Context(), session(c).User.ID, c.Param("id")); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) makePrimaryEmail(c *gin.Context) {
+	if err := d.Principal.MakePrimaryEmail(c.Request.Context(), session(c).User, c.Param("id")); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) uploadAvatar(c *gin.Context) {
+	b, err := io.ReadAll(io.LimitReader(c.Request.Body, principal.MaxAvatarBytes+1))
+	if err != nil {
+		bad(c)
+		return
+	}
+	if err := d.Principal.SetAvatar(c.Request.Context(), session(c).User.ID, b); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) deleteAvatar(c *gin.Context) {
+	if err := d.Principal.SetAvatar(c.Request.Context(), session(c).User.ID, nil); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) serveAvatar(c *gin.Context) {
+	b, ct, ok := d.Principal.AvatarBytes(c.Request.Context(), c.Param("slug"))
+	if !ok {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	c.Header("Cache-Control", "public, max-age=300")
+	c.Data(http.StatusOK, ct, b)
+}
+
+func (d *Deps) deleteAccount(c *gin.Context) {
+	var in struct{ Password string }
+	if c.ShouldBindJSON(&in) != nil {
+		bad(c)
+		return
+	}
+	if err := d.Principal.DeleteAccount(c.Request.Context(), session(c).User, in.Password); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(CookieName, "", -1, "/", "", d.SecureCookies, true)
+	c.Status(http.StatusNoContent)
 }

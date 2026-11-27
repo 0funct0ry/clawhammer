@@ -4,9 +4,9 @@ import { expect, test } from "@playwright/test";
 const b = "/boss/atlas-api";
 const p = "/boss/pulls-demo";
 const routes = [
-  "/", "/boss", "/settings", "/settings/password", "/settings/keys", "/admin/users", "/admin/invites",
+  "/", "/boss", "/settings", "/settings/security", "/settings/keys", "/admin/users", "/admin/invites",
   "/issues", "/pulls", "/milestones", "/explore/repos", "/new/repo", "/runs", "/leases", "/agents", "/admin", "/admin/runners",
-  b, `${b}/issues`, `${b}/pulls`, `${b}/runs`, `${b}/runs/1`, `${b}/releases`, `${b}/leases`, `${b}/settings`, `${b}/settings/pipelines`, `${b}/settings/webhooks`, `${b}/settings/agents`,
+  b, `${b}/issues`, `${b}/pulls`, `${b}/runs`, `${b}/runs/1`, `${b}/releases`, `${b}/leases`, `${b}/settings`, `${b}/settings/secrets`, `${b}/settings/webhooks`, `${b}/settings/agents`,
   p, `${p}/commits`, `${p}/branches`, `${p}/blob/main/README.md`, `${p}/pulls/2`, `${p}/pulls/2/files`, `${p}/pulls/2/trajectory`,
 ];
 

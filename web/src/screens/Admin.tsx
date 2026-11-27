@@ -1,20 +1,57 @@
+import { Box } from "../components/Box";
 import { EmptyState } from "../components/EmptyState";
-import { Tabs } from "../components/Tabs";
+import { SettingsLayout, type SettingsGroup } from "../components/ui/SettingsLayout";
+import { useShowAgents } from "../lib/agentFeatures";
+import { useNavigate } from "../router/hooks";
+import { AdminAudit } from "./AdminAudit";
+import { AdminConfig } from "./AdminConfig";
+import { AdminDashboard } from "./AdminDashboard";
 import { AdminInvites } from "./AdminInvites";
+import { AdminOrgs } from "./AdminOrgs";
+import { AdminRepos } from "./AdminRepos";
+import { AdminStorage } from "./AdminStorage";
+import { AdminTasks } from "./AdminTasks";
 import { AdminUsers } from "./AdminUsers";
+import { NotFound } from "./NotFound";
 
-const SECTIONS = ["overview", "users", "invites", "organizations", "runners", "mirrors", "tasks", "storage", "settings"];
+const GROUPS: SettingsGroup[] = [
+  { heading: "Maintenance", items: [{ id: "dashboard", label: "Dashboard" }, { id: "tasks", label: "Tasks and queues" }] },
+  { heading: "Identity and access", items: [{ id: "users", label: "Users" }, { id: "invites", label: "Invites" }, { id: "organizations", label: "Organizations" }] },
+  { heading: "Code assets", items: [{ id: "repositories", label: "Repositories" }, { id: "storage", label: "Storage" }] },
+  { heading: "Pipelines", items: [{ id: "runners", label: "Runners" }, { id: "mirrors", label: "Mirrors" }] },
+  { heading: "Configuration", items: [{ id: "configuration", label: "Configuration" }, { id: "audit-log", label: "Audit log" }] },
+  { heading: "Agents", items: [{ id: "agent-policy", label: "Instance agent policy", agentOnly: true }] },
+];
+const TITLES: Record<string, string> = { dashboard: "Dashboard", tasks: "Tasks and queues", users: "Users", invites: "Invites", organizations: "Organizations", repositories: "Repositories", storage: "Storage", runners: "Runners", mirrors: "Mirrors", configuration: "Configuration", "audit-log": "Audit log", "agent-policy": "Instance agent policy" };
+const LEGACY: Record<string, string> = { overview: "dashboard", settings: "configuration" };
+const EMPTY: Record<string, [string, string]> = {
+  runners: ["No Runners yet", "Runners that execute Pipeline Jobs are listed here once Pipelines are available."],
+  mirrors: ["No Mirrors yet", "Push and pull Mirrors are listed here once Mirrors are available."],
+  "agent-policy": ["No instance Autonomy Policy yet", "The instance-wide default policy for Agents arrives with Agent policy support."],
+};
 
-/** Site administration: Users and Invites are real; the other §19.3 sections show the mockup's admin stub until their back ends exist. */
-export function Admin({ section = "overview" }: { section?: string }) {
-  const sec = SECTIONS.includes(section) ? section : "overview";
+/** Site administration on SettingsLayout with the grouped left menu (`/admin/{section}`). Every section shows real data or an honest empty state; old ids (overview, settings) redirect. */
+export function Admin({ section = "dashboard" }: { section?: string }) {
+  const [agents] = useShowAgents();
+  const navigate = useNavigate();
+  if (LEGACY[section]) { navigate(`/admin/${LEGACY[section]}`, { replace: true }); return null; }
+  if (!TITLES[section] || (section === "agent-policy" && !agents)) return <NotFound agentOff={section === "agent-policy"} />;
+  const empty = EMPTY[section];
   return (
     <div className="page">
       <h1 className="h1">Site administration</h1>
-      <Tabs items={SECTIONS.map((s) => ({ id: s, label: s[0].toUpperCase() + s.slice(1), to: s === "overview" ? "/admin" : `/admin/${s}` }))} active={sec} />
-      {sec === "users" && <AdminUsers />}
-      {sec === "invites" && <AdminInvites />}
-      {sec !== "users" && sec !== "invites" && <EmptyState title="Nothing to show yet" hint="This section lists instance-wide records with search, sort and pagination." />}
+      <SettingsLayout groups={GROUPS} base="/admin" active={section} agents={agents} title={TITLES[section]!}>
+        {section === "dashboard" && <AdminDashboard />}
+        {section === "tasks" && <AdminTasks />}
+        {section === "users" && <AdminUsers />}
+        {section === "invites" && <AdminInvites />}
+        {section === "organizations" && <AdminOrgs />}
+        {section === "repositories" && <AdminRepos />}
+        {section === "storage" && <AdminStorage />}
+        {section === "configuration" && <AdminConfig />}
+        {section === "audit-log" && <AdminAudit />}
+        {empty && <Box title={TITLES[section]!}><EmptyState title={empty[0]} hint={empty[1]} /></Box>}
+      </SettingsLayout>
     </div>
   );
 }
