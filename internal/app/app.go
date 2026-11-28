@@ -42,6 +42,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
+	"github.com/0funct0ry/clawhammer/internal/service/webedit"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
@@ -69,7 +70,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	branches := branch.New(repos, protection)
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
+		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -158,6 +159,7 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 		return err
 	}
 	go sweepSessions(ctx, st)
+	go purgeRepos(ctx, deps, time.Duration(cfg.Repo.RetentionDays)*24*time.Hour)
 	srv := &http.Server{
 		Addr:              cfg.Server.Listen,
 		Handler:           NewRouter(deps, cfg.Server.TrustedProxies, ui),
@@ -207,6 +209,21 @@ func sweepSessions(ctx context.Context, st *store.Store) {
 	}
 }
 
+// purgeRepos removes Repositories deleted longer ago than the retention period, hourly.
+func purgeRepos(ctx context.Context, d *api.Deps, retention time.Duration) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			_, _ = d.Repos.Purge(ctx, retention)
+			_, _ = d.Repos.ExpireTransfers(ctx)
+		}
+	}
+}
+
 // redactedConfig returns the effective configuration keyed by its config-file names, with secrets replaced by "***".
 func redactedConfig(cfg *config.Config) map[string]any {
 	c := *cfg
@@ -227,4 +244,22 @@ func redactedConfig(cfg *config.Config) map[string]any {
 		return map[string]any{"error": err.Error()}
 	}
 	return out
+}
+
+// newWebEdit builds the web editor service with the configured size limits (an upload is never larger than a pushed object).
+func newWebEdit(cfg *config.Config, r *repo.Service, p *protect.Service) *webedit.Service {
+	w := webedit.New(r, p)
+	if n, err := config.ParseSize(cfg.Web.MaxEditBytes); err == nil && n > 0 {
+		w.MaxEditBytes = n
+	}
+	if n, err := config.ParseSize(cfg.Web.MaxUploadBytes); err == nil && n > 0 {
+		w.MaxUploadBytes = n
+	}
+	if n, err := config.ParseSize(cfg.Web.MaxUploadTotalBytes); err == nil && n > 0 {
+		w.MaxTotalBytes = n
+	}
+	if max, err := config.ParseSize(cfg.Git.MaxObjectSize); err == nil && max > 0 && w.MaxUploadBytes > max {
+		w.MaxUploadBytes = max
+	}
+	return w
 }

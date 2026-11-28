@@ -2,6 +2,7 @@ package merge
 
 import (
 	"errors"
+	"github.com/go-git/go-git/v6/plumbing/filemode"
 	"sort"
 
 	"github.com/go-git/go-git/v6/plumbing"
@@ -224,6 +225,55 @@ func CommitEdits(st storer.EncodedObjectStorer, parent string, edits map[string]
 			return "", err
 		}
 		f[p] = entry{Mode: old.Mode, Hash: h}
+	}
+	th, err := writeTree(st, f)
+	if err != nil {
+		return "", err
+	}
+	h, err := writeCommit(st, th, []plumbing.Hash{plumbing.NewHash(parent)}, author, committer, msg)
+	return h.String(), err
+}
+
+// Change is one path edit for CommitTree: write Data (creating or replacing the file), or Delete it.
+type Change struct {
+	Path   string
+	Data   []byte
+	Delete bool
+	// Mode keeps an existing file's mode when zero; new files are regular (0644).
+	Mode filemode.FileMode
+}
+
+// CommitTree writes a commit on parent that applies changes (add, modify, delete) to its tree.
+// Directories appear and vanish with their files. It works on objects only and moves no ref.
+func CommitTree(st storer.EncodedObjectStorer, parent string, changes []Change, author, committer Signature, msg string) (string, error) {
+	tree, err := commitTree(st, parent)
+	if err != nil {
+		return "", err
+	}
+	f, err := flatten(st, tree)
+	if err != nil {
+		return "", err
+	}
+	for _, c := range changes {
+		if c.Delete {
+			if _, ok := f[c.Path]; !ok {
+				return "", errors.New("no such file: " + c.Path)
+			}
+			delete(f, c.Path)
+			continue
+		}
+		h, err := writeBlob(st, c.Data)
+		if err != nil {
+			return "", err
+		}
+		mode := c.Mode
+		if mode == 0 {
+			mode = filemode.Regular
+			if old, ok := f[c.Path]; ok && old.Mode != filemode.Dir {
+				mode = old.Mode
+			}
+		}
+		f[c.Path] = entry{Mode: mode, Hash: h}
 	}
 	th, err := writeTree(st, f)
 	if err != nil {

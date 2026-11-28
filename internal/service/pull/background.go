@@ -2,6 +2,7 @@ package pull
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
@@ -41,7 +42,8 @@ func (s *Service) Recheck(ctx context.Context, issueID string) {
 		return
 	}
 	p := i.Pull
-	r, err := q.RepoByID(ctx, p.HeadRepoID)
+	// Head objects of a fork live in the base repository under refs/pull/N/head.
+	r, err := q.RepoByID(ctx, i.RepoID)
 	if err != nil {
 		return
 	}
@@ -104,7 +106,21 @@ func (s *Service) RefsMoved(ctx context.Context, r *domain.Repo, actorID string,
 				continue
 			}
 			headMoved := head != i.Pull.HeadSHA
-			err := s.Store.Tx(ctx, func(q *store.Q) error {
+			base0, err := s.Store.Q().RepoByID(ctx, i.RepoID)
+			if err != nil {
+				continue
+			}
+			if headMoved && i.Pull.HeadRepoID != i.RepoID {
+				if err := s.Engine.CopyObjects(r.OwnerID, r.ID, base0.OwnerID, base0.ID); err != nil {
+					s.logErr("copying fork objects failed", "pull", i.ID, "err", err)
+					continue
+				}
+				if err := s.Engine.ForceRef(base0.OwnerID, base0.ID, fmt.Sprintf("refs/pull/%d/head", i.Number), head); err != nil {
+					s.logErr("updating pull head ref failed", "pull", i.ID, "err", err)
+					continue
+				}
+			}
+			err = s.Store.Tx(ctx, func(q *store.Q) error {
 				if err := q.UpdatePullBranches(ctx, i.ID, head, base); err != nil {
 					return err
 				}
@@ -112,7 +128,7 @@ func (s *Service) RefsMoved(ctx context.Context, r *domain.Repo, actorID string,
 					if err := s.timeline(ctx, q, i, domain.Person{ID: actorID}, map[string]any{"type": "head_updated", "from": i.Pull.HeadSHA, "to": head}); err != nil {
 						return err
 					}
-					return s.emit(ctx, q, r, actorID, "pull.updated", i, map[string]any{"head_sha": head})
+					return s.emit(ctx, q, base0, actorID, "pull.updated", i, map[string]any{"head_sha": head})
 				}
 				return nil
 			})
@@ -121,10 +137,10 @@ func (s *Service) RefsMoved(ctx context.Context, r *domain.Repo, actorID string,
 				continue
 			}
 			if headMoved && s.Protect != nil {
-				s.Protect.OnHeadMoved(ctx, r, i)
+				s.Protect.OnHeadMoved(ctx, base0, i)
 			}
 			if headMoved && s.Reviews != nil {
-				s.Reviews.OnHeadMoved(ctx, r, i, i.Pull.HeadSHA, head)
+				s.Reviews.OnHeadMoved(ctx, base0, i, i.Pull.HeadSHA, head)
 			}
 			s.Enqueue(i.ID)
 		}

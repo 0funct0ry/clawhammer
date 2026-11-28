@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { useUser } from "../lib/session";
+import { useNavigate } from "../router/hooks";
 import { Box } from "../components/Box";
 import { BrowseError } from "../components/BrowseError";
 import { CodeView } from "../components/CodeView";
 import { Markdown } from "../components/Markdown";
 import { Tabs } from "../components/Tabs";
 import { FileCommitCard } from "../components/repo/FileCommitCard";
+import { DeleteFileDialog } from "../components/repo/DeleteFileDialog";
 import { FileToolbar } from "../components/repo/FileToolbar";
 import { encodePath, humanSize, repoApi, repoBase, type BlobDoc } from "../lib/browse";
 import { useApiGet } from "../lib/useApiGet";
@@ -27,12 +30,15 @@ export function readRange(hash: string): number[] {
 export function RepoBlob({ owner, repo, rest }: { owner: string; repo: string; rest: string }) {
   return (
     <RepoGate owner={owner} repo={repo}>
-      {(d) => <BlobBody owner={owner} repo={repo} rest={rest} visibility={d.repo.visibility} />}
+      {(d) => <BlobBody owner={owner} repo={repo} rest={rest} visibility={d.repo.visibility} archived={d.repo.is_archived} />}
     </RepoGate>
   );
 }
 
-function BlobBody({ owner, repo, rest, visibility }: { owner: string; repo: string; rest: string; visibility: string }) {
+function BlobBody({ owner, repo, rest, visibility, archived }: { owner: string; repo: string; rest: string; visibility: string; archived: boolean }) {
+  const user = useUser();
+  const nav = useNavigate();
+  const [del, setDel] = useState(false);
   const base = repoBase(owner, repo);
   const s = useApiGet<BlobDoc>(`${repoApi(owner, repo)}/blob/${encodePath(rest)}`);
   const [hl, setHl] = useState<number[]>(() => readRange(window.location.hash));
@@ -55,7 +61,8 @@ function BlobBody({ owner, repo, rest, visibility }: { owner: string; repo: stri
       {s.error && <BrowseError error={s.error} home={base} />}
       {doc && (
         <>
-          <FileToolbar base={base} repo={repo} refName={doc.ref} sha={doc.commit ?? doc.ref} path={doc.path} mode="code" raw={raw} />
+          <FileToolbar base={base} repo={repo} refName={doc.ref} sha={doc.commit ?? doc.ref} path={doc.path} mode="code" raw={raw} editable={!!user && !archived && !/^[0-9a-f]{40}$/.test(doc.ref)} onDelete={() => setDel(true)} />
+          <DeleteFileDialog open={del} onClose={() => setDel(false)} owner={owner} repo={repo} refName={doc.ref} path={doc.path} onDone={(b, nb) => nav(nb ? `${base}/compare/${doc.ref}...${b}` : `${base}/tree/${doc.ref}`)} />
           <FileCommitCard owner={owner} repo={repo} base={base} commit={doc.commit ?? doc.ref} path={doc.path} />
           <Box plain title={<span className="hint">{doc.name}</span>} right={`${doc.kind === "text" ? `${doc.line_count} lines, ` : ""}${humanSize(doc.size)}${doc.lang ? `, ${doc.lang}` : ""}`}>
             {md && <Tabs variant="tabs" active={tab} onSelect={setTab} items={[{ id: "preview", label: "Preview" }, { id: "code", label: "Code" }]} />}

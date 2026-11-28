@@ -24,6 +24,19 @@ func noStore() gin.HandlerFunc {
 	return func(c *gin.Context) { c.Header("Cache-Control", "no-store"); c.Next() }
 }
 
+// bodyLimit caps request bodies at 1 MiB, except the contents API, which carries file data
+// (single edits as base64 JSON, uploads as multipart up to the upload limits).
+func bodyLimit() gin.HandlerFunc {
+	small, big := limitBody(1<<20), limitBody(112<<20)
+	return func(c *gin.Context) {
+		if strings.Contains(c.Request.URL.Path, "/contents") && (c.Request.Method == http.MethodPut || c.Request.Method == http.MethodPost || c.Request.Method == http.MethodDelete) {
+			big(c)
+			return
+		}
+		small(c)
+	}
+}
+
 func limitBody(n int64) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, n)

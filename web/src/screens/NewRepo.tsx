@@ -16,8 +16,9 @@ import { useNavigate } from "../router/hooks";
 
 /**
  * "Create a new Repository" page (`/new/repo`): owner (you or an Organization you belong to), name, description, visibility cards
- * and the "Add a README file" option, posted to POST /repos or POST /orgs/{org}/repos. Template, label set, .gitignore, license
- * and AGENTS.md appear here once the server supports them. Internal visibility is offered for Organization owners only.
+ * and the "Add a README file" option, posted to POST /repos or POST /orgs/{org}/repos. An optional template (`owner/name`, prefilled from
+ * the `?template=` query that "Use this template" links to) replaces the README option: the new Repository starts as one commit with the
+ * template's files and labels. Label set, .gitignore, license and AGENTS.md appear here once the server supports them. Internal visibility is offered for Organization owners only.
  */
 export function NewRepo() {
   const me = useUser();
@@ -28,6 +29,7 @@ export function NewRepo() {
   const [description, setDescription] = useState("");
   const [vis, setVis] = useState("private");
   const [readme, setReadme] = useState(true);
+  const [template, setTemplate] = useState(() => new URLSearchParams(window.location.search).get("template") ?? "");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const target = owner || me?.username || "";
@@ -37,7 +39,7 @@ export function NewRepo() {
     setErr(""); setBusy(true);
     try {
       const v = vis === "internal" && !isOrg ? "private" : vis;
-      const r = await api<RepoResponse>("POST", isOrg ? `/orgs/${target}/repos` : "/repos", { name, description, visibility: v, readme });
+      const r = await api<RepoResponse>("POST", isOrg ? `/orgs/${target}/repos` : "/repos", { name, description, visibility: v, readme: template ? false : readme, template: template || undefined });
       toast(`Created ${r.repo.owner}/${r.repo.name}`);
       navigate(`/${r.repo.owner}/${r.repo.name}`);
     } catch (x) { setErr(errorText(x)); } finally { setBusy(false); }
@@ -58,7 +60,8 @@ export function NewRepo() {
           {isOrg && <RadioCard name="vis" value="internal" checked={vis === "internal"} onChange={setVis} title="Internal" description="Signed-in users can see it." />}
           <RadioCard name="vis" value="private" checked={vis === "private"} onChange={setVis} title="Private" description="Only you and people you grant access." />
         </fieldset>
-        <div className="border-t border-border pt-4"><b>Initialize this Repository</b><div className="mt-2"><Checkbox label="Add a README file" checked={readme} onChange={(e) => setReadme(e.target.checked)} /></div></div>
+        <Field label="Template (optional)" help="Start from a template Repository, as owner/name. Its files and labels are copied into one initial commit."><Input value={template} onChange={(e) => setTemplate(e.target.value.trim())} placeholder="owner/template-name" /></Field>
+        {!template && <div className="border-t border-border pt-4"><b>Initialize this Repository</b><div className="mt-2"><Checkbox label="Add a README file" checked={readme} onChange={(e) => setReadme(e.target.checked)} /></div></div>}
         {err && <p role="alert" className="m-0 text-destructive">{err}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => navigate("/")}>Cancel</Button>

@@ -25,14 +25,14 @@ describe("RepoHead", () => {
     setShowAgents(true);
   });
 
-  it("shows topics, website, Watch/Star counts and a disabled Fork when the server sends social data", async () => {
+  it("shows topics, website, Watch/Star counts and a Fork button when the server sends social data", async () => {
     const doc = repoDoc("public", { open_issues: 0, open_pulls: 0, releases: 0 }) as { social?: object };
     doc.social = { topics: ["go", "git"], website: "https://demo.dev", stars: 12, watchers: 4, forks: 1, starred: false, watching: "" };
     mockFetch({ "GET /api/v1/repos/acme/demo": { body: doc } });
     render(<Router><RepoHead owner="acme" repo="demo" tab="code" /></Router>);
     expect(await screen.findByText("go")).toBeInTheDocument();
     expect(screen.getByText("demo.dev")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Fork/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Fork/ })).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
   });
 

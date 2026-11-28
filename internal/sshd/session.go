@@ -92,13 +92,17 @@ func (s *Server) run(ctx context.Context, ch ssh.Channel, id *sshkey.Identity, c
 	if !ok {
 		return fail(ch, "%v", errNotFound)
 	}
-	r, err := s.deps.Repos.Resolve(ctx, owner, name)
+	r, moved, err := s.deps.Repos.ResolveMoved(ctx, owner, name)
 	if err != nil {
 		return fail(ch, "%v", errNotFound)
 	}
 	write := verb == cmdReceivePack
 	if err := s.authorize(ctx, id, r, write); err != nil {
 		return fail(ch, "%v", err)
+	}
+	if moved {
+		// SSH has no redirect; keep serving and tell the user the new path.
+		_, _ = fmt.Fprintf(ch.Stderr(), "warning: repository moved to %s/%s; update your remote\n", r.Owner, r.Name)
 	}
 	switch verb {
 	case cmdUploadPack:

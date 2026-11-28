@@ -85,3 +85,14 @@ func (e *Engine) CommitFiles(ownerID, repoID, parent string, edits map[string][]
 	defer st.Close()
 	return merge.CommitEdits(st, parent, edits, author, committer, msg)
 }
+
+// TreeChange is one file edit for CommitTree.
+type TreeChange = merge.Change
+
+// CommitTree writes a commit on parent applying add/modify/delete changes (no ref moves); used
+// by the web editor and uploads.
+func (e *Engine) CommitTree(ownerID, repoID, parent string, changes []TreeChange, author, committer Sig, msg string) (string, error) {
+	st := e.repo(ownerID, repoID).Storer()
+	defer st.Close()
+	return merge.CommitTree(st, parent, changes, author, committer, msg)
+}

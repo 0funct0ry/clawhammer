@@ -29,6 +29,9 @@ import { Releases } from "./screens/Releases";
 import { NewRelease } from "./screens/NewRelease";
 import { Notifications } from "./screens/Notifications";
 import { PipelineEditor } from "./screens/PipelineEditor";
+import { UploadFiles } from "./screens/UploadFiles";
+import { Transfers } from "./screens/Transfers";
+import { ForkRepo } from "./screens/ForkRepo";
 import { EditFile } from "./screens/EditFile";
 import { RepoBlame } from "./screens/RepoBlame";
 import { RepoBlob } from "./screens/RepoBlob";
@@ -76,6 +79,7 @@ export const routes: Route[] = [
   { pattern: "/agents", render: () => <AgentsList /> },
   { pattern: "/leases", render: () => <Leases /> },
   { pattern: "/notifications", render: () => <Notifications /> },
+  { pattern: "/-/transfers", render: () => <Transfers /> },
   { pattern: "/-/starred", render: () => <Starred /> },
   { pattern: "/-/components", render: () => <Suspense fallback={null}><ComponentGallery /></Suspense> },
   { pattern: "/:owner/-/agents", render: () => <AgentsList /> },
@@ -112,7 +116,9 @@ export const routes: Route[] = [
   { pattern: "/:owner/:repo/releases", render: (p) => <Releases {...o(p)} /> },
   { pattern: "/:owner/:repo/releases/new", render: (p) => <NewRelease {...o(p)} /> },
   { pattern: "/:owner/:repo/pipeline/edit", render: (p) => <PipelineEditor {...o(p)} /> },
+  { pattern: "/:owner/:repo/fork", render: (p) => <ForkRepo {...o(p)} /> },
   { pattern: "/:owner/:repo/edit/*", render: (p) => <EditFile {...o(p)} mode="edit" rest={p["*"]} /> },
+  { pattern: "/:owner/:repo/upload/*", render: (p) => <UploadFiles {...o(p)} rest={p["*"]} /> },
   { pattern: "/:owner/:repo/new/*", render: (p) => <EditFile {...o(p)} mode="new" rest={p["*"]} /> },
   { pattern: "/:owner/:repo/leases", render: (p) => <Leases {...o(p)} /> },
   { pattern: "/:owner/:repo/settings", render: (p) => <RepoSettings {...o(p)} /> },

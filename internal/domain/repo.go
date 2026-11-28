@@ -21,20 +21,23 @@ const (
 
 // Repo is a Repository row joined with its Owner's slug.
 type Repo struct {
-	ID            string     `json:"id"`
-	OwnerKind     string     `json:"owner_kind"`
-	OwnerID       string     `json:"owner_id"`
-	Owner         string     `json:"owner"`
-	Name          string     `json:"name"`
-	Description   string     `json:"description"`
-	Visibility    string     `json:"visibility"`
-	DefaultBranch string     `json:"default_branch"`
-	IsArchived    bool       `json:"is_archived"`
-	IsTemplate    bool       `json:"is_template"`
-	SizeBytes     int64      `json:"size_bytes"`
-	Empty         bool       `json:"empty"`
-	PushedAt      *time.Time `json:"pushed_at"`
-	CreatedAt     time.Time  `json:"created_at"`
+	ID             string     `json:"id"`
+	OwnerKind      string     `json:"owner_kind"`
+	OwnerID        string     `json:"owner_id"`
+	Owner          string     `json:"owner"`
+	Name           string     `json:"name"`
+	Description    string     `json:"description"`
+	Visibility     string     `json:"visibility"`
+	DefaultBranch  string     `json:"default_branch"`
+	IsArchived     bool       `json:"is_archived"`
+	IsTemplate     bool       `json:"is_template"`
+	ForkedFromID   string     `json:"forked_from_id,omitempty"`
+	TemplateFromID string     `json:"template_from_id,omitempty"`
+	ArchivedAt     *time.Time `json:"archived_at,omitempty"`
+	SizeBytes      int64      `json:"size_bytes"`
+	Empty          bool       `json:"empty"`
+	PushedAt       *time.Time `json:"pushed_at"`
+	CreatedAt      time.Time  `json:"created_at"`
 }
 
 var repoNameRE = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}$`)

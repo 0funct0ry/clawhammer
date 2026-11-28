@@ -7,6 +7,8 @@ import { toast } from "../components/toastBus";
 import { DangerZone } from "../components/ui/DangerZone";
 import { FormRow } from "../components/ui/FormRow";
 import { SettingsLayout, type SettingsGroup } from "../components/ui/SettingsLayout";
+import { Switch } from "../components/ui/Switch";
+import { setArchived, setTemplate } from "../lib/lifecycle";
 import { useShowAgents } from "../lib/agentFeatures";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
@@ -46,6 +48,7 @@ export function RepoSettings({ owner, repo, section = "repository" }: { owner: s
   const info = useRepo(owner, repo);
   const [visOpen, setVisOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [tmpl, setTmpl] = useState<boolean | null>(null);
   const [vis, setVis] = useState<string | null>(null);
   const [desc, setDesc] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -54,6 +57,7 @@ export function RepoSettings({ owner, repo, section = "repository" }: { owner: s
   const b = `/${owner}/${repo}/settings`;
   if (LEGACY[section]) { navigate(`${b}/${LEGACY[section]}`, { replace: true }); return null; }
   if (!TITLES[section] || (section === "agents" && !agents)) return <NotFound agentOff={section === "agents"} />;
+  const archived = !!info.data?.repo.is_archived;
   const visibility = vis ?? info.data?.repo.visibility ?? "";
   const enc = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   const save = () => {
@@ -75,6 +79,7 @@ export function RepoSettings({ owner, repo, section = "repository" }: { owner: s
               <div className="row"><Input id="s-name" value={newName} placeholder={repo} onChange={(e) => setNewName(e.target.value)} />
                 <Button disabled={!newName || newName === repo} onClick={() => api("POST", `${enc}/rename`, { name: newName }).then(() => navigate(`/${owner}/${newName}/settings`)).catch((e) => toast(errorText(e)))}>Rename</Button></div>
             </FormRow>
+            {info.data && <FormRow label="Template Repository" help="Let people create new Repositories from this one with “Use this template”."><Switch label="Template Repository" checked={tmpl ?? !!info.data.repo.is_template} onChange={(v) => setTemplate(owner, repo, v).then(() => { setTmpl(v); toast(v ? "Now a template" : "No longer a template"); }).catch((e) => toast(errorText(e)))} /></FormRow>}
             <div><Button variant="pri" disabled={desc === null || desc === saved || saving} onClick={save}>Save</Button></div>
           </div>
           <Box title="Features"><div className="px-3"><RepoFeaturesForm owner={owner} repo={repo} /></div></Box>
@@ -82,8 +87,9 @@ export function RepoSettings({ owner, repo, section = "repository" }: { owner: s
           <DangerZone actions={[
             { id: "vis", title: "Change visibility", help: `Currently ${visibility}`, button: "Change", confirmName: `${owner}/${repo}`, confirmLabel: "Change visibility", onConfirm: () => setVisOpen(true) },
             { id: "transfer", title: "Transfer this Repository", help: "Old URLs redirect for 90 days", button: "Transfer", confirmName: `${owner}/${repo}`, confirmLabel: "Continue", onConfirm: () => setMoveOpen(true) },
-            { id: "archive", title: "Archive this Repository", help: "Read-only everywhere", button: "Archive", confirmName: `${owner}/${repo}`, confirmLabel: "Archive", onConfirm: () => toast("Archive arrives in M11") },
-            { id: "delete", title: "Delete this Repository", help: "This cannot be undone", button: "Delete", confirmName: `${owner}/${repo}`, onConfirm: () => api("DELETE", enc).then(() => navigate("/")).catch((e) => toast(errorText(e))) },
+            { id: "archive", title: archived ? "Unarchive this Repository" : "Archive this Repository", help: archived ? "Make it writable again" : "Read-only everywhere. You can unarchive later.", button: archived ? "Unarchive" : "Archive", confirmName: `${owner}/${repo}`, confirmLabel: archived ? "Unarchive" : "Archive",
+              onConfirm: () => setArchived(owner, repo, !archived).then(() => { toast(archived ? "Unarchived" : "Archived"); window.location.reload(); }).catch((e) => toast(errorText(e))) },
+            { id: "delete", title: "Delete this Repository", help: "Hidden at once; a site administrator can restore it for 7 days", button: "Delete", confirmName: `${owner}/${repo}`, onConfirm: () => api("DELETE", enc).then(() => navigate("/")).catch((e) => toast(errorText(e))) },
           ]} />
         </>}
         {section === "collaborators" && <Box title="Access" right="Users and Teams"><CollaboratorsPanel owner={owner} repo={repo} orgOwned={info.data?.repo.owner_kind === "org"} /></Box>}

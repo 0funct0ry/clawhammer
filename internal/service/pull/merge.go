@@ -195,9 +195,25 @@ func (s *Service) Merge(ctx context.Context, actor *store.UserRow, r *domain.Rep
 	if !enabled {
 		return nil, conflict("pull.strategy_disabled", in.Strategy+" merges are disabled for this Repository")
 	}
-	head, err := s.tip(r, p.HeadRef)
+	hr := r
+	if p.HeadRepoID != r.ID {
+		var herr error
+		if hr, herr = s.Store.Q().RepoByID(ctx, p.HeadRepoID); herr != nil {
+			return nil, conflict("pull.head_repo_unavailable", "the head repository is unavailable")
+		}
+	}
+	head, err := s.tip(hr, p.HeadRef)
 	if err != nil {
 		return nil, conflict("pull.head_missing", "the head branch no longer exists")
+	}
+	if hr.ID != r.ID {
+		// Merge from the base repository's own copy of the fork's commits.
+		if err := s.Engine.CopyObjects(hr.OwnerID, hr.ID, r.OwnerID, r.ID); err != nil {
+			return nil, err
+		}
+		if err := s.Engine.ForceRef(r.OwnerID, r.ID, fmt.Sprintf("refs/pull/%d/head", i.Number), head); err != nil {
+			return nil, err
+		}
 	}
 	if in.ExpectedHead != "" && in.ExpectedHead != head {
 		return nil, conflict("pull.head_changed", "the head branch changed; review the new commits and try again")

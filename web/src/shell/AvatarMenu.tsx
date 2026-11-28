@@ -31,6 +31,7 @@ export function AvatarMenu({ onTheme }: { onTheme: () => void }) {
     { type: "separator" },
     { label: "Your profile", icon: ic("user"), onSelect: () => navigate(`/${user.username}`) },
     { label: "Starred", icon: ic("star"), onSelect: () => navigate("/-/starred") },
+    { label: "Transfer requests", icon: ic("merge"), onSelect: () => navigate("/-/transfers") },
     { label: "Settings", icon: ic("settings"), shortcut: "G S", onSelect: () => navigate("/settings") },
     ...(user.is_site_admin ? [{ type: "separator" as const }, { label: "Site administration", icon: ic("shield"), onSelect: () => navigate("/admin") }] : []),
     { type: "separator" },

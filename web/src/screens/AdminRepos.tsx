@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { AdminDeletedRepos } from "../components/AdminDeletedRepos";
 import { Box } from "../components/Box";
 import { Button } from "../components/Button";
 import { Chip } from "../components/Chip";
@@ -17,7 +18,7 @@ type Row = { owner: string; name: string; visibility: string; size_bytes: number
 
 /**
  * Admin › Repositories: every Repository with owner, visibility and size on disk, searched, sorted and paginated by the server
- * (GET /admin/repos). Delete asks you to type owner/name first.
+ * (GET /admin/repos). Delete (a soft delete) asks you to type owner/name first; deleted Repositories are listed below for restoring.
  */
 export function AdminRepos() {
   const [q, setQ] = useState("");
@@ -30,6 +31,7 @@ export function AdminRepos() {
   useEffect(() => { const id = setTimeout(() => void load(), 200); return () => clearTimeout(id); }, [load]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.per)) : 1;
   return (
+    <>
     <Box title="Repositories" right={data?.total}>
       <AdminToolbar label="Search repositories" q={q} onQ={(v) => { setQ(v); setPage(1); }} sort={sort} onSort={(v) => { setSort(v); setPage(1); }} sorts={[{ value: "created", label: "Newest" }, { value: "name", label: "Name" }, { value: "size", label: "Largest" }]} />
       <div className="px-3"><FormError message={err} /></div>
@@ -41,8 +43,10 @@ export function AdminRepos() {
           { key: "d", header: "", render: (r) => <Button sm aria-label={`Delete ${r.owner}/${r.name}`} onClick={() => setDel(r)}>Delete</Button> },
         ]} />)}
       <AdminPager page={page} pageCount={pages} onChange={setPage} />
-      {del && <Dialog open title="Delete Repository" description="This permanently deletes the Repository and its Git data." confirmName={`${del.owner}/${del.name}`} onClose={() => setDel(null)}
+      {del && <Dialog open title="Delete Repository" description="The Repository disappears at once and can be restored for 7 days; then it and its Git data are purged." confirmName={`${del.owner}/${del.name}`} onClose={() => setDel(null)}
         onConfirm={() => { api("DELETE", `/admin/repos/${del.owner}/${del.name}`).then(() => { toast("Repository deleted"); setDel(null); return load(); }, (e) => { setErr(errorText(e)); setDel(null); }); }} />}
     </Box>
+    <div className="mt-4"><AdminDeletedRepos /></div>
+    </>
   );
 }

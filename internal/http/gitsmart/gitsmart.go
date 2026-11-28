@@ -93,12 +93,15 @@ func (h *Handler) authorize(c *gin.Context, write bool) (*domain.Repo, *store.Us
 		}
 	}
 
-	r, err := h.Repos.Resolve(c.Request.Context(), c.Param("owner"), name)
+	r, moved, err := h.Repos.ResolveMoved(c.Request.Context(), c.Param("owner"), name)
 	if user == nil {
 		// Anonymous: only reads of public Repositories pass. Everything else gets a
 		// credentials challenge, so a private Repository looks the same as a missing one.
 		if err != nil || write || r.Visibility != domain.VisPublic {
 			h.challenge(c)
+			return nil, nil
+		}
+		if moved && h.redirect(c, r) {
 			return nil, nil
 		}
 		return r, nil
@@ -125,7 +128,27 @@ func (h *Handler) authorize(c *gin.Context, write bool) (*domain.Repo, *store.Us
 		}
 		return nil, nil
 	}
+	if moved && h.redirect(c, r) {
+		return nil, nil
+	}
 	return r, user
+}
+
+// redirect sends a client that used an old Repository path to the current one: 301 for the
+// GET advertisement, 308 for POSTs so the method and body are replayed (SPEC §6.1).
+func (h *Handler) redirect(c *gin.Context, r *domain.Repo) bool {
+	rest := strings.TrimPrefix(c.Request.URL.Path, "/"+c.Param("owner")+"/"+c.Param("repo"))
+	loc := "/" + r.Owner + "/" + r.Name + ".git" + rest
+	if c.Request.URL.RawQuery != "" {
+		loc += "?" + c.Request.URL.RawQuery
+	}
+	code := http.StatusMovedPermanently
+	if c.Request.Method != http.MethodGet {
+		code = http.StatusPermanentRedirect
+	}
+	c.Redirect(code, loc)
+	c.Abort()
+	return true
 }
 
 func (h *Handler) infoRefs(c *gin.Context) {

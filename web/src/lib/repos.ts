@@ -9,6 +9,8 @@ export interface Repo {
   visibility: "public" | "internal" | "private";
   default_branch: string;
   is_archived: boolean;
+  is_template?: boolean;
+  archived_at?: string;
   /** Set by the server once forks and mirrors exist (M18); absent means a source Repository. */
   is_fork?: boolean;
   is_mirror?: boolean;
@@ -36,7 +38,7 @@ export interface RepoSocial {
 /** Summary-bar numbers of the Code view (GET /repos/{o}/{r} `stats`). */
 export interface RepoStats { commits: number; branches: number; tags: number }
 
-export interface RepoResponse { repo: Repo; clone: { http: string; ssh?: string }; counts?: RepoCounts; social?: RepoSocial; stats?: RepoStats; features?: RepoFeatures }
+export interface RepoResponse { repo: Repo; forked_from?: { owner: string; name: string }; generated_from?: { owner: string; name: string }; clone: { http: string; ssh?: string }; counts?: RepoCounts; social?: RepoSocial; stats?: RepoStats; features?: RepoFeatures }
 
 /** Per-Repository feature switches (GET /repos/{o}/{r}/features). A switched-off feature has no tab in the Repository header. */
 export interface RepoFeatures { issues: boolean; pulls: boolean; releases: boolean; pipelines: boolean }

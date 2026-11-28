@@ -182,10 +182,10 @@ func (q *Q) ListOrgMembers(ctx context.Context, orgID string) ([]domain.OrgMembe
 	return out, rows.Err()
 }
 
-// CountOrgRepos counts live Repositories of an Organization.
+// CountOrgRepos counts Repositories (soft-deleted ones count until purged) of an Organization.
 func (q *Q) CountOrgRepos(ctx context.Context, orgID string) (int, error) {
 	var n int
-	err := q.row(ctx, `SELECT COUNT(*) FROM repos WHERE owner_kind = 'org' AND owner_id = ? AND deleted_at IS NULL`, orgID).Scan(&n)
+	err := q.row(ctx, `SELECT COUNT(*) FROM repos WHERE owner_kind = 'org' AND owner_id = ?`, orgID).Scan(&n)
 	return n, err
 }
 

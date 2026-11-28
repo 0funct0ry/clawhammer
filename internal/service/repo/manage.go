@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
@@ -105,28 +106,168 @@ func (s *Service) Rename(ctx context.Context, actor *store.UserRow, r *domain.Re
 	return s.Store.Q().RepoByID(ctx, r.ID)
 }
 
-// Transfer moves the Repository to another Owner (a user slug or an Organization slug). The
-// actor needs admin on the Repository and the right to create Repositories at the target.
-func (s *Service) Transfer(ctx context.Context, actor *store.UserRow, r *domain.Repo, target, newName string) (*domain.Repo, error) {
-	if !s.Can(ctx, actor, r, Admin) {
-		return nil, domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
-	}
+// TransferTTL is how long a transfer request stays open.
+const TransferTTL = 7 * 24 * time.Hour
+
+// targetOf resolves a user or Organization slug to an owner kind and id.
+func (s *Service) targetOf(ctx context.Context, target string) (kind, id, slug string, err error) {
 	q := s.Store.Q()
 	target = strings.ToLower(strings.TrimSpace(target))
-	kind, id := "", ""
-	if u, err := q.UserByUsername(ctx, target); err == nil {
-		if u.ID != actor.ID && !actor.IsSiteAdmin {
-			return nil, domain.Err(domain.ErrDenied, "repo.transfer_denied", "you cannot transfer Repositories to another user's account")
-		}
-		kind, id = domain.OwnerUser, u.ID
-	} else if o, err := q.OrgBySlug(ctx, target); err == nil {
-		if !s.Access.CanCreate(ctx, actor, o) {
-			return nil, domain.Err(domain.ErrDenied, "repo.transfer_denied", "you cannot create Repositories in that Organization")
-		}
-		kind, id = domain.OwnerOrg, o.ID
-	} else {
-		return nil, domain.Err(domain.ErrNotFound, "owner.not_found", "target account not found")
+	if u, e := q.UserByUsername(ctx, target); e == nil {
+		return domain.OwnerUser, u.ID, u.Username, nil
 	}
+	if o, e := q.OrgBySlug(ctx, target); e == nil {
+		return domain.OwnerOrg, o.ID, o.Slug, nil
+	}
+	return "", "", "", domain.Err(domain.ErrNotFound, "owner.not_found", "target account not found")
+}
+
+// canAccept reports whether the user may take a Repository on behalf of the target owner.
+func (s *Service) canAccept(ctx context.Context, u *store.UserRow, kind, id string) bool {
+	if u == nil || u.DisabledAt != nil {
+		return false
+	}
+	if kind == domain.OwnerUser {
+		return u.ID == id || u.IsSiteAdmin
+	}
+	o, err := s.Store.Q().OrgByID(ctx, id)
+	return err == nil && s.Access.CanCreate(ctx, u, o)
+}
+
+// RequestTransfer asks to move the Repository to another Owner. Nothing moves until the target
+// accepts. A site administrator passing force moves it immediately. It returns the moved
+// Repository for a forced transfer and the pending request otherwise.
+func (s *Service) RequestTransfer(ctx context.Context, actor *store.UserRow, r *domain.Repo, target, newName string, force bool) (*domain.Repo, *store.RepoTransfer, error) {
+	if err := s.needAdmin(ctx, actor, r); err != nil {
+		return nil, nil, err
+	}
+	kind, id, slug, err := s.targetOf(ctx, target)
+	if err != nil {
+		return nil, nil, err
+	}
+	if newName != "" {
+		if err := domain.ValidateRepoName(newName); err != nil {
+			return nil, nil, err
+		}
+	}
+	if force {
+		if !actor.IsSiteAdmin {
+			return nil, nil, domain.Err(domain.ErrDenied, "repo.transfer_denied", "only site administrators can transfer immediately")
+		}
+		moved, err := s.moveNow(ctx, actor, r, kind, id, newName)
+		return moved, nil, err
+	}
+	now := s.Now()
+	t := &store.RepoTransfer{ID: domain.NewID(), RepoID: r.ID, FromOwner: r.Owner, ToKind: kind, ToID: id, ToSlug: slug,
+		NewName: newName, RequestedBy: actor.ID, CreatedAt: now, ExpiresAt: now.Add(TransferTTL)}
+	err = s.Store.Tx(ctx, func(q *store.Q) error {
+		if _, e := q.PendingTransfer(ctx, r.ID, now); e == nil {
+			return domain.Err(domain.ErrConflict, "transfer.pending", "this Repository already has a pending transfer")
+		}
+		// An expired pending row would still hold the unique slot.
+		if _, e := q.ExpireTransfers(ctx, now); e != nil {
+			return e
+		}
+		if err := q.CreateTransfer(ctx, t); err != nil {
+			return err
+		}
+		if err := q.InsertEvent(ctx, "repo.transfer_requested", r.OwnerID, r.ID, actor.ID, map[string]any{"to": slug}, now); err != nil {
+			return err
+		}
+		return q.WriteAudit(ctx, store.AuditEntry{ActorID: actor.ID, Action: "repo.transfer_requested", Subject: r.Owner + "/" + r.Name + " -> " + slug, OrgID: orgIDOf(r)}, now)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	t.Repo, t.Status = r.Owner+"/"+r.Name, store.TransferPending
+	return nil, t, nil
+}
+
+// PendingTransfer returns the open request for a Repository (a Repository admin or the target may look).
+func (s *Service) PendingTransfer(ctx context.Context, actor *store.UserRow, r *domain.Repo) (*store.RepoTransfer, error) {
+	t, err := s.Store.Q().PendingTransfer(ctx, r.ID, s.Now())
+	if err != nil {
+		return nil, err
+	}
+	if !s.Can(ctx, actor, r, Admin) && !s.canAccept(ctx, actor, t.ToKind, t.ToID) {
+		return nil, domain.Err(domain.ErrNotFound, "transfer.not_found", "no pending transfer")
+	}
+	return t, nil
+}
+
+// IncomingTransfers lists the open requests addressed to the user or to Organizations they can create in.
+func (s *Service) IncomingTransfers(ctx context.Context, actor *store.UserRow) ([]*store.RepoTransfer, error) {
+	ids := []string{actor.ID}
+	orgs, err := s.Store.Q().ListOrgsForUser(ctx, actor.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range orgs {
+		if s.Access.CanCreate(ctx, actor, o) {
+			ids = append(ids, o.ID)
+		}
+	}
+	return s.Store.Q().IncomingTransfers(ctx, ids, s.Now())
+}
+
+// AcceptTransfer performs a pending transfer. The actor must be able to create Repositories at the target.
+// The name and archive state are re-checked now: a name collision is a conflict.
+func (s *Service) AcceptTransfer(ctx context.Context, actor *store.UserRow, r *domain.Repo) (*domain.Repo, error) {
+	now := s.Now()
+	t, err := s.Store.Q().PendingTransfer(ctx, r.ID, now)
+	if err != nil {
+		return nil, err
+	}
+	if !s.canAccept(ctx, actor, t.ToKind, t.ToID) {
+		return nil, domain.Err(domain.ErrDenied, "repo.transfer_denied", "you cannot accept Repositories for that account")
+	}
+	moved, err := s.moveNow(ctx, actor, r, t.ToKind, t.ToID, t.NewName)
+	if err != nil {
+		return nil, err
+	}
+	err = s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.ResolveTransfer(ctx, t.ID, store.TransferAccepted, now); err != nil {
+			return err
+		}
+		return q.InsertEvent(ctx, "repo.transfer_accepted", moved.OwnerID, moved.ID, actor.ID, map[string]any{"from": t.FromOwner}, now)
+	})
+	return moved, err
+}
+
+// RejectTransfer closes the request: the target rejects it, or the requester or a Repository admin cancels it.
+func (s *Service) RejectTransfer(ctx context.Context, actor *store.UserRow, r *domain.Repo) error {
+	now := s.Now()
+	t, err := s.Store.Q().PendingTransfer(ctx, r.ID, now)
+	if err != nil {
+		return err
+	}
+	status, event := store.TransferCancelled, ""
+	switch {
+	case s.Can(ctx, actor, r, Admin):
+	case s.canAccept(ctx, actor, t.ToKind, t.ToID):
+		status, event = store.TransferRejected, "repo.transfer_rejected"
+	default:
+		return domain.Err(domain.ErrNotFound, "transfer.not_found", "no pending transfer")
+	}
+	return s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.ResolveTransfer(ctx, t.ID, status, now); err != nil {
+			return err
+		}
+		if event == "" {
+			return nil
+		}
+		return q.InsertEvent(ctx, event, r.OwnerID, r.ID, actor.ID, map[string]any{"to": t.ToSlug}, now)
+	})
+}
+
+// ExpireTransfers closes requests past their expiry.
+func (s *Service) ExpireTransfers(ctx context.Context) (int64, error) {
+	return s.Store.Q().ExpireTransfers(ctx, s.Now())
+}
+
+// moveNow moves the Repository to the target owner without asking: grants are cleared, the old
+// path redirects for 90 days and the Git directory follows the new owner id.
+func (s *Service) moveNow(ctx context.Context, actor *store.UserRow, r *domain.Repo, kind, id, newName string) (*domain.Repo, error) {
 	name := r.Name
 	if newName != "" {
 		if err := domain.ValidateRepoName(newName); err != nil {
@@ -146,7 +287,10 @@ func (s *Service) Transfer(ctx context.Context, actor *store.UserRow, r *domain.
 				return err
 			}
 		}
-		return q.AddRepoRedirect(ctx, oldOwner, oldName, r.ID, now.Add(redirectTTL))
+		if err := q.AddRepoRedirect(ctx, oldOwner, oldName, r.ID, now.Add(redirectTTL)); err != nil {
+			return err
+		}
+		return q.WriteAudit(ctx, store.AuditEntry{ActorID: actor.ID, Action: "repo.transfer", Subject: oldOwner + "/" + oldName + " -> " + name, OrgID: orgIDOf(r)}, now)
 	})
 	if err != nil {
 		return nil, err
@@ -161,24 +305,18 @@ func (s *Service) Transfer(ctx context.Context, actor *store.UserRow, r *domain.
 	return s.Store.Q().RepoByID(ctx, r.ID)
 }
 
-// Delete permanently removes the Repository (database rows and the Git data on disk). It needs admin rights and is audited.
+// Delete soft-deletes the Repository: it disappears everywhere and the name stays reserved
+// until Purge removes it after the retention period (SPEC §7.1). It needs admin rights and is audited.
 func (s *Service) Delete(ctx context.Context, actor *store.UserRow, r *domain.Repo) error {
 	if !s.Can(ctx, actor, r, Admin) {
 		return domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
 	}
-	err := s.Store.Tx(ctx, func(q *store.Q) error {
-		if err := q.DeleteRepo(ctx, r.ID); err != nil {
+	return s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.SoftDeleteRepo(ctx, r.ID, s.Now()); err != nil {
 			return err
 		}
 		return q.WriteAudit(ctx, store.AuditEntry{ActorID: actor.ID, Action: "repo.delete", Subject: r.Owner + "/" + r.Name, OrgID: orgIDOf(r)}, s.Now())
 	})
-	if err != nil {
-		return err
-	}
-	if err := s.Engine.Remove(r.OwnerID, r.ID); err != nil && s.Log != nil {
-		s.Log.Warn("repo delete: remove git data", "repo", r.ID, "err", err)
-	}
-	return nil
 }
 
 // Features returns the Repository's feature switches.

@@ -108,3 +108,19 @@ func (f *File) ForPaths(paths []string) (map[string][]string, []string) {
 	}
 	return by, order
 }
+
+// Owners lists the distinct owners (without the leading "@") that content names, in first-seen order.
+// The web editor checks them against real users, Teams and Agents before a CODEOWNERS commit.
+func Owners(content string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, r := range Parse(content).rules {
+		for _, o := range r.owners {
+			if !seen[o] {
+				seen[o] = true
+				out = append(out, o)
+			}
+		}
+	}
+	return out
+}

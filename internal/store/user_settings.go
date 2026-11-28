@@ -172,13 +172,17 @@ func (q *Q) Avatar(ctx context.Context, slug string) (string, error) {
 
 // DeleteUserAccount removes a user's principal (sessions, keys, tokens and emails cascade).
 func (q *Q) DeleteUserAccount(ctx context.Context, id string) error {
+	// Soft-deleted Repositories go with the account; their Git data is removed by the storage sweep.
+	if _, err := q.exec(ctx, `DELETE FROM repos WHERE owner_id = ? AND deleted_at IS NOT NULL`, id); err != nil {
+		return err
+	}
 	_, err := q.exec(ctx, `DELETE FROM principals WHERE id = ?`, id)
 	return err
 }
 
-// CountReposOwnedBy counts Repositories owned by a user or Organization.
+// CountReposOwnedBy counts live Repositories owned by a user or Organization.
 func (q *Q) CountReposOwnedBy(ctx context.Context, ownerID string) (int, error) {
 	var n int
-	err := q.row(ctx, `SELECT COUNT(*) FROM repos WHERE owner_id = ?`, ownerID).Scan(&n)
+	err := q.row(ctx, `SELECT COUNT(*) FROM repos WHERE owner_id = ? AND deleted_at IS NULL`, ownerID).Scan(&n)
 	return n, err
 }

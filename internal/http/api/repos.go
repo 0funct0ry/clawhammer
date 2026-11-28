@@ -45,7 +45,19 @@ func (d *Deps) cloneURLs(c *gin.Context, r *domain.Repo) gin.H {
 }
 
 func (d *Deps) repoJSON(c *gin.Context, r *domain.Repo) gin.H {
-	return gin.H{"repo": r, "clone": d.cloneURLs(c, r)}
+	out := gin.H{"repo": r, "clone": d.cloneURLs(c, r)}
+	if r.ForkedFromID != "" {
+		// "forked from" survives while the parent is soft-deleted, but then names no one.
+		if p, err := d.Store.Q().RepoByID(c.Request.Context(), r.ForkedFromID); err == nil && d.Repos.Can(c.Request.Context(), actor(c), p, repo.Read) {
+			out["forked_from"] = gin.H{"owner": p.Owner, "name": p.Name}
+		}
+	}
+	if r.TemplateFromID != "" {
+		if p, err := d.Store.Q().RepoByID(c.Request.Context(), r.TemplateFromID); err == nil && d.Repos.Can(c.Request.Context(), actor(c), p, repo.Read) {
+			out["generated_from"] = gin.H{"owner": p.Owner, "name": p.Name}
+		}
+	}
+	return out
 }
 
 type createRepoReq struct {
@@ -58,6 +70,7 @@ type createRepoReq struct {
 	Gitignore     string `json:"gitignore"`
 	License       string `json:"license"`
 	AgentsMD      bool   `json:"agents_md"`
+	Template      string `json:"template"` // owner/name of a template Repository
 }
 
 func (d *Deps) createRepo(c *gin.Context) {
@@ -71,7 +84,7 @@ func (d *Deps) createRepo(c *gin.Context) {
 	}
 	r, err := d.Repos.Create(c.Request.Context(), actor(c), repo.CreateParams{Owner: req.Owner, Name: req.Name,
 		Description: req.Description, Visibility: req.Visibility, DefaultBranch: req.DefaultBranch, Readme: req.Readme,
-		Gitignore: req.Gitignore, License: req.License, AgentsMD: req.AgentsMD})
+		Gitignore: req.Gitignore, License: req.License, AgentsMD: req.AgentsMD, Template: req.Template})
 	if err != nil {
 		d.fail(c, err)
 		return

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BrowseError } from "../components/BrowseError";
 import { DiffFiles } from "../components/DiffFiles";
+import { ForkPullPanel } from "../components/repo/ForkPullPanel";
 import { NewPullForm } from "../components/repo/NewPullForm";
 import { RefSelect } from "../components/repo/RefSelect";
 import { Badge } from "../components/ui/Badge";
@@ -53,6 +54,7 @@ function CompareBody({ owner, repo, range, def, visibility }: { owner: string; r
           {c && c.ahead === 0 && <Badge variant="secondary">Nothing to compare</Badge>}
           {c && <><Badge variant="success">{c.ahead} ahead</Badge><Badge>{c.behind} behind</Badge></>}
         </div>
+        {user && <ForkPullPanel owner={owner} repo={repo} base={baseRef} onCreated={(i) => nav(pullPath(owner, repo, i.number))} />}
         {!headRef && <Card className="p-6 text-muted-foreground">Pick a compare branch above.</Card>}
         {s.loading && !c && headRef && <p className="sub" role="status">Loading…</p>}
         {s.error && <BrowseError error={s.error} home={base} />}

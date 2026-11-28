@@ -10,6 +10,7 @@ import (
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
+	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
 // orgScope enforces the org:admin scope on Organization mutations made with a token.
@@ -439,10 +440,13 @@ func (d *Deps) renameRepo(c *gin.Context) {
 	c.JSON(http.StatusOK, d.repoJSON(c, r))
 }
 
+// transferRepo is POST /repos/{o}/{r}/transfer: it files a request the target must accept.
+// A site administrator may pass force to move the Repository at once.
 func (d *Deps) transferRepo(c *gin.Context) {
 	var req struct {
 		Owner string `json:"owner"`
 		Name  string `json:"name"`
+		Force bool   `json:"force"`
 	}
 	if c.ShouldBindJSON(&req) != nil {
 		bad(c)
@@ -452,12 +456,65 @@ func (d *Deps) transferRepo(c *gin.Context) {
 	if !ok {
 		return
 	}
-	r, err := d.Repos.Transfer(c.Request.Context(), actor(c), r, req.Owner, req.Name)
+	moved, t, err := d.Repos.RequestTransfer(c.Request.Context(), actor(c), r, req.Owner, req.Name, req.Force)
 	if err != nil {
 		d.fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, d.repoJSON(c, r))
+	if moved != nil {
+		c.JSON(http.StatusOK, d.repoJSON(c, moved))
+		return
+	}
+	c.JSON(http.StatusAccepted, gin.H{"transfer": t})
+}
+
+// pendingTransfer is GET /repos/{o}/{r}/transfer.
+func (d *Deps) pendingTransfer(c *gin.Context) {
+	r, err := d.Repos.Resolve(c.Request.Context(), c.Param("owner"), c.Param("name"))
+	if err == nil {
+		var t *store.RepoTransfer
+		if t, err = d.Repos.PendingTransfer(c.Request.Context(), actor(c), r); err == nil {
+			c.JSON(http.StatusOK, gin.H{"transfer": t})
+			return
+		}
+	}
+	d.fail(c, err)
+}
+
+// transferAction answers a pending transfer: accept, or reject/cancel.
+func (d *Deps) transferAction(accept bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx := c.Request.Context()
+		r, err := d.Repos.Resolve(ctx, c.Param("owner"), c.Param("name"))
+		if err != nil {
+			d.fail(c, err)
+			return
+		}
+		if accept {
+			var moved *domain.Repo
+			if moved, err = d.Repos.AcceptTransfer(ctx, actor(c), r); err == nil {
+				c.JSON(http.StatusOK, d.repoJSON(c, moved))
+				return
+			}
+		} else if err = d.Repos.RejectTransfer(ctx, actor(c), r); err == nil {
+			c.Status(http.StatusNoContent)
+			return
+		}
+		d.fail(c, err)
+	}
+}
+
+// incomingTransfers is GET /user/transfers.
+func (d *Deps) incomingTransfers(c *gin.Context) {
+	ts, err := d.Repos.IncomingTransfers(c.Request.Context(), actor(c))
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	if ts == nil {
+		ts = []*store.RepoTransfer{}
+	}
+	c.JSON(http.StatusOK, gin.H{"transfers": ts})
 }
 
 // renameUser is POST /user/rename: the old username redirects for 90 days.

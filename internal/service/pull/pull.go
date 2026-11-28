@@ -83,9 +83,11 @@ func personOf(u *store.UserRow) domain.Person {
 type CreateInput struct {
 	Title string
 	Body  string
-	Head  string // head branch (same Repository until forks arrive in M11)
-	Base  string // base branch; the default branch when empty
-	Draft bool
+	Head  string // head branch
+	// HeadRepo is the fork (owner/name) holding the head branch; empty means the base Repository.
+	HeadRepo string
+	Base     string // base branch; the default branch when empty
+	Draft    bool
 }
 
 func (s *Service) readable(ctx context.Context, actor *store.UserRow, r *domain.Repo) error {
@@ -140,12 +142,29 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, r *domain.Re
 	if in.Base == "" {
 		in.Base = r.DefaultBranch
 	}
-	if in.Head == "" || in.Head == in.Base {
+	if in.Head == "" {
+		return nil, invalid("pull.same_branch", "choose a head branch")
+	}
+	hr := r
+	if in.HeadRepo != "" && !strings.EqualFold(in.HeadRepo, r.Owner+"/"+r.Name) {
+		var err error
+		if hr, err = s.headRepo(ctx, actor, r, in.HeadRepo); err != nil {
+			return nil, err
+		}
+	}
+	cross := hr.ID != r.ID
+	if !cross && (in.Head == "" || in.Head == in.Base) {
 		return nil, invalid("pull.same_branch", "choose two different branches")
 	}
-	head, err := s.tip(r, in.Head)
+	head, err := s.tip(hr, in.Head)
 	if err != nil {
 		return nil, err
+	}
+	if cross {
+		// The head commits must exist in the base repository to compare and merge them.
+		if err := s.Engine.CopyObjects(hr.OwnerID, hr.ID, r.OwnerID, r.ID); err != nil {
+			return nil, err
+		}
 	}
 	base, err := s.tip(r, in.Base)
 	if err != nil {
@@ -173,7 +192,7 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, r *domain.Re
 	}
 	var out *domain.Issue
 	err = s.Store.Tx(ctx, func(q *store.Q) error {
-		if n, dup, err := q.OpenPullFor(ctx, r.ID, r.ID, in.Head, in.Base); err != nil {
+		if n, dup, err := q.OpenPullFor(ctx, r.ID, hr.ID, in.Head, in.Base); err != nil {
 			return err
 		} else if dup {
 			return conflict("pull.exists", fmt.Sprintf("an open Pull Request (#%d) already exists for these branches", n))
@@ -183,7 +202,7 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, r *domain.Re
 			mb = bases
 		}
 		i := &domain.Issue{ID: domain.NewID(), RepoID: r.ID, Title: title, Body: in.Body, Author: personOf(actor),
-			Pull: &domain.PullRequest{HeadRepoID: r.ID, HeadRef: in.Head, HeadSHA: head, BaseRef: in.Base, BaseSHA: base, MergeBase: mb, IsDraft: in.Draft}}
+			Pull: &domain.PullRequest{HeadRepoID: hr.ID, HeadRef: in.Head, HeadSHA: head, BaseRef: in.Base, BaseSHA: base, MergeBase: mb, IsDraft: in.Draft}}
 		if err := q.CreatePull(ctx, i, s.Now()); err != nil {
 			return err
 		}
@@ -200,6 +219,11 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, r *domain.Re
 		return nil, err
 	}
 	out.Owner, out.Repo = r.Owner, r.Name
+	if cross {
+		if err := s.Engine.ForceRef(r.OwnerID, r.ID, fmt.Sprintf("refs/pull/%d/head", out.Number), head); err != nil {
+			s.logErr("setting pull head ref failed", "pull", out.ID, "err", err)
+		}
+	}
 	if s.Reviews != nil {
 		s.Reviews.OnOpened(ctx, r, out)
 	}
@@ -428,4 +452,22 @@ func (s *Service) Compare(ctx context.Context, actor *store.UserRow, r *domain.R
 		base = i.Pull.MergeBase
 	}
 	return s.Browse.Open(r).Compare(base, head, opt)
+}
+
+// headRepo resolves and authorises the fork named owner/name as the head of a Pull Request into base:
+// the actor must read it, and it must belong to base's fork network.
+func (s *Service) headRepo(ctx context.Context, actor *store.UserRow, base *domain.Repo, slug string) (*domain.Repo, error) {
+	owner, name, ok := strings.Cut(slug, "/")
+	if !ok {
+		return nil, invalid("pull.head_repo", "the head Repository must be owner/name")
+	}
+	h, err := s.Repos.Resolve(ctx, owner, name)
+	if err != nil || !s.Access.Can(ctx, actor, h, access.Read) {
+		return nil, notFound("pull.head_repo", "head Repository not found")
+	}
+	related := h.ForkedFromID == base.ID || (base.ForkedFromID != "" && (base.ForkedFromID == h.ID || base.ForkedFromID == h.ForkedFromID))
+	if !related {
+		return nil, invalid("pull.head_repo", "the head Repository must be a fork of the base Repository or share its parent")
+	}
+	return h, nil
 }

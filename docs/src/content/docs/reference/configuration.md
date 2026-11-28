@@ -20,6 +20,14 @@ registration = "invite"                   # "open" | "invite" | "closed"
 session_ttl  = "720h"
 password_min = 10
 
+[repo]
+retention_days = 7                        # how long a deleted Repository can be restored before it is purged
+
+[web]
+max_edit_bytes         = "1MiB"           # largest file the web editor opens or saves
+max_upload_bytes       = "50MiB"          # per file in an upload (never above git.max_object_size)
+max_upload_total_bytes = "100MiB"         # per upload request
+
 [log]
 level  = "info"                           # debug | info | warn | error
 format = "text"                           # text | json

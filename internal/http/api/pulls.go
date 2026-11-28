@@ -44,6 +44,8 @@ type createPullReq struct {
 	Head  string `json:"head"`
 	Base  string `json:"base"`
 	Draft bool   `json:"draft"`
+	// HeadRepo is the fork (owner/name) holding the head branch; empty for same-repository Pull Requests.
+	HeadRepo string `json:"head_repo"`
 	// Optional pickers applied right after creation (the Compare / New Pull Request page).
 	Labels    []string `json:"labels"`
 	Assignees []string `json:"assignees"`
@@ -61,7 +63,7 @@ func (d *Deps) createPull(c *gin.Context) {
 	if !ok || !pullsWrite(c, r.ID) {
 		return
 	}
-	i, err := d.Pulls.Create(c.Request.Context(), actor(c), r, pull.CreateInput{Title: req.Title, Body: req.Body, Head: req.Head, Base: req.Base, Draft: req.Draft})
+	i, err := d.Pulls.Create(c.Request.Context(), actor(c), r, pull.CreateInput{Title: req.Title, Body: req.Body, Head: req.Head, HeadRepo: req.HeadRepo, Base: req.Base, Draft: req.Draft})
 	if err != nil {
 		d.fail(c, err)
 		return

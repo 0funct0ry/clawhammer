@@ -21,6 +21,8 @@ type Config struct {
 	Server    Server    `mapstructure:"server"`
 	SSH       SSH       `mapstructure:"ssh"`
 	Git       Git       `mapstructure:"git"`
+	Repo      Repo      `mapstructure:"repo"`
+	Web       Web       `mapstructure:"web"`
 	Database  Database  `mapstructure:"database"`
 	Storage   Storage   `mapstructure:"storage"`
 	Auth      Auth      `mapstructure:"auth"`
@@ -63,6 +65,19 @@ type Git struct {
 	MaxDeltaDepth int    `mapstructure:"max_delta_depth"`
 	GCInterval    string `mapstructure:"gc_interval"`
 	PruneGrace    string `mapstructure:"prune_grace"`
+}
+
+// Repo holds Repository lifecycle settings (M11).
+type Repo struct {
+	// RetentionDays is how long a deleted Repository can be restored before it is purged.
+	RetentionDays int `mapstructure:"retention_days"`
+}
+
+// Web holds the web editor and upload limits (M11).
+type Web struct {
+	MaxEditBytes        string `mapstructure:"max_edit_bytes"`
+	MaxUploadBytes      string `mapstructure:"max_upload_bytes"`
+	MaxUploadTotalBytes string `mapstructure:"max_upload_total_bytes"`
 }
 
 // Database selects SQLite or Postgres.
@@ -183,6 +198,10 @@ var defaults = map[string]any{
 	"git.max_delta_depth":          50,
 	"git.gc_interval":              "24h",
 	"git.prune_grace":              "336h",
+	"repo.retention_days":          7,
+	"web.max_edit_bytes":           "1MiB",
+	"web.max_upload_bytes":         "50MiB",
+	"web.max_upload_total_bytes":   "100MiB",
 	"database.url":                 "",
 	"database.max_open":            8,
 	"storage.kind":                 "fs",
@@ -380,6 +399,9 @@ func (c *Config) validate() error {
 	if c.Auth.PasswordMin < 8 {
 		return errors.New("auth.password_min must be at least 8")
 	}
+	if c.Repo.RetentionDays < 1 {
+		return errors.New("repo.retention_days must be at least 1")
+	}
 	if c.Database.MaxOpen < 1 {
 		return errors.New("database.max_open must be at least 1")
 	}
@@ -394,6 +416,7 @@ func (c *Config) validate() error {
 	}
 	for name, val := range map[string]string{
 		"git.max_push_size": c.Git.MaxPushSize, "git.max_object_size": c.Git.MaxObjectSize,
+		"web.max_edit_bytes": c.Web.MaxEditBytes, "web.max_upload_bytes": c.Web.MaxUploadBytes, "web.max_upload_total_bytes": c.Web.MaxUploadTotalBytes,
 		"pipelines.max_log_bytes": c.Pipelines.MaxLogBytes, "agents.trajectory_max_bytes": c.Agents.TrajectoryMaxBytes,
 	} {
 		if _, err := ParseSize(val); err != nil {

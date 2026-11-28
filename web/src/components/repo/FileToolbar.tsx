@@ -10,9 +10,10 @@ import { Segmented } from "../ui/Segmented";
 /**
  * Toolbar of the file view and blame: ref button (`w`), path crumbs with a copy-path button, the Code | Blame switch, and Raw,
  * Permalink (the same file at the exact commit, `sha`), History (commits touching the path) and, for the file view, Download.
- * `mode` says which of Code / Blame is showing; `raw` is the raw URL.
+ * `mode` says which of Code / Blame is showing; `raw` is the raw URL. With `editable` (signed in, writable, on a branch) the Code view also
+ * shows an Edit pencil linking to the web editor and, with `onDelete`, a Delete trash button that opens the delete-file dialog.
  */
-export function FileToolbar({ base, repo, refName, sha, path, mode, raw }: { base: string; repo: string; refName: string; sha: string; path: string; mode: "code" | "blame"; raw: string }) {
+export function FileToolbar({ base, repo, refName, sha, path, mode, raw, editable, onDelete }: { base: string; repo: string; refName: string; sha: string; path: string; mode: "code" | "blame"; raw: string; editable?: boolean; onDelete?: () => void }) {
   const nav = useNavigate();
   const enc = encodePath(path);
   const copy = () => navigator.clipboard?.writeText(path).then(() => toast("Copied path"), () => toast("Could not copy", "error"));
@@ -27,6 +28,8 @@ export function FileToolbar({ base, repo, refName, sha, path, mode, raw }: { bas
       <a className="btn sm" href={`${base}/blob/${sha}/${enc}`}>Permalink</a>
       <a className="btn sm" href={`${base}/commits/${refName}?path=${encodeURIComponent(path)}`}>History</a>
       {mode === "code" && <a className="btn sm" href={`${raw}?download=1`}>Download</a>}
+      {mode === "code" && editable && <a className="btn sm" href={`${base}/edit/${refName}/${enc}`} aria-label="Edit this file"><Icon name="pencil" size={14} /></a>}
+      {mode === "code" && editable && onDelete && <button type="button" className="btn sm" onClick={onDelete} aria-label="Delete this file"><Icon name="trash" size={14} /></button>}
     </div>
   );
 }

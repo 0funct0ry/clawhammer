@@ -28,6 +28,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/review"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
+	"github.com/0funct0ry/clawhammer/internal/service/webedit"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
@@ -48,6 +49,7 @@ type Deps struct {
 	Activity        *activity.Service
 	Sigs            *signature.Service
 	Browse          *browse.Service
+	WebEdit         *webedit.Service
 	Tokens          *token.Service
 	SSHKeys         *sshkey.Service
 	Maintenance     *maintenance.Service
@@ -129,7 +131,7 @@ func Register(r gin.IRouter, d *Deps) {
 	r.GET("/healthz", func(c *gin.Context) { c.String(http.StatusOK, "ok") })
 	r.GET("/readyz", d.readyz)
 
-	v1 := r.Group("/api/v1", noStore(), limitBody(1<<20))
+	v1 := r.Group("/api/v1", noStore(), bodyLimit())
 	v1.GET("/setup/status", d.setupStatus)
 	v1.POST("/setup", d.setup)
 
@@ -269,8 +271,22 @@ func Register(r gin.IRouter, d *Deps) {
 	a.DELETE("/repos/:owner/:name/milestones/:title", d.deleteMilestone)
 	a.PATCH("/repos/:owner/:name", d.updateRepo)
 	a.POST("/repos/:owner/:name/rename", d.renameRepo)
+	a.PUT("/repos/:owner/:name/archived", d.putArchived)
+	a.POST("/repos/:owner/:name/fork", d.forkRepo)
+	a.GET("/repos/:owner/:name/forks", d.listForks)
+	rb.GET("/contents/*path", d.getContents)
+	a.PUT("/repos/:owner/:name/contents/*path", d.putContents)
+	a.DELETE("/repos/:owner/:name/contents/*path", d.deleteContents)
+	a.POST("/repos/:owner/:name/contents", d.uploadContents)
+	a.POST("/repos/:owner/:name/codeowners/check", d.checkCodeowners)
+	a.PUT("/repos/:owner/:name/template", d.putTemplate)
 	a.DELETE("/repos/:owner/:name", d.deleteRepo)
 	a.POST("/repos/:owner/:name/transfer", d.transferRepo)
+	a.GET("/repos/:owner/:name/transfer", d.pendingTransfer)
+	a.DELETE("/repos/:owner/:name/transfer", d.transferAction(false))
+	a.POST("/repos/:owner/:name/transfer/accept", d.transferAction(true))
+	a.POST("/repos/:owner/:name/transfer/reject", d.transferAction(false))
+	a.GET("/user/transfers", d.incomingTransfers)
 	a.GET("/repos/:owner/:name/access", d.listAccess)
 	a.PUT("/repos/:owner/:name/collaborators/:user", d.putCollaborator)
 	a.DELETE("/repos/:owner/:name/collaborators/:user", d.deleteCollaborator)
@@ -329,6 +345,8 @@ func Register(r gin.IRouter, d *Deps) {
 	adm.GET("/orgs", d.adminOrgs)
 	adm.GET("/repos", d.adminRepos)
 	adm.DELETE("/repos/:owner/:name", d.adminDeleteRepo)
+	adm.GET("/repos-deleted", d.adminDeletedRepos)
+	adm.POST("/repos/:owner/restore", d.adminRestoreRepo)
 	adm.GET("/storage", d.adminStorage)
 	adm.GET("/config", d.adminConfig)
 	adm.GET("/audit", d.adminAudit)

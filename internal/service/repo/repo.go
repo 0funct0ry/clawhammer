@@ -63,6 +63,8 @@ type CreateParams struct {
 	Gitignore     string
 	License       string
 	AgentsMD      bool
+	// Template is owner/name of a template Repository to copy into a single initial commit.
+	Template string
 }
 
 // Can reports whether the user (nil = anonymous) may perform action on r (SPEC §6.5).
@@ -128,14 +130,37 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, p CreatePara
 	if p.AgentsMD {
 		files["AGENTS.md"] = agentsMDStub
 	}
+	var tmpl *domain.Repo
+	var tmplLabels []domain.Label
+	commitMsg := "Initial commit"
+	if p.Template != "" {
+		t, tfiles, labels, err := s.templateContent(ctx, actor, p.Template)
+		if err != nil {
+			return nil, err
+		}
+		// A template's tree replaces README, .gitignore and license choices.
+		tmpl, tmplLabels, files = t, labels, tfiles
+		commitMsg = "Initial commit from template " + t.Owner + "/" + t.Name
+	}
 
 	r := &domain.Repo{ID: domain.NewID(), OwnerKind: ownerKind, OwnerID: ownerID, Name: p.Name,
 		Description: strings.TrimSpace(p.Description), Visibility: p.Visibility, DefaultBranch: branch}
+	if tmpl != nil {
+		r.TemplateFromID = tmpl.ID
+	}
 	if err := s.Store.Tx(ctx, func(q *store.Q) error {
 		if err := q.CreateRepo(ctx, r, now); err != nil {
 			return err
 		}
-		for _, l := range domain.DefaultLabels {
+		// A new Repository supersedes a redirect left at its name.
+		if err := q.DeleteRepoRedirect(ctx, owner, r.Name); err != nil {
+			return err
+		}
+		labels := domain.DefaultLabels
+		if tmpl != nil {
+			labels = tmplLabels
+		}
+		for _, l := range labels {
 			l.ID = domain.NewID()
 			if err := q.CreateLabel(ctx, r.ID, &l); err != nil {
 				return err
@@ -155,7 +180,7 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, p CreatePara
 	}
 	if len(files) > 0 {
 		email := actor.Email
-		sha, err := s.Engine.Seed(r.OwnerID, r.ID, branch, files, displayOr(actor), email, "Initial commit", now)
+		sha, err := s.Engine.Seed(r.OwnerID, r.ID, branch, files, displayOr(actor), email, commitMsg, now)
 		if err != nil {
 			return fail(err)
 		}
@@ -203,15 +228,23 @@ func (s *Service) Get(ctx context.Context, actor *store.UserRow, owner, name str
 // Resolve loads a Repository without checking access (the caller decides how to answer).
 // Old owner slugs and repository names keep resolving for 90 days after a rename or transfer.
 func (s *Service) Resolve(ctx context.Context, owner, name string) (*domain.Repo, error) {
+	r, _, err := s.ResolveMoved(ctx, owner, name)
+	return r, err
+}
+
+// ResolveMoved is Resolve that also reports whether the path matched an old name (a redirect)
+// rather than the Repository's current one, so Git clients can be sent to the new URL.
+func (s *Service) ResolveMoved(ctx context.Context, owner, name string) (*domain.Repo, bool, error) {
 	owner = strings.ToLower(owner)
 	q := s.Store.Q()
 	r, err := q.RepoByPath(ctx, owner, name)
 	if err == nil {
-		return r, nil
+		return r, false, nil
 	}
 	now := s.Now()
 	if id, ok, e := q.RepoRedirect(ctx, owner, name, now); e == nil && ok {
-		return q.RepoByID(ctx, id)
+		r, e := q.RepoByID(ctx, id)
+		return r, e == nil, e
 	}
 	if _, ownerID, ok, e := q.SlugRedirect(ctx, owner, now); e == nil && ok {
 		var cur string
@@ -221,10 +254,11 @@ func (s *Service) Resolve(ctx context.Context, owner, name string) (*domain.Repo
 			cur = o.Slug
 		}
 		if cur != "" {
-			return q.RepoByPath(ctx, cur, name)
+			r, e := q.RepoByPath(ctx, cur, name)
+			return r, e == nil, e
 		}
 	}
-	return nil, err
+	return nil, false, err
 }
 
 // ListByOwner lists the Repositories of a user or Organization slug that the actor may see.

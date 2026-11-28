@@ -19,7 +19,7 @@ it("shows the account card, an icon on every item and the real shortcut hints", 
   await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
   expect(screen.getByText(/^@daniel · site admin$/)).toBeInTheDocument();
   const items = screen.getAllByRole("menuitem");
-  expect(items.map((i) => i.textContent)).toEqual(["Your profile", "Starred", "SettingsG S", "Site administration", "Toggle theme", "Keyboard shortcuts?", "Sign out"]);
+  expect(items.map((i) => i.textContent)).toEqual(["Your profile", "Starred", "Transfer requests", "SettingsG S", "Site administration", "Toggle theme", "Keyboard shortcuts?", "Sign out"]);
   for (const i of items) expect(i.querySelector("svg")).not.toBeNull();
 });
 

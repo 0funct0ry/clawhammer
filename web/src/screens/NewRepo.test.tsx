@@ -29,3 +29,17 @@ it("shows the server error", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Create Repository" }));
   expect(await screen.findByRole("alert")).toBeInTheDocument();
 });
+
+it("prefills the template from the query and creates from it without a README", async () => {
+  signInAs();
+  window.history.pushState(null, "", "/new/repo?template=acme/starter");
+  const calls = mockFetch({ "GET /api/v1/orgs": { body: { orgs: [] } }, "POST /api/v1/repos": { status: 201, body: { repo: { owner: "daniel", name: "app" } } } });
+  render(<Router><NewRepo /></Router>);
+  expect(screen.getByLabelText("Template (optional)")).toHaveValue("acme/starter");
+  expect(screen.queryByRole("checkbox", { name: /README/ })).toBeNull();
+  await userEvent.type(screen.getByLabelText("Repository name"), "app");
+  await userEvent.click(screen.getByRole("button", { name: "Create Repository" }));
+  await waitFor(() => expect(window.location.pathname).toBe("/daniel/app"));
+  const body = JSON.parse(String(calls.find((c) => c.key === "POST /api/v1/repos")?.init?.body));
+  expect(body).toMatchObject({ template: "acme/starter", readme: false });
+});

@@ -276,6 +276,9 @@ func (s *Service) CheckDirectWrite(ctx context.Context, r *domain.Repo, actorID,
 	if rules.RequirePR {
 		return domain.Err(domain.ErrDenied, "protection.require_pr", fmt.Sprintf("Direct changes to %q are blocked; use a Pull Request.", branch))
 	}
+	if rules.RequireSignedCommits {
+		return domain.Err(domain.ErrDenied, "protection.signed_commits", fmt.Sprintf("%q requires verified signatures; commits made in the web editor are not signed.", branch))
+	}
 	return nil
 }
 

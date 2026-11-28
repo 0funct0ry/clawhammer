@@ -11,17 +11,18 @@ import (
 )
 
 const repoSelect = `SELECT r.id, r.owner_kind, r.owner_id, COALESCE(p.slug, o.slug), r.name, r.description, r.visibility, r.default_branch,
- r.is_archived, r.is_template, r.size_bytes, r.pushed_at, r.created_at
+ r.is_archived, r.is_template, r.size_bytes, r.pushed_at, r.created_at, r.forked_from_id, r.template_from_id, r.archived_at
  FROM repos r LEFT JOIN principals p ON r.owner_kind = 'user' AND p.id = r.owner_id
  LEFT JOIN orgs o ON r.owner_kind = 'org' AND o.id = r.owner_id`
 
 func scanRepo(r interface{ Scan(...any) error }) (*domain.Repo, error) {
 	var x domain.Repo
 	var arch, tmpl int
-	var pushed NullTime
+	var pushed, archivedAt NullTime
 	var created Time
+	var forked, tmplFrom sql.NullString
 	if err := r.Scan(&x.ID, &x.OwnerKind, &x.OwnerID, &x.Owner, &x.Name, &x.Description, &x.Visibility, &x.DefaultBranch,
-		&arch, &tmpl, &x.SizeBytes, &pushed, &created); err != nil {
+		&arch, &tmpl, &x.SizeBytes, &pushed, &created, &forked, &tmplFrom, &archivedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.Err(domain.ErrNotFound, "repo.not_found", "repository not found")
 		}
@@ -29,14 +30,22 @@ func scanRepo(r interface{ Scan(...any) error }) (*domain.Repo, error) {
 	}
 	x.IsArchived, x.IsTemplate = arch == 1, tmpl == 1
 	x.PushedAt, x.CreatedAt = pushed.T, created.T
+	x.ForkedFromID, x.TemplateFromID, x.ArchivedAt = forked.String, tmplFrom.String, archivedAt.T
 	x.Empty = x.PushedAt == nil
 	return &x, nil
 }
 
 // CreateRepo inserts a Repository. A duplicate name under the Owner is a conflict.
 func (q *Q) CreateRepo(ctx context.Context, r *domain.Repo, now time.Time) error {
-	_, err := q.exec(ctx, `INSERT INTO repos (id, owner_kind, owner_id, name, description, visibility, default_branch, created_at, updated_at)
- VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, r.ID, r.OwnerKind, r.OwnerID, r.Name, r.Description, r.Visibility, r.DefaultBranch, q.ts(now), q.ts(now))
+	var forked, tmpl any
+	if r.ForkedFromID != "" {
+		forked = r.ForkedFromID
+	}
+	if r.TemplateFromID != "" {
+		tmpl = r.TemplateFromID
+	}
+	_, err := q.exec(ctx, `INSERT INTO repos (id, owner_kind, owner_id, name, description, visibility, default_branch, forked_from_id, template_from_id, created_at, updated_at)
+ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, r.ID, r.OwnerKind, r.OwnerID, r.Name, r.Description, r.Visibility, r.DefaultBranch, forked, tmpl, q.ts(now), q.ts(now))
 	if err != nil && IsUniqueViolation(err) {
 		return domain.Err(domain.ErrConflict, "repo.exists", "a Repository with that name already exists")
 	}
@@ -229,4 +238,112 @@ func (q *Q) TouchToken(ctx context.Context, id string, now time.Time) error {
 func (q *Q) DeleteRepoHard(ctx context.Context, id string) error {
 	_, err := q.exec(ctx, `DELETE FROM repos WHERE id = ?`, id)
 	return err
+}
+
+// SetArchived marks a Repository archived (or not) and stamps archived_at.
+func (q *Q) SetArchived(ctx context.Context, id string, archived bool, now time.Time) error {
+	if archived {
+		_, err := q.exec(ctx, `UPDATE repos SET is_archived = 1, archived_at = ?, updated_at = ? WHERE id = ?`, q.ts(now), q.ts(now), id)
+		return err
+	}
+	_, err := q.exec(ctx, `UPDATE repos SET is_archived = 0, archived_at = NULL, updated_at = ? WHERE id = ?`, q.ts(now), id)
+	return err
+}
+
+// SetTemplate toggles the template flag.
+func (q *Q) SetTemplate(ctx context.Context, id string, on bool, now time.Time) error {
+	v := 0
+	if on {
+		v = 1
+	}
+	_, err := q.exec(ctx, `UPDATE repos SET is_template = ?, updated_at = ? WHERE id = ?`, v, q.ts(now), id)
+	return err
+}
+
+// SoftDeleteRepo hides a Repository; its name stays reserved until it is purged.
+func (q *Q) SoftDeleteRepo(ctx context.Context, id string, now time.Time) error {
+	_, err := q.exec(ctx, `UPDATE repos SET deleted_at = ?, updated_at = ? WHERE id = ?`, q.ts(now), q.ts(now), id)
+	return err
+}
+
+// RestoreRepo clears deleted_at.
+func (q *Q) RestoreRepo(ctx context.Context, id string, now time.Time) error {
+	res, err := q.exec(ctx, `UPDATE repos SET deleted_at = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NOT NULL`, q.ts(now), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return domain.Err(domain.ErrNotFound, "repo.not_found", "no deleted Repository with that id")
+	}
+	return nil
+}
+
+// DeletedRepoByID loads a soft-deleted Repository.
+func (q *Q) DeletedRepoByID(ctx context.Context, id string) (*domain.Repo, error) {
+	return scanRepo(q.row(ctx, repoSelect+` WHERE r.id = ? AND r.deleted_at IS NOT NULL`, id))
+}
+
+// ListDeletedRepos lists soft-deleted Repositories, newest deletion first.
+func (q *Q) ListDeletedRepos(ctx context.Context) ([]*domain.Repo, error) {
+	rs, err := q.rows(ctx, repoSelect+` WHERE r.deleted_at IS NOT NULL ORDER BY r.deleted_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rs.Close()
+	var out []*domain.Repo
+	for rs.Next() {
+		r, err := scanRepo(rs)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rs.Err()
+}
+
+// ExpiredDeletedRepos lists Repositories soft-deleted before cutoff.
+func (q *Q) ExpiredDeletedRepos(ctx context.Context, cutoff time.Time) ([]*domain.Repo, error) {
+	rs, err := q.rows(ctx, repoSelect+` WHERE r.deleted_at IS NOT NULL AND r.deleted_at < ?`, q.ts(cutoff))
+	if err != nil {
+		return nil, err
+	}
+	defer rs.Close()
+	var out []*domain.Repo
+	for rs.Next() {
+		r, err := scanRepo(rs)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rs.Err()
+}
+
+// DetachForks clears forked_from_id of every fork of a purged Repository.
+func (q *Q) DetachForks(ctx context.Context, parentID string) error {
+	_, err := q.exec(ctx, `UPDATE repos SET forked_from_id = NULL WHERE forked_from_id = ?`, parentID)
+	return err
+}
+
+// ForkOf returns the owner's existing fork of a Repository, if any.
+func (q *Q) ForkOf(ctx context.Context, ownerID, parentID string) (*domain.Repo, error) {
+	return scanRepo(q.row(ctx, repoSelect+` WHERE r.owner_id = ? AND r.forked_from_id = ? AND r.deleted_at IS NULL`, ownerID, parentID))
+}
+
+// ListForks lists the live forks of a Repository, newest first.
+func (q *Q) ListForks(ctx context.Context, parentID string) ([]*domain.Repo, error) {
+	rs, err := q.rows(ctx, repoSelect+` WHERE r.forked_from_id = ? AND r.deleted_at IS NULL ORDER BY r.created_at DESC`, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rs.Close()
+	var out []*domain.Repo
+	for rs.Next() {
+		r, err := scanRepo(rs)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rs.Err()
 }

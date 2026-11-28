@@ -8,6 +8,7 @@ import { PathCrumbs } from "../components/PathCrumbs";
 import { TreeTable } from "../components/TreeTable";
 import { Icon } from "../icons/Icon";
 import { AboutCard } from "../components/repo/AboutCard";
+import { AddFileMenu } from "../components/repo/AddFileMenu";
 import { CodeMenu } from "../components/repo/CodeMenu";
 import { ReadmeCard } from "../components/repo/ReadmeCard";
 import { SummaryBar } from "../components/repo/SummaryBar";
@@ -45,6 +46,7 @@ export function RepoTree({ data, rest }: { data: RepoResponse; rest: string }) {
             <PathCrumbs base={base} repo={repo.name} refName={doc.ref} path={doc.path} />
             <span style={{ flex: 1 }} />
             <Button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "t" }))}>Go to file<Kbd>t</Kbd></Button>
+            {user && !repo.is_archived && !/^[0-9a-f]{40}$/.test(doc.ref) && <AddFileMenu base={base} refName={doc.ref} dir={doc.path} />}
             <CodeMenu owner={repo.owner} repo={repo.name} refName={doc.ref} clone={clone} />
           </div>
           {atRoot && <SummaryBar base={base} refName={doc.ref} stats={data.stats} size={repo.size_bytes} />}

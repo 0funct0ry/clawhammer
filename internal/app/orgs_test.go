@@ -142,7 +142,10 @@ func TestTeamGrantedPushOverGit(t *testing.T) {
 	mustGit(t, dir, "push", remote("/northwind/atlas-api.git"), "main")
 
 	// Transfer keeps old clone URLs working through the redirect.
-	if w := e.do("POST", "/api/v1/repos/northwind/atlas-api/transfer", map[string]any{"owner": "sarah"}, sarah, scsrf); w.Code != 200 {
+	if w := e.do("POST", "/api/v1/repos/northwind/atlas-api/transfer", map[string]any{"owner": "sarah"}, sarah, scsrf); w.Code != 202 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := e.do("POST", "/api/v1/repos/northwind/atlas-api/transfer/accept", nil, sarah, scsrf); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	e.do("PUT", "/api/v1/repos/sarah/atlas-api/collaborators/tom", map[string]any{"role": "read"}, sarah, scsrf)

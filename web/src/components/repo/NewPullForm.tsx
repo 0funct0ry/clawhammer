@@ -12,10 +12,10 @@ import { PullPickers, type PullPicks } from "./PullPickers";
 /**
  * The "New Pull Request" form of the Compare page: title (derived from the first commit when empty), a tall Markdown body
  * prefilled from `.clawhammer/pull_request_template.md`, a Draft option and the sidebar pickers (reviewers, assignees,
- * labels, milestone). Creates through POST /pulls with everything in one request; the server's refusals show inline
+ * labels, milestone). Creates through POST /pulls with everything in one request (`headRepo`, an `owner/name` fork, makes it a cross-repository Pull Request); the server's refusals show inline
  * `warnings` list from the picker step is surfaced after creation by calling `onCreated` with the Pull Request.
  */
-export function NewPullForm({ owner, repo, head, base, onCreated }: { owner: string; repo: string; head: string; base: string; onCreated: (i: Issue) => void }) {
+export function NewPullForm({ owner, repo, head, base, headRepo, onCreated }: { owner: string; repo: string; head: string; base: string; headRepo?: string; onCreated: (i: Issue) => void }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [draft, setDraft] = useState(false);
@@ -25,7 +25,7 @@ export function NewPullForm({ owner, repo, head, base, onCreated }: { owner: str
   useEffect(() => { api<{ body: string }>("GET", `${issuesApi(owner, repo)}/pulls/template`).then((r) => setBody(r.body)).catch(() => {}); }, [owner, repo]);
   const submit = async () => {
     setBusy(true); setErr("");
-    try { onCreated(await api<Issue>("POST", `${issuesApi(owner, repo)}/pulls`, { title, body, head, base, draft, ...picks })); }
+    try { onCreated(await api<Issue>("POST", `${issuesApi(owner, repo)}/pulls`, { title, body, head, base, draft, head_repo: headRepo, ...picks })); }
     catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
   return (

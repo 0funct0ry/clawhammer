@@ -103,3 +103,11 @@ func (r *Repo) UpdateRef(ref, old, new string) error {
 	}
 	return st.SetReference(plumbing.NewHashReference(name, plumbing.NewHash(new)))
 }
+
+// ForceRef points ref at sha regardless of its current value, under the Repository lock.
+func (r *Repo) ForceRef(ref, sha string) error {
+	defer r.Lock()()
+	st := r.Storer()
+	defer st.Close()
+	return st.SetReference(plumbing.NewHashReference(plumbing.ReferenceName(ref), plumbing.NewHash(sha)))
+}
