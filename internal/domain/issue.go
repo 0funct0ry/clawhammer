@@ -40,6 +40,8 @@ type Label struct {
 	Description string `json:"description"`
 	// OpenIssues counts open Issues and Pull Requests carrying the label; only set by the label list.
 	OpenIssues int `json:"open_issues,omitempty"`
+	// Inherited marks an Organization label shown on one of its Repositories.
+	Inherited bool `json:"inherited,omitempty"`
 }
 
 // Milestone groups Issues toward a goal.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/go-git/go-git/v6/plumbing"
@@ -102,6 +103,9 @@ type CommitInfo struct {
 	Parents     []string
 	Generation  int
 	CommittedAt time.Time
+	// AuthorEmail (lowercased) and AuthorAt come from the commit's author line.
+	AuthorEmail string
+	AuthorAt    time.Time
 }
 
 // NewCommits returns, parents before children, every commit reachable from
@@ -156,7 +160,7 @@ func (r *Repo) NewCommits(tips []string, known func(sha string) (gen int, ok boo
 				}
 			}
 			gens[sha] = gen
-			out = append(out, CommitInfo{SHA: sha, Parents: parents, Generation: gen, CommittedAt: f.c.Committer.When})
+			out = append(out, CommitInfo{SHA: sha, Parents: parents, Generation: gen, CommittedAt: f.c.Committer.When, AuthorEmail: strings.ToLower(strings.TrimSpace(f.c.Author.Email)), AuthorAt: f.c.Author.When})
 			stack = stack[:len(stack)-1]
 		}
 	}

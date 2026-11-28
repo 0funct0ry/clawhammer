@@ -199,5 +199,6 @@ func Markdown(src []byte, c MarkdownContext) (string, error) {
 	if err := m.Convert(src, &buf); err != nil {
 		return "", err
 	}
-	return policy.Sanitize(buf.String()), nil
+	// Task-list checkboxes are read-only and need an accessible name (the sanitizer drops attributes, so add it afterwards).
+	return strings.ReplaceAll(policy.Sanitize(buf.String()), `<input `, `<input aria-label="Task item" `), nil
 }

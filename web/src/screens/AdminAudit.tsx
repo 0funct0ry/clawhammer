@@ -8,10 +8,10 @@ import { useApiGet } from "../lib/useApiGet";
 type Entry = { id: string; actor: string; action: string; subject: string; decision: string; rule: string; ip: string; at: string };
 const PER = 50;
 
-/** Admin › Audit log: security and administration events, newest first, fifty per page (GET /admin/audit). A full page means there may be more, so Next stays enabled. */
-export function AdminAudit() {
+/** Audit log: events newest first, fifty per page. `path` is the list endpoint: `/admin/audit` (site administration, the default) or `/orgs/{org}/audit-log` (Organization owners). A full page means there may be more, so Next stays enabled. */
+export function AdminAudit({ path = "/admin/audit" }: { path?: string }) {
   const [page, setPage] = useState(1);
-  const r = useApiGet<{ entries: Entry[] }>(`/admin/audit?page=${page}&per=${PER}`);
+  const r = useApiGet<{ entries: Entry[] }>(`${path}?page=${page}&per=${PER}`);
   const rows = r.data?.entries ?? [];
   return (
     <Box title="Audit log">

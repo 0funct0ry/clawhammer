@@ -62,3 +62,13 @@ func (q *Q) DeleteOrgLabel(ctx context.Context, orgID, id string) error {
 	_, err := q.exec(ctx, `DELETE FROM org_labels WHERE id = ? AND org_id = ?`, id, orgID)
 	return err
 }
+
+// RepoOrgID returns the owning Organization's id of a Repository ("" for a personal one).
+func (q *Q) RepoOrgID(ctx context.Context, repoID string) (string, error) {
+	var id string
+	err := q.row(ctx, `SELECT owner_id FROM repos WHERE id = ? AND owner_kind = 'org'`, repoID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
+}

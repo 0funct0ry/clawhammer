@@ -1,10 +1,8 @@
-/** The clawhammer mark from the mockup: steel handle, blue head, violet claw. */
-export function Brand({ size = 22 }: { size?: number }) {
+/** The clawhammer mark from the mockup: a bolt on a rounded square in the foreground colour. `size` is the square's side in px (default 24). */
+export function Brand({ size = 24 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4 20 L13 11" stroke="var(--muted-foreground)" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M11 5.5h7.5a1.5 1.5 0 0 1 1.5 1.5v1.5H11z" fill="var(--primary)" />
-      <path d="M11 5.5 C8 5.5 6 7.5 5.5 10 C7.5 8.5 9.2 8.4 11 8.5z" fill="var(--agent)" />
-    </svg>
+    <span aria-hidden="true" className="mark" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 24 24" width={Math.round(size * 0.58)} height={Math.round(size * 0.58)} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"><path d="M5 4h9l-3 5h7L8 20l3-7H6z" /></svg>
+    </span>
   );
 }

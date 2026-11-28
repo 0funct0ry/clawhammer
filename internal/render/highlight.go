@@ -101,9 +101,28 @@ func CSS(light, dark string) string {
 		}
 		return out.String()
 	}
+	// A token class the dark style leaves unset must not keep the light style's colour on the dark
+	// background (for example GitHub's NameOther is dark grey in light mode and unset in dark mode).
+	resets := func(scope string) string {
+		have := map[string]bool{}
+		for _, l := range strings.Split(rules(dark, ""), "\n") {
+			if sel, _, ok := strings.Cut(l, " {"); ok {
+				have[sel] = true
+			}
+		}
+		var out strings.Builder
+		for _, l := range strings.Split(rules(light, ""), "\n") {
+			sel, body, ok := strings.Cut(l, " {")
+			if ok && sel != ".chroma" && !have[sel] && strings.Contains(body, "color:") && !strings.Contains(body, "background-color") {
+				out.WriteString(scope + sel + " { color: inherit }\n")
+			}
+		}
+		return out.String()
+	}
 	var buf strings.Builder
 	buf.WriteString(rules(light, ""))
-	buf.WriteString("@media (prefers-color-scheme: dark){\n" + rules(dark, `:root:not([data-theme="light"]) `) + "}\n")
-	buf.WriteString(rules(dark, `:root[data-theme="dark"] `))
+	sys := `:root:not([data-theme="light"]) `
+	buf.WriteString("@media (prefers-color-scheme: dark){\n" + resets(sys) + rules(dark, sys) + "}\n")
+	buf.WriteString(resets(`:root[data-theme="dark"] `) + rules(dark, `:root[data-theme="dark"] `))
 	return buf.String()
 }

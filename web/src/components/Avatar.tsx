@@ -1,4 +1,4 @@
-const PALETTE = ["#2F64C8", "#23804A", "#9C5A26", "#A87E12", "#B8467A", "#2B8A8A"];
+const PALETTE = ["#2F64C8", "#23804A", "#9C5A26", "#957010", "#B8467A", "#2B8A8A"];
 const hue = (s: string) => PALETTE[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
 
 /**

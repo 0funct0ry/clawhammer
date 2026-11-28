@@ -137,3 +137,36 @@ func (d *Deps) requireAdmin() gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// featureGate answers 404 `feature.disabled` for the Issues and Pull Requests routes of a
+// Repository whose feature switch is off. It matches on the route pattern, so every present
+// and future route under /repos/:owner/:name/issues and /pulls is covered; the pulls
+// template and settings routes stay reachable because they configure the feature itself.
+func (d *Deps) featureGate() gin.HandlerFunc {
+	const base = "/api/v1/repos/:owner/:name/"
+	return func(c *gin.Context) {
+		p := c.FullPath()
+		feature := ""
+		switch {
+		case strings.HasPrefix(p, base+"issues"):
+			feature = "issues"
+		case strings.HasPrefix(p, base+"pulls") && p != base+"pulls/template" && p != base+"pulls/settings":
+			feature = "pulls"
+		}
+		if feature == "" {
+			return
+		}
+		d.loadSession(c)
+		r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
+		if err != nil {
+			return // the handler reports the lookup error itself
+		}
+		f, err := d.Repos.Features(c.Request.Context(), r)
+		if err != nil {
+			return
+		}
+		if (feature == "issues" && !f.Issues) || (feature == "pulls" && !f.Pulls) {
+			Problem(c, http.StatusNotFound, "feature.disabled", "Not found", feature+" are switched off for this Repository")
+		}
+	}
+}

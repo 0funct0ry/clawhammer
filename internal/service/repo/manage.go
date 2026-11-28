@@ -170,7 +170,7 @@ func (s *Service) Delete(ctx context.Context, actor *store.UserRow, r *domain.Re
 		if err := q.DeleteRepo(ctx, r.ID); err != nil {
 			return err
 		}
-		return q.WriteAudit(ctx, store.AuditEntry{ActorID: actor.ID, Action: "repo.delete", Subject: r.Owner + "/" + r.Name}, s.Now())
+		return q.WriteAudit(ctx, store.AuditEntry{ActorID: actor.ID, Action: "repo.delete", Subject: r.Owner + "/" + r.Name, OrgID: orgIDOf(r)}, s.Now())
 	})
 	if err != nil {
 		return err
@@ -192,4 +192,12 @@ func (s *Service) SetFeatures(ctx context.Context, actor *store.UserRow, r *doma
 		return f, domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
 	}
 	return f, s.Store.Tx(ctx, func(q *store.Q) error { return q.SetRepoFeatures(ctx, r.ID, f) })
+}
+
+// orgIDOf is the owning Organization's id for audit rows ("" for a personal Repository).
+func orgIDOf(r *domain.Repo) string {
+	if r.OwnerKind == domain.OwnerOrg {
+		return r.OwnerID
+	}
+	return ""
 }

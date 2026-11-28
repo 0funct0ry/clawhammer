@@ -49,9 +49,9 @@ export function PullConversation({ owner, repo, doc, status, user, overview, onC
   return (
     <div className="grid2">
       <div>
+        <div className="tl">
         <IssueCommentCard role={roleOf(doc)} anchor="pull-body" onQuote={user ? quote : undefined} author={doc.author.slug} createdAt={doc.created_at} bodyHtml={doc.body_html} body={doc.body} reactions={doc.reactions ?? []} canEdit={!!user && mine(doc.author.slug)} signedIn={!!user}
           owner={owner} repo={repo} onReact={(e) => react(e)} onSave={(b) => run(() => api("PATCH", pulls, { body: b }), "Saved")} />
-        <div className="tl">
           {doc.comments.map((c) => c.kind === "event" ? <TimelineEvent key={c.id} c={c} /> : (
             <IssueCommentCard key={c.id} role={roleOf(c)} anchor={`comment-${c.id}`} onQuote={user ? quote : undefined} author={c.author.slug} createdAt={c.created_at} editedAt={c.edited_at} bodyHtml={c.body_html} body={c.body} reactions={c.reactions ?? []}
               canEdit={!!user && mine(c.author.slug)} signedIn={!!user} owner={owner} repo={repo} onReact={(e) => react(e, c.id)}
@@ -60,7 +60,7 @@ export function PullConversation({ owner, repo, doc, status, user, overview, onC
         </div>
         {status && <MergeBox owner={owner} repo={repo} base={pulls} issue={doc} status={status} signedIn={!!user} onMerged={onChange} onReady={() => run(() => api("PATCH", pulls, { draft: false }), "Ready for review")} />}
         {user ? (
-          <div className="comment"><div className="hd"><Avatar who={user.username} sm /><b>Write a comment</b></div><div className="bd">
+          <div className="cmt mt-4"><div className="cmt-av"><Avatar who={user.username} size={32} /></div><div className="comment"><div className="hd"><b>Write a comment</b></div><div className="bd">
             <MarkdownEditor label="Comment" value={reply} onChange={setReply} owner={owner} repo={repo} rows={4} placeholder="Markdown supported. ⌘Enter to comment." onSubmit={send} inputRef={composer} />
             <div className="mt-2 flex justify-end gap-2">
               {st === "open" || st === "draft"
@@ -68,7 +68,7 @@ export function PullConversation({ owner, repo, doc, status, user, overview, onC
                 : st === "closed" ? <Button variant="outline" onClick={() => run(() => api("PATCH", pulls, { state: "open" }), "Reopened")}>Reopen</Button> : null}
               <Button disabled={!reply.trim()} onClick={send}>Comment</Button>
             </div>
-          </div></div>
+          </div></div></div>
         ) : <p className="hint">Sign in to comment.</p>}
       </div>
       <IssueSidebar issue={doc} owner={owner} repo={repo} signedIn={!!user} onPatch={(p) => run(() => api("PATCH", issues, p))}

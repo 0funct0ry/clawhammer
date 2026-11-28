@@ -24,7 +24,7 @@ export function IssueCommentCard({ role, anchor, onQuote, onReference, author, c
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(body);
   return (
-    <Comment id={anchor} head={<><Avatar who={author} sm /><b style={{ fontWeight: 600 }}>{author}</b><span className="hint">commented {ago(createdAt)}{editedAt ? " · edited" : ""}</span>
+    <Comment id={anchor} avatar={<Avatar who={author} size={32} />} head={<><b style={{ fontWeight: 600 }}>{author}</b><span className="hint">commented {ago(createdAt)}{editedAt ? " · edited" : ""}</span>
 {role && <Badge variant={role === "Agent" ? "agent" : "outline"}>{role}</Badge>}
       {!editing && <span className="end" style={{ marginLeft: "auto" }}><DropdownMenu label="More actions" trigger="⋯" align="end" triggerClassName="rounded-md px-1.5 text-muted-foreground hover:bg-accent"
         items={[

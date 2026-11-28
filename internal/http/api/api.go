@@ -135,6 +135,7 @@ func Register(r gin.IRouter, d *Deps) {
 
 	// Everything below needs a completed setup.
 	g := v1.Group("", d.requireSetup())
+	g.Use(d.featureGate())
 	g.GET("/meta", d.meta)
 	g.POST("/auth/sign-in", d.signIn)
 	g.POST("/auth/register", d.register)
@@ -235,6 +236,9 @@ func Register(r gin.IRouter, d *Deps) {
 	a.POST("/repos/:owner/:name/protection", d.createProtection)
 	a.PATCH("/repos/:owner/:name/protection/:id", d.updateProtection)
 	a.DELETE("/repos/:owner/:name/protection/:id", d.deleteProtection)
+	a.PUT("/orgs/:org/avatar", d.uploadOrgAvatar)
+	a.DELETE("/orgs/:org/avatar", d.deleteOrgAvatar)
+	a.GET("/orgs/:org/audit-log", d.orgAuditLog)
 	a.GET("/user/gpg_keys", d.listGPGKeys)
 	a.POST("/user/gpg_keys", d.addGPGKey)
 	a.DELETE("/user/gpg_keys/:id", d.removeGPGKey)

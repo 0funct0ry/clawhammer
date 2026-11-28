@@ -5,8 +5,8 @@ const b = "/boss/atlas-api";
 const p = "/boss/pulls-demo";
 const routes = [
   "/", "/boss", "/settings", "/settings/security", "/settings/keys", "/admin/users", "/admin/invites",
-  "/issues", "/pulls", "/milestones", "/explore/repos", "/new/repo", "/runs", "/leases", "/agents", "/admin", "/admin/runners",
-  b, `${b}/issues`, `${b}/pulls`, `${b}/runs`, `${b}/runs/1`, `${b}/releases`, `${b}/leases`, `${b}/settings`, `${b}/settings/secrets`, `${b}/settings/webhooks`, `${b}/settings/agents`,
+  "/issues", "/pulls", "/milestones", "/explore/repos", "/new/repo", "/notifications", "/-/starred", "/runs", "/leases", "/agents", "/admin", "/admin/runners",
+  b, `${b}/issues`, `${b}/pulls`, `${b}/runs`, `${b}/runs/1`, `${b}/releases`, `${b}/releases/new`, `${b}/pipeline/edit`, `${b}/edit/main/README.md`, `${b}/new/main`, `${b}/leases`, `${b}/settings`, `${b}/settings/secrets`, `${b}/settings/webhooks`, `${b}/settings/agents`,
   p, `${p}/commits`, `${p}/branches`, `${p}/blob/main/README.md`, `${p}/pulls/2`, `${p}/pulls/2/files`, `${p}/pulls/2/trajectory`,
 ];
 

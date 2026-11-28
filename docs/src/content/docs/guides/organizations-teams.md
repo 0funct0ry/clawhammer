@@ -39,3 +39,7 @@ clawhammer org team create northwind backend --role write
 clawhammer org team add northwind backend sarah
 clawhammer repo collaborator add northwind/atlas-api tom --role read
 ```
+
+## Profile, avatar and audit log
+
+Owners set the display name, description, website, location and avatar (PNG, JPEG or GIF up to 512 KB) in the Organization's settings; they show in the header band. Settings › Audit log lists what happened in the Organization and its Repositories, newest first. The Organization's labels (Settings › Labels) also appear in the label list of each of its Repositories; the first time one is applied, the Repository keeps its own copy.

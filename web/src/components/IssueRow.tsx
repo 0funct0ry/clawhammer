@@ -14,7 +14,7 @@ import { Link } from "../router/Link";
 export function IssueRow({ issue, showRepo, selected, onSelect }: { issue: Issue; showRepo?: boolean; selected?: boolean; onSelect?: (v: boolean) => void }) {
   const href = `/${issue.owner}/${issue.repo}/issues/${issue.number}`;
   return (
-    <Link to={href} data-row="" aria-selected={onSelect ? !!selected : undefined}
+    <Link to={href} data-row="" data-selected={onSelect ? !!selected : undefined}
       onClick={(e) => { if (onSelect && (e.target as HTMLElement).closest("[data-select]")) { e.preventDefault(); onSelect(!selected); } }}>
       {onSelect && <RowCheck checked={!!selected} onToggle={() => onSelect(!selected)} label={`Select #${issue.number}`} />}
       <StatusIcon s={issue.state === "open" ? "open" : "skip"} />

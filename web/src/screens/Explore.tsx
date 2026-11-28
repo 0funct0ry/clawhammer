@@ -35,7 +35,7 @@ export function Explore({ kind }: { kind: Kind }) {
   const s = useApiGet<ExploreRepos & { users?: ExploreUser[]; orgs?: ExploreOrg[] }>(`/explore/${kind}?q=${encodeURIComponent(q)}&sort=${sort}&limit=${LIMIT}${cursor}`);
   const rows = kind === "repos" ? s.data?.repos : kind === "users" ? s.data?.users : s.data?.orgs;
   return (
-    <PageContainer size="narrow">
+    <PageContainer size="default">
       <h1 className="mb-3 mt-0 text-xl font-bold tracking-tight">Explore</h1>
       <Tabs label="Explore" tabs={TABS} value={kind} onChange={(id) => navigate(`/explore/${id}`)} />
       <div className="my-3 flex flex-wrap items-center gap-2">

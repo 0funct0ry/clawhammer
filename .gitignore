@@ -37,3 +37,8 @@ tools/
 web/.e2e-data/
 web/test-results/
 web/playwright-report/
+
+# M10.7 conformance suites
+web/.conformance-data/
+web/conformance/.auth.json
+web/conformance/__diff__/

@@ -35,19 +35,20 @@ export function Home() {
   const name = user?.display_name ?? "there";
   return (
     <>
-      <HeaderBand leading={<Avatar name={name} size="lg" />} title={`${g.hello}, ${name.split(" ")[0]}`} description={`${g.date}.`}>
-        <div className="flex flex-wrap gap-3">
+      <HeaderBand hero leading={<Avatar name={name} size="lg" />} title={`${g.hello}, ${name.split(" ")[0]}`} description={`${g.date}.`}
+        actions={<>
           <Kpi label="Review requested" value={review.data?.open_count} />
           <Kpi label="Assigned Issues" value={assigned.data?.open_count} />
           <Kpi label="Runs passing (7d)" value="–" />
-          {agents && <Kpi label="Active Agents" value={0} />}
-        </div>
-      </HeaderBand>
+          {agents && <Kpi label="Active Agents" value={0} tone="agent" />}
+        </>} />
       <PageContainer>
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
           <div className="grid gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <ContextSwitcher value={context} onChange={setContext} />
+              <span className="text-[12.5px] text-muted-foreground">Dashboard context: you, or an Organization</span>
+              <span className="flex-1" />
               <Segmented label="Activity filter" options={[{ value: "all", label: "All activity" }, { value: "mine", label: "Mine" }]} value={view} onChange={setView} />
             </div>
             {agents && (

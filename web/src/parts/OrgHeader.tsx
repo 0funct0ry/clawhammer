@@ -1,7 +1,9 @@
+import { Icon, type IconName } from "../icons/Icon";
 import { Avatar } from "../components/ui/Avatar";
 import { useShowAgents } from "../lib/agentFeatures";
 import type { OrgInfo } from "../lib/orgs";
-import { Link } from "../router/Link";
+import { HeaderBand } from "../components/layout/HeaderBand";
+import { useNavigate } from "../router/hooks";
 
 export type OrgTab = "repositories" | "members" | "teams" | "agents" | "settings";
 
@@ -13,22 +15,21 @@ export function OrgHeader({ info, tab }: { info: OrgInfo; tab: OrgTab }) {
   const [agents] = useShowAgents();
   const o = info.org;
   const b = `/${o.slug}`;
-  const tabs: [OrgTab, string, string][] = [["repositories", "Repositories", b]];
-  if (info.role) tabs.push(["members", "Members", `${b}/-/members`], ["teams", "Teams", `${b}/-/teams`]);
-  if (agents) tabs.push(["agents", "Agents", `${b}/-/agents`]);
-  if (info.can_manage) tabs.push(["settings", "Settings", `${b}/-/settings/organization`]);
+  const tabs: [OrgTab, string, string, IconName][] = [["repositories", "Repositories", b, "repo"]];
+  if (info.role) tabs.push(["members", "Members", `${b}/-/members`, "users"], ["teams", "Teams", `${b}/-/teams`, "users"]);
+  if (agents) tabs.push(["agents", "Agents", `${b}/-/agents`, "bot"]);
+  if (info.can_manage) tabs.push(["settings", "Settings", `${b}/-/settings/organization`, "settings"]);
+  const nav = useNavigate();
   return (
-    <header className="mb-4 border-b border-border">
-      <div className="flex items-center gap-3 pb-3">
-        <Avatar name={o.display_name || o.slug} kind="org" size="lg" />
-        <div><h1 className="h1">{o.display_name || o.slug}</h1><p className="sub">Organization{o.description ? `, ${o.description}` : ""}</p></div>
-      </div>
-      <nav aria-label="Organization" className="flex gap-1">
-        {tabs.map(([id, label, to]) => (
-          <Link key={id} to={to} aria-current={tab === id ? "page" : undefined}
-            className={`border-b-2 px-3 py-2 text-[13px] ${tab === id ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{label}</Link>
-        ))}
-      </nav>
-    </header>
+    <HeaderBand bleed
+      leading={<Avatar name={o.display_name || o.slug} kind="org" size="lg" src={o.has_avatar ? `/api/v1/avatars/${o.slug}` : undefined} />}
+      title={<><b>{o.display_name || o.slug}</b> <span className="text-sm font-medium text-muted-foreground">@{o.slug}</span></>}
+      description={<span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+        {o.description && <span>{o.description}</span>}
+        {o.website && <a href={o.website} rel="nofollow noopener noreferrer" className="inline-flex items-center gap-1 text-muted-foreground"><Icon name="globe" size={14} />{o.website.replace(/^https?:\/\//, "")}</a>}
+        {o.location && <span className="inline-flex items-center gap-1"><Icon name="map" size={14} />{o.location}</span>}
+      </span>}
+      tabs={tabs.map(([id, label, , icon]) => ({ id, label, icon }))} tab={tab} onTab={(id) => nav(tabs.find((t) => t[0] === id)?.[2] ?? b)} tabsLabel="Organization"
+    />
   );
 }

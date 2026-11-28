@@ -6,10 +6,13 @@ import { CardContent } from "../components/ui/CardContent";
 import { CardHeader } from "../components/ui/CardHeader";
 import { CardTitle } from "../components/ui/CardTitle";
 import { EmptyState } from "../components/ui/EmptyState";
+import { Icon, type IconName } from "../icons/Icon";
 import { api } from "../lib/api";
 import { ago } from "../lib/browse";
 import { FEED_VERB, type FeedItem, type FeedPage } from "../lib/shell";
 import { Link } from "../router/Link";
+
+const ICON: Record<FeedItem["type"], IconName> = { push: "commit", "issue.opened": "issue", "issue.closed": "issueClosed", "pull.opened": "pr", "pull.merged": "merge", "review.submitted": "eye", "repo.created": "repo" };
 
 const target = (i: FeedItem) => {
   const repo = `/${i.owner}/${i.repo}`;
@@ -34,19 +37,18 @@ export function ActivityFeed({ context, mine, me }: { context: string; mine: boo
   const shown = mine ? items.filter((i) => i.actor === me) : items;
   return (
     <Card>
-      <CardHeader><CardTitle>Activity</CardTitle></CardHeader>
-      <CardContent className="p-0">
+      <CardHeader><CardTitle>Activity</CardTitle><Link to={`/${me}`} className="ml-auto text-xs text-muted-foreground hover:text-foreground hover:no-underline">View all</Link></CardHeader>
+      <CardContent className="p-0!">
         {failed && <p role="alert" className="p-4 text-destructive">Could not load activity.</p>}
         {!failed && !loading && shown.length === 0 && <EmptyState icon="activity" title="No activity yet" description="Pushes, Issues, Pull Requests and reviews in your Repositories show up here." />}
         <ul className="m-0 list-none p-0">
           {shown.map((i) => (
             <li key={i.id} className="flex items-start gap-3 border-b border-border-subtle px-4 py-3 last:border-0">
-              <Avatar name={i.actor} />
+              <Avatar name={i.actor} size="lg" />
               <div className="min-w-0 flex-1">
-                <div><b>{i.actor}</b> {FEED_VERB[i.type]} <Link to={target(i)}>{i.owner}/{i.repo}{i.number ? `#${i.number}` : ""}</Link></div>
-                {(i.title || i.ref) && <div className="truncate text-muted-foreground">{i.title ?? i.ref}</div>}
+                <div><b>{i.actor}</b> <span className="text-muted-foreground">{FEED_VERB[i.type]}</span> <Link to={target(i)} className="hover:underline">{i.owner}/{i.repo}{i.number ? `#${i.number}` : ""}</Link>{i.title && <span> {i.title}</span>}</div>
+                <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><Icon name={ICON[i.type]} size={12} /><time dateTime={i.created_at}>{ago(i.created_at)}</time>{i.ref && <> · <code className="font-mono">{i.ref}</code></>}</div>
               </div>
-              <time className="flex-none text-xs text-subtle" dateTime={i.created_at}>{ago(i.created_at)}</time>
             </li>
           ))}
         </ul>

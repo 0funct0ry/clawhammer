@@ -9,10 +9,10 @@ const variants: Record<ButtonVariant, string> = {
   secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
   outline: "border border-input bg-card text-foreground hover:bg-accent",
   ghost: "text-foreground hover:bg-accent",
-  destructive: "bg-destructive text-white hover:opacity-90",
+  destructive: "bg-destructive text-destructive-foreground hover:opacity-90",
   "destructive-outline": "border border-destructive text-destructive bg-card hover:bg-destructive-soft",
-  success: "bg-success text-white hover:opacity-90",
-  agent: "bg-agent text-white hover:opacity-90",
+  success: "bg-success text-success-foreground hover:opacity-90",
+  agent: "bg-agent text-agent-foreground hover:opacity-90",
   link: "text-primary underline-offset-2 hover:underline",
 };
 const sizes: Record<ButtonSize, string> = {

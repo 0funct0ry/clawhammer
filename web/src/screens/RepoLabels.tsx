@@ -50,7 +50,7 @@ function Body({ owner, repo, visibility }: { owner: string; repo: string; visibi
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <ButtonGroup>
             <Button size="sm" variant="secondary" aria-pressed>Labels</Button>
-            <Link to={`/${owner}/${repo}/milestones`} className="inline-flex h-7 items-center rounded-md border border-input bg-card px-2.5 text-xs font-semibold hover:bg-accent hover:no-underline">Milestones</Link>
+            <Link to={`/${owner}/${repo}/milestones`} className="inline-flex h-7 text-foreground items-center rounded-md border border-input bg-card px-2.5 text-xs font-semibold hover:bg-accent hover:no-underline">Milestones</Link>
           </ButtonGroup>
           <Input className="min-w-40 flex-1" aria-label="Search labels" placeholder="Search labels…" value={text} onChange={(e) => setText(e.target.value)} />
           <Select label="Sort labels" options={SORTS} value={sort} onChange={setSort} className="w-48" />

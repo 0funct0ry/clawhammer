@@ -27,7 +27,7 @@ export function ContributionHeatmap({ days, today }: { days: ContributionDay[]; 
       <div role="group" aria-label={`${sum} contributions in the last year`} className="flex gap-[3px] overflow-x-auto pb-1">
         {weeks.map((w, i) => (
           <div key={i} className="flex flex-col gap-[3px]">
-            {w.map((c) => <span key={c.date} title={`${c.n} on ${c.date}`} aria-label={`${c.n} contributions on ${c.date}`} className={`size-[11px] rounded-[2px] ${SHADE[level(c.n)]}`} />)}
+            {w.map((c) => <span key={c.date} role="img" title={`${c.n} on ${c.date}`} aria-label={`${c.n} contributions on ${c.date}`} className={`size-[11px] rounded-[2px] ${SHADE[level(c.n)]}`} />)}
           </div>
         ))}
       </div>

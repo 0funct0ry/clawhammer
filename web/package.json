@@ -10,7 +10,10 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "lint": "eslint .",
-    "size": "size-limit"
+    "size": "size-limit",
+    "conformance": "playwright test -c playwright.conformance.config.ts",
+    "conformance:update": "playwright test -c playwright.conformance.config.ts --update-snapshots=all",
+    "contrast": "node --experimental-strip-types scripts/contrast.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",
@@ -25,6 +28,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.50.0",
     "@size-limit/file": "^14.3.0",

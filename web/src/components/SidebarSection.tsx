@@ -10,7 +10,7 @@ export function SidebarSection({ title, picker, children }: { title: string; pic
   return (
     <section className="border-b border-border-subtle py-3 first:pt-0 last:border-0">
       <div className="mb-1.5 flex items-center justify-between">
-        <h5 className="m-0 text-xs font-semibold text-muted-foreground">{title}</h5>
+        <h5 className="m-0 text-xs font-bold uppercase tracking-[0.05em] text-muted-foreground">{title}</h5>
         {picker && <Popover label={`Edit ${title.toLowerCase()}`} align="end" triggerClassName="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground" trigger={<Icon name="settings" size={14} />}>{picker}</Popover>}
       </div>
       <div className="text-[13px]">{children}</div>

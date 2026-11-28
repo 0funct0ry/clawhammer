@@ -94,11 +94,12 @@ function DetailBody({ owner, repo, n, visibility }: { owner: string; repo: strin
       {i.locked && <div className="mb-3"><Alert variant="warning" title="This conversation is locked">{i.lock_reason ? `Locked as ${i.lock_reason}. ` : ""}Only people with write access can comment.</Alert></div>}
       <div className="grid2">
         <div>
+<div className="tl">
           <IssueCommentCard role={roleOf(i)} anchor="issue-body" author={i.author.slug} createdAt={i.created_at} bodyHtml={i.body_html} body={i.body} reactions={i.reactions ?? []} canEdit={!!user && mine(i.author.slug)} signedIn={!!user}
             owner={owner} repo={repo} onReact={(e) => react(e)} onQuote={user ? quote : undefined} onReference={user ? reference : undefined} onSave={(b) => patch({ body: b }, "Saved")} />
-          <div className="tl">{i.comments.map((c) => (c.kind === "event" ? <TimelineEvent key={c.id} c={c} /> : card(c)))}</div>
+          {i.comments.map((c) => (c.kind === "event" ? <TimelineEvent key={c.id} c={c} /> : card(c)))}</div>
           {user ? (
-            <div className="comment"><div className="hd"><Avatar who={user.username} sm /><b style={{ fontWeight: 600 }}>Write a comment</b></div><div className="bd">
+            <div className="cmt"><div className="cmt-av"><Avatar who={user.username} size={32} /></div><div className="comment"><div className="hd"><b style={{ fontWeight: 600 }}>Write a comment</b></div><div className="bd">
               <MarkdownEditor label="Comment" value={reply} onChange={setReply} owner={owner} repo={repo} rows={4} placeholder="Markdown supported. ⌘Enter to comment." onSubmit={send} inputRef={composer} />
               <div className="mt-2 flex justify-end gap-2">
                 {i.state === "open"
@@ -106,7 +107,7 @@ function DetailBody({ owner, repo, n, visibility }: { owner: string; repo: strin
                   : <Button variant="outline" onClick={() => patch({ state: "open" }, "Issue reopened")}>Reopen Issue</Button>}
                 <Button disabled={!reply.trim()} onClick={send}>Comment</Button>
               </div>
-            </div></div>
+            </div></div></div>
           ) : <p className="hint">Sign in to comment.</p>}
         </div>
         <IssueSidebar issue={i} owner={owner} repo={repo} signedIn={!!user} onPatch={(p) => patch(p)}>

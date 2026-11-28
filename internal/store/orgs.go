@@ -11,13 +11,13 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 )
 
-const orgSelect = `SELECT id, slug, display_name, description, settings, created_at FROM orgs`
+const orgSelect = `SELECT id, slug, display_name, description, settings, website, location, avatar_blob IS NOT NULL, created_at FROM orgs`
 
 func scanOrg(r interface{ Scan(...any) error }) (*domain.Org, error) {
 	var o domain.Org
 	var settings string
 	var created Time
-	if err := r.Scan(&o.ID, &o.Slug, &o.DisplayName, &o.Description, &settings, &created); err != nil {
+	if err := r.Scan(&o.ID, &o.Slug, &o.DisplayName, &o.Description, &settings, &o.Website, &o.Location, &o.HasAvatar, &created); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.Err(domain.ErrNotFound, "org.not_found", "organization not found")
 		}
@@ -68,8 +68,8 @@ func (q *Q) OrgByID(ctx context.Context, id string) (*domain.Org, error) {
 // UpdateOrg changes display fields and settings.
 func (q *Q) UpdateOrg(ctx context.Context, o *domain.Org) error {
 	settings, _ := json.Marshal(map[string]bool{"member_create": o.MemberCreate})
-	_, err := q.exec(ctx, `UPDATE orgs SET display_name = ?, description = ?, settings = ? WHERE id = ?`,
-		o.DisplayName, o.Description, string(settings), o.ID)
+	_, err := q.exec(ctx, `UPDATE orgs SET display_name = ?, description = ?, settings = ?, website = ?, location = ? WHERE id = ?`,
+		o.DisplayName, o.Description, string(settings), o.Website, o.Location, o.ID)
 	return err
 }
 
@@ -436,5 +436,15 @@ func (q *Q) SearchUsers(ctx context.Context, prefix string, limit int) ([]domain
 // DeleteRepo removes a Repository row; dependent rows cascade.
 func (q *Q) DeleteRepo(ctx context.Context, id string) error {
 	_, err := q.exec(ctx, `DELETE FROM repos WHERE id = ?`, id)
+	return err
+}
+
+// SetOrgAvatar stores an Organization avatar as a data URL ("" clears it).
+func (q *Q) SetOrgAvatar(ctx context.Context, id, dataURL string) error {
+	var v any
+	if dataURL != "" {
+		v = dataURL
+	}
+	_, err := q.exec(ctx, `UPDATE orgs SET avatar_blob = ? WHERE id = ?`, v, id)
 	return err
 }

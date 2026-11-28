@@ -147,6 +147,9 @@ type Org struct {
 	DisplayName  string    `json:"display_name"`
 	Description  string    `json:"description"`
 	MemberCreate bool      `json:"member_create"`
+	Website      string    `json:"website"`
+	Location     string    `json:"location"`
+	HasAvatar    bool      `json:"has_avatar"`
 	CreatedAt    time.Time `json:"created_at"`
 }
 

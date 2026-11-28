@@ -95,19 +95,29 @@ type CommitRow struct {
 	SHA, Parents string
 	Generation   int
 	CommittedAt  time.Time
+	// AuthorEmail is lowercased; "" is stored as an empty string so the row counts as filled.
+	AuthorEmail string
+	AuthorAt    time.Time
 }
 
 // UpsertCommit inserts a commit_index row if absent.
 func (q *Q) UpsertCommit(ctx context.Context, repoID string, c CommitRow) error {
-	_, err := q.exec(ctx, `INSERT INTO commit_index (repo_id, sha, parents, generation, committed_at) VALUES (?, ?, ?, ?, ?)
- ON CONFLICT (repo_id, sha) DO NOTHING`, repoID, c.SHA, c.Parents, c.Generation, q.ts(c.CommittedAt))
+	at := c.AuthorAt
+	if at.IsZero() {
+		at = c.CommittedAt
+	}
+	// A row indexed before M10.7 has no author yet; a later walk fills it in.
+	_, err := q.exec(ctx, `INSERT INTO commit_index (repo_id, sha, parents, generation, committed_at, author_email, author_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+ ON CONFLICT (repo_id, sha) DO UPDATE SET author_email = excluded.author_email, author_at = excluded.author_at
+ WHERE commit_index.author_email IS NULL`, repoID, c.SHA, c.Parents, c.Generation, q.ts(c.CommittedAt), c.AuthorEmail, q.ts(at))
 	return err
 }
 
 // CommitGeneration returns the generation number of an indexed commit.
+// Rows without an author (indexed before M10.7) report not-indexed so that the next walk backfills them.
 func (q *Q) CommitGeneration(ctx context.Context, repoID, sha string) (int, bool, error) {
 	var g int
-	err := q.row(ctx, `SELECT generation FROM commit_index WHERE repo_id = ? AND sha = ?`, repoID, sha).Scan(&g)
+	err := q.row(ctx, `SELECT generation FROM commit_index WHERE repo_id = ? AND sha = ? AND author_email IS NOT NULL`, repoID, sha).Scan(&g)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil
 	}

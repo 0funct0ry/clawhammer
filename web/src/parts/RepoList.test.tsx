@@ -9,13 +9,13 @@ const r = (id: string, name: string, over = {}) => ({ id, owner: "acme", name, d
 it("filters by search text and by kind", async () => {
   mockFetch({ "GET /api/v1/repos": { body: { repos: [r("1", "api"), r("2", "web", { is_fork: true })] } } });
   render(<Router><RepoList /></Router>);
-  expect(await screen.findByText("acme/api")).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: /acme\/\s*api/ })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("radio", { name: "Forks" }));
-  expect(screen.queryByText("acme/api")).toBeNull();
-  expect(screen.getByText("acme/web")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /acme\/\s*api/ })).toBeNull();
+  expect(screen.getByRole("link", { name: /acme\/\s*web/ })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("radio", { name: "All" }));
   await userEvent.type(screen.getByLabelText("Find a repository"), "api");
-  expect(screen.queryByText("acme/web")).toBeNull();
+  expect(screen.queryByRole("link", { name: /acme\/\s*web/ })).toBeNull();
 });
 
 it("shows the empty state", async () => {

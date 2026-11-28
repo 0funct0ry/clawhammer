@@ -1,3 +1,4 @@
+import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../icons/Icon";
 import { DropdownMenu } from "../components/ui/DropdownMenu";
 import { useMyOrgs } from "../lib/myOrgs";
@@ -9,9 +10,9 @@ export function ContextSwitcher({ value, onChange }: { value: string; onChange: 
   const user = useUser();
   const orgs = useMyOrgs();
   const navigate = useNavigate();
-  const name = value === "me" ? user?.username ?? "me" : value;
+  const name = value === "me" ? user?.display_name || user?.username || "me" : value;
   return (
-    <DropdownMenu label="Dashboard context" triggerClassName="rounded-md border border-border bg-card px-2.5 py-1.5 font-semibold" trigger={<>{name}<Icon name="chevron" size={12} /></>} items={[
+    <DropdownMenu label="Dashboard context" triggerClassName="rounded-md border border-border bg-card px-2.5 py-1.5 font-semibold inline-flex items-center gap-2" trigger={<><Avatar name={name} kind={value === "me" ? "user" : "org"} size="sm" />{name}<Icon name="chevron" size={12} /></>} items={[
       { type: "label", label: "Switch dashboard context" },
       { label: user?.username ?? "me", checked: value === "me", onSelect: () => onChange("me") },
       ...orgs.map((o) => ({ label: o.slug, checked: value === o.slug, onSelect: () => onChange(o.slug) })),

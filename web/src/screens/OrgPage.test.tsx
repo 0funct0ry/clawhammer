@@ -4,7 +4,7 @@ import { mockFetch } from "../test-utils/mockFetch";
 import type { OrgInfo } from "../lib/orgs";
 import { OrgPage } from "./OrgPage";
 
-const info = (role: "owner" | "member" | "", manage: boolean): OrgInfo => ({ org: { id: "o", slug: "acme", display_name: "Acme Inc", description: "Tools", member_create: true, created_at: "" }, role, can_manage: manage, can_create_repo: true });
+const info = (role: "owner" | "member" | "", manage: boolean): OrgInfo => ({ org: { id: "o", slug: "acme", display_name: "Acme Inc", description: "Tools", member_create: true, website: "", location: "", has_avatar: false, created_at: "" }, role, can_manage: manage, can_create_repo: true });
 
 it("shows Repositories, Teams, members and the Settings link to owners", async () => {
   mockFetch({
@@ -15,7 +15,7 @@ it("shows Repositories, Teams, members and the Settings link to owners", async (
   render(<Router><OrgPage info={info("owner", true)} /></Router>);
   expect(await screen.findByText("atlas")).toBeInTheDocument();
   expect(await screen.findByText("backend")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "Settings" })).toBeInTheDocument();
 });
 
 it("hides Teams and members from non-members", async () => {

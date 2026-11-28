@@ -49,7 +49,7 @@ type ContributionCounts struct {
 
 // Contributions counts, per UTC day since `since`, the Issues, Pull Requests and reviews a user authored.
 // Repositories that are not public are included only when includePrivate is set (the user looking at their own profile).
-// Commits are always 0: the commit index does not record authors yet.
+// Commits are matched by author email: the user's primary address or a verified secondary one.
 func (q *Q) Contributions(ctx context.Context, userID string, since time.Time, includePrivate bool) (map[string]*ContributionCounts, error) {
 	vis := ` AND r.visibility = 'public'`
 	if includePrivate {
@@ -88,5 +88,27 @@ func (q *Q) Contributions(ctx context.Context, userID string, since time.Time, i
 	if err := add(revQ, func(c *ContributionCounts) { c.Reviews++ }); err != nil {
 		return nil, err
 	}
-	return out, nil
+	commitQ := `SELECT ci.author_at FROM commit_index ci JOIN repos r ON r.id = ci.repo_id
+ WHERE r.deleted_at IS NULL AND ci.author_at >= ? AND ci.author_email IN (
+   SELECT lower(email) FROM users WHERE principal_id = ?
+   UNION SELECT lower(email) FROM user_emails WHERE user_id = ? AND verified_at IS NOT NULL)` + vis
+	rows, err := q.rows(ctx, commitQ, q.ts(since), userID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var tt Time
+		if err := rows.Scan(&tt); err != nil {
+			return nil, err
+		}
+		d := tt.T.UTC().Format("2006-01-02")
+		c := out[d]
+		if c == nil {
+			c = &ContributionCounts{Date: d}
+			out[d] = c
+		}
+		c.Commits++
+	}
+	return out, rows.Err()
 }

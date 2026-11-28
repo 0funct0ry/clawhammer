@@ -5,7 +5,7 @@ export interface TabItem { id: string; label: ReactNode; to?: string; count?: Re
 
 /**
  * Two mockup tab styles: `subnav` (underlined page navigation, items are links)
- * and `tabs` (panel header buttons). `extra` renders right-aligned in `tabs` mode.
+ * and `tabs` (panel header buttons). `extra` renders right-aligned in both modes.
  */
 export function Tabs({ items, active, onSelect, variant = "subnav", extra, style }: {
   items: TabItem[]; active: string; onSelect?: (id: string) => void; variant?: "subnav" | "tabs"; extra?: ReactNode; style?: React.CSSProperties;
@@ -18,6 +18,7 @@ export function Tabs({ items, active, onSelect, variant = "subnav", extra, style
             {t.label}{t.count !== undefined && <span className="c">{t.count}</span>}
           </Link>
         ))}
+        {extra && <span className="ml-auto flex flex-none items-center gap-1.5 self-center pr-1 text-xs">{extra}</span>}
       </div>
     );
   }

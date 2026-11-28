@@ -97,6 +97,29 @@ func (q *Q) ListAudit(ctx context.Context, limit, offset int) ([]AuditRow, error
 	return out, rows.Err()
 }
 
+// ListAuditForOrg lists the audit entries of one Organization (and of its Repositories), newest first.
+func (q *Q) ListAuditForOrg(ctx context.Context, orgID, slug string, limit, offset int) ([]AuditRow, error) {
+	rows, err := q.rows(ctx, `SELECT a.id, COALESCE(p.slug, ''), a.action, a.subject, a.decision, a.rule, a.ip, a.at
+ FROM audit_log a LEFT JOIN principals p ON p.id = a.actor_id
+ WHERE a.org_id = ? OR a.subject = ? OR a.subject LIKE ?
+ ORDER BY a.at DESC, a.id DESC LIMIT ? OFFSET ?`, orgID, slug, slug+"/%", limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AuditRow{}
+	for rows.Next() {
+		var r AuditRow
+		var at Time
+		if err := rows.Scan(&r.ID, &r.Actor, &r.Action, &r.Subject, &r.Decision, &r.Rule, &r.IP, &at); err != nil {
+			return nil, err
+		}
+		r.At = at.T
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 // Task is a row of the tasks table (background maintenance work).
 type Task struct {
 	ID        string    `json:"id"`

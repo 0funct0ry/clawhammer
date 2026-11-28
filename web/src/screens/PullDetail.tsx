@@ -1,3 +1,4 @@
+import { Icon } from "../icons/Icon";
 import { useEffect, useState } from "react";
 import { CopyField } from "../components/CopyField";
 import { Button } from "../components/ui/Button";
@@ -22,6 +23,7 @@ import { NotFound } from "./NotFound";
 import { PrTrajectory } from "./PrTrajectory";
 import { PullChecks } from "./PullChecks";
 import { PullCommits } from "./PullCommits";
+import { useKey } from "../lib/useKey";
 import { PullConversation } from "./PullConversation";
 import { PullFiles } from "./PullFiles";
 import { RepoGate } from "./RepoGate";
@@ -51,6 +53,7 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
   const cmp = useApiGet<CompareDoc>(`${url}/compare?r=${rev}`);
   const reviews = useApiGet<ReviewOverview>(`${url}/reviews?r=${rev}`);
   const refresh = () => setRev((r) => r + 1);
+  useKey("e", () => doc.data && setEditTitle(doc.data.title), !!user && !!doc.data);
   // Mergeability is computed in the background: poll until the engine has answered.
   const unknown = status.data?.mergeable === "unknown";
   useEffect(() => {
@@ -66,11 +69,11 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
   const p = i.pull;
   const b = pullPath(owner, repo, n);
   const tabs = [
-    { id: "conversation", label: "Conversation", to: b, count: i.comment_count },
-    { id: "commits", label: "Commits", to: `${b}/commits`, count: cmp.data?.commits.length ?? 0 },
-    { id: "checks", label: "Checks", to: `${b}/checks`, count: 0 },
-    { id: "files", label: "Files changed", to: `${b}/files`, count: cmp.data?.files.length ?? 0 },
-    ...(agents ? [{ id: "trajectory", label: "Trajectory", to: `${b}/trajectory`, count: 0 }] : []),
+    { id: "conversation", label: <><Icon name="smile" size={14} />Conversation</>, to: b, count: i.comment_count },
+    { id: "commits", label: <><Icon name="commit" size={14} />Commits</>, to: `${b}/commits`, count: cmp.data?.commits.length ?? 0 },
+    { id: "checks", label: <><Icon name="play" size={14} />Checks</>, to: `${b}/checks`, count: 0 },
+    { id: "files", label: <><Icon name="file" size={14} />Files changed</>, to: `${b}/files`, count: cmp.data?.files.length ?? 0 },
+    ...(agents ? [{ id: "trajectory", label: <><Icon name="sparkle" size={14} />Trajectory</>, to: `${b}/trajectory`, count: 0 }] : []),
   ];
   return (
     <div className="page">
@@ -97,7 +100,7 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
         {p && <span className="hint">wants to merge {cmp.data?.commits.length ?? 0} commit{cmp.data?.commits.length === 1 ? "" : "s"} into <code>{p.base_ref}</code> from <code>{p.head_ref}</code>
           <button type="button" className="linklike ml-1" aria-label="Copy head branch name" onClick={() => { void navigator.clipboard?.writeText(p.head_ref); toast("Copied"); }}>⧉</button>, opened {ago(i.created_at)}</span>}
       </div>
-      <Tabs items={tabs} active={tab} />
+      <Tabs items={tabs} active={tab} extra={cmp.data && <><span className="text-success">+{cmp.data.files.reduce((n, f) => n + f.added, 0)}</span><span className="text-destructive">−{cmp.data.files.reduce((n, f) => n + f.deleted, 0)}</span></>} />
       {tab === "conversation" && <PullConversation owner={owner} repo={repo} doc={i} status={status.data} user={user} overview={reviews.data} onChange={refresh} />}
       {tab === "commits" && <PullCommits owner={owner} repo={repo} commits={cmp.data?.commits ?? []} />}
       {tab === "checks" && <PullChecks />}

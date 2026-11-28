@@ -72,6 +72,11 @@
 .chroma .gl { text-decoration: underline }
 .chroma .w { color: #ffffff }
 @media (prefers-color-scheme: dark){
+:root:not([data-theme="light"]) .chroma .na { color: inherit }
+:root:not([data-theme="light"]) .chroma .nx { color: inherit }
+:root:not([data-theme="light"]) .chroma .nb { color: inherit }
+:root:not([data-theme="light"]) .chroma .bp { color: inherit }
+:root:not([data-theme="light"]) .chroma .p { color: inherit }
 :root:not([data-theme="light"]) .chroma { color: #e6edf3; background-color: #0d1117; -webkit-text-size-adjust: none; }
 :root:not([data-theme="light"]) .chroma .err { color: #f85149 }
 :root:not([data-theme="light"]) .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }
@@ -150,6 +155,11 @@
 :root:not([data-theme="light"]) .chroma .gl { text-decoration: underline }
 :root:not([data-theme="light"]) .chroma .w { color: #6e7681 }
 }
+:root[data-theme="dark"] .chroma .na { color: inherit }
+:root[data-theme="dark"] .chroma .nx { color: inherit }
+:root[data-theme="dark"] .chroma .nb { color: inherit }
+:root[data-theme="dark"] .chroma .bp { color: inherit }
+:root[data-theme="dark"] .chroma .p { color: inherit }
 :root[data-theme="dark"] .chroma { color: #e6edf3; background-color: #0d1117; -webkit-text-size-adjust: none; }
 :root[data-theme="dark"] .chroma .err { color: #f85149 }
 :root[data-theme="dark"] .chroma .lnlinks { outline: none; text-decoration: none; color: inherit }

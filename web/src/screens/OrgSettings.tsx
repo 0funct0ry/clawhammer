@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Avatar } from "../components/ui/Avatar";
 import { Box } from "../components/Box";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
@@ -16,6 +17,7 @@ import type { OrgInfo } from "../lib/orgs";
 import { useApiGet } from "../lib/useApiGet";
 import { OrgHeader } from "../parts/OrgHeader";
 import { useNavigate } from "../router/hooks";
+import { AdminAudit } from "./AdminAudit";
 import { NotFound } from "./NotFound";
 import { OrgLabelsPanel } from "./OrgLabelsPanel";
 
@@ -30,7 +32,6 @@ const EMPTY: Record<string, [string, string]> = {
   webhooks: ["No Webhooks yet", "Organization Webhooks fire for every Repository once Webhooks are available."],
   secrets: ["No Secrets yet", "Organization Secrets are shared with Pipelines once they are available."],
   runners: ["No Runners yet", "Runners appear here once Pipelines are available."],
-  "audit-log": ["No audit entries yet", "Organization events will be listed here."],
   policy: ["No Autonomy Policy yet", "The default policy for the Organization's Agents arrives with Agent policy support."],
 };
 
@@ -38,9 +39,13 @@ const EMPTY: Record<string, [string, string]> = {
 export function OrgSettings({ org, section = "organization" }: { org: string; section?: string }) {
   const navigate = useNavigate();
   const [agents] = useShowAgents();
-  const r = useApiGet<OrgInfo>(`/orgs/${org}`);
+  const [avatarV, setAvatarV] = useState(0);
+  const r = useApiGet<OrgInfo>(`/orgs/${org}?v=${avatarV}`);
   const [name, setName] = useState<string | null>(null);
   const [desc, setDesc] = useState<string | null>(null);
+  const [web, setWeb] = useState<string | null>(null);
+  const [loc, setLoc] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null);
   const [newSlug, setNewSlug] = useState("");
   const [mc, setMc] = useState<boolean | null>(null);
   const [err, setErr] = useState("");
@@ -58,8 +63,19 @@ export function OrgSettings({ org, section = "organization" }: { org: string; se
           <div>
             <FormRow label="Display name" htmlFor="os-name"><Input id="os-name" value={name ?? o.display_name} onChange={(e) => setName(e.target.value)} /></FormRow>
             <FormRow label="Description" htmlFor="os-desc"><Input id="os-desc" value={desc ?? o.description} onChange={(e) => setDesc(e.target.value)} /></FormRow>
+            <FormRow label="Website" htmlFor="os-web"><Input id="os-web" value={web ?? o.website} onChange={(e) => setWeb(e.target.value)} placeholder="https://" /></FormRow>
+            <FormRow label="Location" htmlFor="os-loc"><Input id="os-loc" value={loc ?? o.location} onChange={(e) => setLoc(e.target.value)} /></FormRow>
+            <FormRow label="Avatar" help="PNG, JPEG or GIF, up to 512 KB.">
+              <div className="row" style={{ gap: 8 }}>
+                <Avatar name={o.display_name || o.slug} kind="org" size="lg" src={o.has_avatar ? `/api/v1/avatars/${o.slug}?v=${avatarV}` : undefined} />
+                <input ref={file} type="file" accept="image/png,image/jpeg,image/gif" aria-label="Upload avatar" className="sr-only"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) void run(async () => { await api("PUT", `/orgs/${o.slug}/avatar`, f); setAvatarV(Date.now()); toast("Avatar updated"); }); e.target.value = ""; }} />
+                <Button onClick={() => file.current?.click()}>Upload</Button>
+                {o.has_avatar && <Button onClick={() => run(async () => { await api("DELETE", `/orgs/${o.slug}/avatar`); setAvatarV(Date.now()); toast("Avatar removed"); })}>Remove</Button>}
+              </div>
+            </FormRow>
             <FormRow label="Members can create Repositories" help="Otherwise only owners can."><Switch label="Members can create Repositories" checked={mc ?? o.member_create} onChange={(v) => run(async () => { await api("PATCH", `/orgs/${o.slug}`, { member_create: v }); setMc(v); toast("Saved"); })} /></FormRow>
-            <Button variant="pri" onClick={() => run(async () => { await api("PATCH", `/orgs/${o.slug}`, { display_name: name ?? o.display_name, description: desc ?? o.description }); toast("Saved"); })}>Save</Button>
+            <Button variant="pri" onClick={() => run(async () => { await api("PATCH", `/orgs/${o.slug}`, { display_name: name ?? o.display_name, description: desc ?? o.description, website: web ?? o.website, location: loc ?? o.location }); toast("Saved"); })}>Save</Button>
           </div>
           <Box title="Rename"><div className="row" style={{ padding: 14, gap: 8 }}>
             <Input aria-label="New name" value={newSlug} onChange={(e) => setNewSlug(e.target.value.toLowerCase())} placeholder={o.slug} />
@@ -68,6 +84,7 @@ export function OrgSettings({ org, section = "organization" }: { org: string; se
           <DangerZone actions={[{ id: "delete", title: "Delete this Organization", help: "Deletes its Repositories and Teams. This cannot be undone.", button: "Delete", confirmName: o.slug,
             onConfirm: () => void run(async () => { await api("DELETE", `/orgs/${o.slug}`); navigate("/"); }) }]} />
         </>}
+        {section === "audit-log" && <AdminAudit path={`/orgs/${o.slug}/audit-log`} />}
         {section === "labels" && <Box title="Organization labels"><OrgLabelsPanel org={o.slug} /></Box>}
         {empty && <Box title={TITLES[section]!}><EmptyState title={empty[0]} hint={empty[1]} /></Box>}
       </SettingsLayout>

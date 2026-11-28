@@ -39,7 +39,7 @@ export function RepoTree({ data, rest }: { data: RepoResponse; rest: string }) {
       {s.error && <BrowseError error={s.error} home={base} />}
       {doc && (
         <>
-          <div className="row" style={{ marginBottom: 12 }}>
+          <div className="row flex-wrap" style={{ marginBottom: 12 }}>
             <Button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "w" }))}><Icon name="branch" size={14} />{doc.ref}<Kbd>w</Kbd></Button>
             <Link to={`${base}/branches`} className="hint">Branches and tags</Link>
             <PathCrumbs base={base} repo={repo.name} refName={doc.ref} path={doc.path} />

@@ -39,7 +39,7 @@ export function Admin({ section = "dashboard" }: { section?: string }) {
   const empty = EMPTY[section];
   return (
     <div className="page">
-      <h1 className="h1">Site administration</h1>
+      <h1 className="h1 mb-4">Site administration</h1>
       <SettingsLayout groups={GROUPS} base="/admin" active={section} agents={agents} title={TITLES[section]!}>
         {section === "dashboard" && <AdminDashboard />}
         {section === "tasks" && <AdminTasks />}

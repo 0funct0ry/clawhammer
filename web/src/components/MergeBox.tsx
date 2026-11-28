@@ -70,7 +70,7 @@ export function MergeBox({ base, issue, status, signedIn, onMerged, onReady, own
           <>
             <span className="inline-flex">
               <Button variant="success" className="rounded-r-none" disabled={!status.can_merge || busy} onClick={merge}>{cur.label}</Button>
-              <DropdownMenu label="Merge strategy" trigger="▾" align="start" triggerClassName="h-8 rounded-r-md bg-success px-2 text-white hover:opacity-90"
+              <DropdownMenu label="Merge strategy" trigger="▾" align="start" triggerClassName="h-8 min-w-6 rounded-r-md bg-success px-2 text-success-foreground hover:opacity-90"
                 items={allowed.map((s) => ({ label: `${s.label} — ${s.hint}`, onSelect: () => setPick(s.id) }))} />
             </span>
             <Checkbox label="Merge when checks pass" checked={!!p?.auto_merge} onChange={(e) => void auto(e.target.checked)} />

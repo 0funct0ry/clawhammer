@@ -1,5 +1,5 @@
 /** Organization, Team and access types served by /api/v1/orgs, /owners and /repos/{o}/{r}/access (SPEC §6). */
-export interface Org { id: string; slug: string; display_name: string; description: string; member_create: boolean; created_at: string }
+export interface Org { id: string; slug: string; display_name: string; description: string; member_create: boolean; website: string; location: string; has_avatar: boolean; created_at: string }
 export interface OrgInfo { org: Org; role: "owner" | "member" | ""; can_manage: boolean; can_create_repo: boolean }
 export interface OrgMember { id: string; username: string; display_name: string; role?: "owner" | "member" }
 export interface Team { id: string; org_id: string; slug: string; name: string; default_role: Role }

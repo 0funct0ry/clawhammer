@@ -47,3 +47,7 @@ remote: ✗ push refused by clawhammer
 remote:   rule:    pack.missing_object
 remote:   detail:  missing object: 9fceb02…
 ```
+
+## Turning features off
+
+Settings › Repository has switches for Issues, Pull Requests, Releases and Pipelines. A switched-off feature disappears from the header tabs and its REST routes answer `404` (`feature.disabled`). The data is kept: switch the feature back on and it returns.

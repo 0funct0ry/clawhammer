@@ -21,7 +21,7 @@ GOLINT=golangci-lint
 # Linker flags
 LDFLAGS=-ldflags "-X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).BuildTime=$(BUILD_TIME)"
 
-.PHONY: all web web-size build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic
+.PHONY: all web web-size web-contrast e2e e2e-update build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic
 
 all: help
 
@@ -57,17 +57,31 @@ check: check-no-exec check-layout
 web-size: web
 	@cd web && pnpm size
 
-## build: Build the binary (run `make web` first to embed the UI)
-build:
+## e2e: Run the older Playwright e2e specs and the M10.7 conformance suites (visual, axe, keyboard, performance); needs `make web build`
+e2e:
+	cd web && pnpm e2e && pnpm conformance
+
+## e2e-update: Rewrite the visual regression baselines (run on the platform CI uses)
+e2e-update:
+	cd web && pnpm conformance:update visual
+
+## web-contrast: WCAG 2.2 AA contrast check over web/src/styles/tokens.css, both themes
+web-contrast:
+	@cd web && pnpm contrast
+
+## build: Build the web UI, then the binary with that UI embedded
+build: web
 	@echo "Building $(BINARY_NAME)..."
 	@mkdir -p $(BIN_DIR)
 	$(GOBUILD) $(LDFLAGS) -o $(BIN_DIR)/$(BINARY_NAME) main.go
 
-## clean: Remove build artifacts
+## clean: Remove the binary and the built web UI (web/dist keeps its .gitkeep so the Go embed still compiles)
 clean:
 	@echo "Cleaning..."
 	$(GOCLEAN)
 	rm -rf $(BIN_DIR)
+	find web/dist -mindepth 1 ! -name .gitkeep -delete
+	touch web/dist/.gitkeep
 
 ## test: Run tests
 test:

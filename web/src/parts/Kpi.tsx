@@ -1,9 +1,10 @@
-/** One dashboard KPI tile: a big number (or "–" while loading) over a caption. */
-export function Kpi({ label, value }: { label: string; value: number | string | undefined }) {
+/** One dashboard KPI: a big number (or "–" while loading) over a caption, without a box. `tone` colours the number (ok = green, agent = violet). */
+export function Kpi({ label, value, tone }: { label: string; value: number | string | undefined; tone?: "ok" | "agent" }) {
+  const color = tone === "ok" ? "text-success" : tone === "agent" ? "text-agent" : "";
   return (
-    <div className="min-w-32 rounded-lg border border-border bg-card px-4 py-2.5">
-      <div className="text-2xl font-bold tracking-tight">{value ?? "–"}</div>
-      <div className="text-xs text-muted-foreground">{label}</div>
+    <div>
+      <b className={`block text-[22px] font-bold tracking-[-0.03em] ${color}`}>{value ?? "–"}</b>
+      <span className="text-xs text-muted-foreground">{label}</span>
     </div>
   );
 }

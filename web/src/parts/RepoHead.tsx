@@ -25,11 +25,11 @@ export function RepoHead({ owner, repo, tab, visibility }: { owner: string; repo
   const vis = visibility ?? d?.repo.visibility;
   const f = d?.features;
   const items = [
-    { id: "code", label: "Code", to: b }, { id: "issues", label: "Issues", to: `${b}/issues`, count: n(c?.open_issues) },
-    { id: "pulls", label: "Pull Requests", to: `${b}/pulls`, count: n(c?.open_pulls) }, { id: "runs", label: "Runs", to: `${b}/runs` },
-    { id: "releases", label: "Releases", to: `${b}/releases`, count: n(c?.releases) }, { id: "activity", label: "Activity", to: `${b}/activity` },
-    ...(agents ? [{ id: "leases", label: "Leases", to: `${b}/leases` }] : []),
-    { id: "settings", label: "Settings", to: `${b}/settings` },
+    { id: "code", label: "Code", to: b, icon: "code" as const }, { id: "issues", label: "Issues", to: `${b}/issues`, count: n(c?.open_issues), icon: "issue" as const },
+    { id: "pulls", label: "Pull Requests", to: `${b}/pulls`, count: n(c?.open_pulls), icon: "pr" as const }, { id: "runs", label: "Runs", to: `${b}/runs`, icon: "play" as const },
+    { id: "releases", label: "Releases", to: `${b}/releases`, count: n(c?.releases), icon: "tag" as const }, { id: "activity", label: "Activity", to: `${b}/activity`, icon: "activity" as const },
+    ...(agents ? [{ id: "leases", label: "Leases", to: `${b}/leases`, icon: "lease" as const }] : []),
+    { id: "settings", label: "Settings", to: `${b}/settings`, icon: "settings" as const },
   ].filter((i) => !(i.id === "issues" && f?.issues === false) && !(i.id === "pulls" && f?.pulls === false) && !(i.id === "releases" && f?.releases === false) && !(i.id === "runs" && f?.pipelines === false));
   const soc = d?.social;
   const description = d && (d.repo.description || soc?.topics.length || soc?.website || d.repo.pushed_at) ? (
@@ -41,13 +41,13 @@ export function RepoHead({ owner, repo, tab, visibility }: { owner: string; repo
     </span>
   ) : undefined;
   return (
-    <HeaderBand
-      leading={<span aria-hidden className="grid size-8 flex-none place-items-center rounded-md bg-primary text-sm font-bold uppercase text-primary-foreground">{repo[0]}</span>}
+    <HeaderBand bleed
+      leading={<span aria-hidden className="grid size-9 flex-none place-items-center rounded-md bg-gradient-to-br from-primary to-agent text-base font-extrabold uppercase text-white shadow-md">{repo[0]}</span>}
       title={<span className="flex flex-wrap items-center gap-2"><Link to={`/${owner}`} className="font-medium text-muted-foreground no-underline">{owner}</Link><span className="text-subtle">/</span><Link to={b} className="text-foreground no-underline">{repo}</Link>
         {vis && <Badge variant="outline">{vis}</Badge>}{d?.repo.is_archived && <Badge variant="warning">archived</Badge>}</span>}
       actions={d && <RepoActions owner={owner} repo={repo} social={soc} />}
       description={description}
-      tabs={items.map(({ id, label, count }) => ({ id, label, count }))} tab={tab} onTab={(id) => nav(items.find((i) => i.id === id)?.to ?? b)} tabsLabel="Repository"
+      tabs={items.map(({ id, label, count, icon }) => ({ id, label, count, icon }))} tab={tab} onTab={(id) => nav(items.find((i) => i.id === id)?.to ?? b)} tabsLabel="Repository"
     />
   );
 }

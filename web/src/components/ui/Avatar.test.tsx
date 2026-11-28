@@ -15,3 +15,7 @@ it("supports org and sizes", () => {
   render(<Avatar name="acme" kind="org" size="lg" />);
   expect(screen.getByRole("img", { name: "acme" })).toHaveClass("size-8");
 });
+it("shows an uploaded image instead of initials", () => {
+  render(<Avatar name="Northwind" kind="org" src="/api/v1/avatars/northwind" />);
+  expect(screen.getByRole("img", { name: "Northwind" })).toHaveAttribute("src", "/api/v1/avatars/northwind");
+});

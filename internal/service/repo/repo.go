@@ -296,7 +296,7 @@ func (s *Service) index(ctx context.Context, r *domain.Repo, tips []string) erro
 	}
 	return s.Store.Tx(ctx, func(q *store.Q) error {
 		for _, c := range commits {
-			if err := q.UpsertCommit(ctx, r.ID, store.CommitRow{SHA: c.SHA, Parents: strings.Join(c.Parents, " "), Generation: c.Generation, CommittedAt: c.CommittedAt}); err != nil {
+			if err := q.UpsertCommit(ctx, r.ID, store.CommitRow{SHA: c.SHA, Parents: strings.Join(c.Parents, " "), Generation: c.Generation, CommittedAt: c.CommittedAt, AuthorEmail: c.AuthorEmail, AuthorAt: c.AuthorAt}); err != nil {
 				return err
 			}
 		}

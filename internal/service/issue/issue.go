@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -111,7 +112,11 @@ func (s *Service) resolveLabels(ctx context.Context, q *store.Q, repoID string, 
 	var ids []string
 	seen := map[string]bool{}
 	for _, n := range names {
-		l, err := q.LabelByName(ctx, repoID, strings.TrimSpace(n))
+		n = strings.TrimSpace(n)
+		l, err := q.LabelByName(ctx, repoID, n)
+		if err != nil {
+			l, err = s.inheritOrgLabel(ctx, q, repoID, n)
+		}
 		if err != nil {
 			return nil, domain.Err(domain.ErrInvalid, "label.unknown", "unknown label: "+n)
 		}
@@ -121,6 +126,25 @@ func (s *Service) resolveLabels(ctx context.Context, q *store.Q, repoID string, 
 		}
 	}
 	return ids, nil
+}
+
+// inheritOrgLabel finds an Organization label for an Organization-owned Repository and
+// materializes a Repository label with the same name, colour and description, so that
+// issue_labels keeps referencing labels(id). From then on the Repository's own copy wins.
+func (s *Service) inheritOrgLabel(ctx context.Context, q *store.Q, repoID, name string) (*domain.Label, error) {
+	orgID, err := q.RepoOrgID(ctx, repoID)
+	if err != nil || orgID == "" {
+		return nil, domain.Err(domain.ErrNotFound, "label.not_found", "no such label: "+name)
+	}
+	ol, err := q.OrgLabelByName(ctx, orgID, name)
+	if err != nil {
+		return nil, err
+	}
+	l := &domain.Label{ID: domain.NewID(), Name: ol.Name, Color: ol.Color, Description: ol.Description}
+	if err := q.CreateLabel(ctx, repoID, l); err != nil {
+		return nil, err
+	}
+	return l, nil
 }
 
 func (s *Service) resolveAssignees(ctx context.Context, q *store.Q, names []string) ([]domain.Person, error) {
@@ -723,7 +747,27 @@ func (s *Service) Labels(ctx context.Context, actor *store.UserRow, r *domain.Re
 	if !s.Access.Can(ctx, actor, r, access.Read) {
 		return nil, domain.Err(domain.ErrNotFound, "repo.not_found", "repository not found")
 	}
-	return s.Store.Q().ListLabels(ctx, r.ID)
+	labels, err := s.Store.Q().ListLabels(ctx, r.ID)
+	if err != nil || r.OwnerKind != domain.OwnerOrg {
+		return labels, err
+	}
+	// An Organization Repository also lists the Organization's labels (its own copy wins).
+	have := map[string]bool{}
+	for _, l := range labels {
+		have[strings.ToLower(l.Name)] = true
+	}
+	inherited, err := s.Store.Q().ListOrgLabels(ctx, r.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range inherited {
+		if !have[strings.ToLower(l.Name)] {
+			l.Inherited = true
+			labels = append(labels, l)
+		}
+	}
+	sort.Slice(labels, func(i, j int) bool { return labels[i].Name < labels[j].Name })
+	return labels, nil
 }
 
 func (s *Service) triage(ctx context.Context, actor *store.UserRow, r *domain.Repo) error {

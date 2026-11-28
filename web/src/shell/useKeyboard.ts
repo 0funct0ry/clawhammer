@@ -51,7 +51,7 @@ export function useKeyboard(h: KeyHandlers, path: string) {
         const r = rows[sel.current];
         const box = r.querySelector<HTMLElement>("[data-select]");
         if (box) box.click(); // list rows with a checkbox own their selection state
-        else r.setAttribute("aria-selected", r.getAttribute("aria-selected") === "true" ? "false" : "true");
+        else r.setAttribute("data-selected", r.getAttribute("data-selected") === "true" ? "false" : "true");
         return;
       }
       if (e.key === "t") { ref.current.fileFinder(); return; }

@@ -33,21 +33,22 @@ export function RepoList({ owner }: { owner?: string }) {
   return (
     <Card>
       <CardHeader><CardTitle>Repositories</CardTitle><CardAction><Button size="sm" onClick={() => navigate("/new/repo")}><Icon name="plus" size={13} />New</Button></CardAction></CardHeader>
-      <CardContent className="grid gap-2.5">
+      <CardContent className="grid gap-2.5 px-3 pb-2 pt-3">
         <Input aria-label="Find a repository" placeholder="Find a repository…" value={q} onChange={(e) => setQ(e.target.value)} />
         <Segmented label="Repository filter" options={FILTERS} value={f} onChange={setF} />
         {s.loading && <p role="status" className="m-0 text-muted-foreground">Loading…</p>}
         {s.data && shown.length === 0 && <EmptyState icon="repo" title={q || f !== "all" ? "No matching Repositories" : "No Repositories yet"} description={!q && f === "all" ? "Create one to get started." : undefined} />}
-        <ul className="m-0 grid list-none gap-1 p-0">
-          {shown.map((r) => (
-            <li key={r.id} className="flex items-center gap-2">
-              <Icon name={r.visibility === "private" ? "lock" : "repo"} size={14} />
-              <Link to={`/${r.owner}/${r.name}`} className="min-w-0 flex-1 truncate">{r.owner}/{r.name}</Link>
-              <Badge variant="outline">{r.visibility}</Badge>
-            </li>
-          ))}
-        </ul>
       </CardContent>
+      <ul className="m-0 list-none p-0">
+        {shown.map((r) => (
+          <li key={r.id} className="border-t border-border-subtle first:border-t-0">
+            <Link to={`/${r.owner}/${r.name}`} className="flex items-center gap-2.5 px-3.5 py-2 text-foreground no-underline hover:bg-accent">
+              <span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground">{r.owner}/</span><b>{r.name}</b></span>
+              {r.visibility !== "public" && <Badge variant="outline">{r.visibility}</Badge>}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

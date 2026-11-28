@@ -67,3 +67,12 @@ it("edits the title and offers checkout commands under Code", async () => {
   expect(screen.getByLabelText("Checkout with the CLI")).toHaveValue("clawhammer pr checkout 1 --repo bob/atlas-api");
   expect(screen.getByRole("tab", { name: /Files changed/ })).toBeInTheDocument();
 });
+
+it("the e key starts editing the title", async () => {
+  signInAs({ username: "bob" });
+  mockFetch(routes({}));
+  render(<Router><PullDetail owner="bob" repo="atlas-api" n={1} /></Router>);
+  await screen.findByRole("button", { name: "Edit" });
+  await userEvent.keyboard("e");
+  expect(await screen.findByLabelText("Pull Request title")).toBeInTheDocument();
+});

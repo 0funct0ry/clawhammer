@@ -3,7 +3,6 @@ package principal
 import (
 	"context"
 	"encoding/base64"
-	"net/http"
 	"strings"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
@@ -12,7 +11,7 @@ import (
 )
 
 // MaxAvatarBytes caps an uploaded avatar.
-const MaxAvatarBytes = 512 * 1024
+const MaxAvatarBytes = domain.MaxAvatarBytes
 
 // UpdatePublicProfile sets bio, website and location (the display name and email go through UpdateProfile).
 func (s *Service) UpdatePublicProfile(ctx context.Context, userID, bio, website, location string) error {
@@ -114,16 +113,9 @@ func (s *Service) MakePrimaryEmail(ctx context.Context, u *store.UserRow, id str
 
 // SetAvatar stores an uploaded PNG, JPEG or GIF (empty data clears it).
 func (s *Service) SetAvatar(ctx context.Context, userID string, data []byte) error {
-	url := ""
-	if len(data) > 0 {
-		if len(data) > MaxAvatarBytes {
-			return domain.Err(domain.ErrInvalid, "avatar.too_large", "the avatar must be 512 KB or smaller")
-		}
-		ct := http.DetectContentType(data)
-		if ct != "image/png" && ct != "image/jpeg" && ct != "image/gif" {
-			return domain.Err(domain.ErrInvalid, "avatar.type", "the avatar must be a PNG, JPEG or GIF image")
-		}
-		url = "data:" + ct + ";base64," + base64.StdEncoding.EncodeToString(data)
+	url, err := domain.AvatarDataURL(data)
+	if err != nil {
+		return err
 	}
 	return s.Store.Tx(ctx, func(q *store.Q) error { return q.SetAvatar(ctx, userID, url) })
 }

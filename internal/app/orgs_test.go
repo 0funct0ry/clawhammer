@@ -289,6 +289,33 @@ func TestRepoFeaturesAndPullTemplate(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 
+	for _, path := range []string{"issues", "issues/1"} {
+		w := e.do("GET", "/api/v1/repos/sarah/app/"+path, nil, "", "")
+		if w.Code != 404 || w.json()["rule"] != "feature.disabled" {
+			t.Fatal("issues switched off must 404", path, w.Code, w.Body.String())
+		}
+	}
+	if w := e.do("POST", "/api/v1/repos/sarah/app/issues", map[string]any{"title": "x"}, sarah, scsrf); w.Code != 404 {
+		t.Fatal("issue create must 404", w.Code)
+	}
+	for _, path := range []string{"labels", "milestones", "pulls", "pulls/template", "pulls/settings"} {
+		if w := e.do("GET", "/api/v1/repos/sarah/app/"+path, nil, "", ""); w.Code != 200 {
+			t.Fatal("still reachable", path, w.Code)
+		}
+	}
+	if w := e.do("PUT", "/api/v1/repos/sarah/app/features", map[string]any{"issues": true, "pulls": false, "releases": true, "pipelines": false}, sarah, scsrf); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	if w := e.do("GET", "/api/v1/repos/sarah/app/pulls", nil, "", ""); w.Code != 404 || w.json()["rule"] != "feature.disabled" {
+		t.Fatal("pulls switched off must 404", w.Code)
+	}
+	if w := e.do("GET", "/api/v1/repos/sarah/app/issues", nil, "", ""); w.Code != 200 {
+		t.Fatal("issues back on", w.Code)
+	}
+	if w := e.do("PUT", "/api/v1/repos/sarah/app/features", body, sarah, scsrf); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+
 	set := map[string]any{"merge_strategies": []string{"squash"}, "delete_branch_on_merge": true, "template": "## Summary\n"}
 	if w := e.do("PUT", "/api/v1/repos/sarah/app/pulls/settings", set, sarah, scsrf); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())

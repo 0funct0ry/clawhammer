@@ -16,3 +16,4 @@ This page is a stub. It is written in a later milestone.
 | `issue.delete_denied` / `issue.delete_kind` | Deleting needs admin access and an Issue; close a Pull Request instead. |
 | `pull.strategy` | That merge strategy is not enabled for this Repository. |
 | `pull.path` | A file path is required. |
+| `feature.disabled` | The Issues or Pull Requests feature is switched off for this Repository (404). |

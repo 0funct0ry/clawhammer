@@ -13,7 +13,7 @@ export function PullRow({ issue, showRepo, selected, onSelect }: { issue: Issue;
   const st = pullState(issue);
   const when = st === "merged" ? `merged ${ago(issue.pull?.merged_at ?? issue.updated_at)}` : issue.state === "closed" ? `closed ${ago(issue.closed_at ?? issue.updated_at)}` : `opened ${ago(issue.created_at)}`;
   return (
-    <Link to={pullPath(issue.owner ?? "", issue.repo ?? "", issue.number)} data-row="" aria-selected={onSelect ? !!selected : undefined}
+    <Link to={pullPath(issue.owner ?? "", issue.repo ?? "", issue.number)} data-row="" data-selected={onSelect ? !!selected : undefined}
       onClick={(e) => { if (onSelect && (e.target as HTMLElement).closest("[data-select]")) { e.preventDefault(); onSelect(!selected); } }}>
       {onSelect && <RowCheck checked={!!selected} onToggle={() => onSelect(!selected)} label={`Select #${issue.number}`} />}
       <StatusIcon s={st === "draft" ? "draft" : st === "open" ? "pr" : "skip"} />

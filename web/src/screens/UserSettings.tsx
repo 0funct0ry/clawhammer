@@ -33,7 +33,7 @@ export function UserSettings({ section = "profile" }: { section?: string }) {
   return (
     <div className="page">
       <h1 className="h1">Settings</h1>
-      <p className="sub">Signed in as @{user.username}</p>
+      <p className="sub mb-4">Signed in as @{user.username}</p>
       <SettingsLayout groups={GROUPS} base="/settings" active={section} agents={agents} title={TITLES[section]!}>
         {section === "profile" && <ProfileForm key={user.id} user={user} />}
         {section === "account" && <SettingsAccount user={user} />}

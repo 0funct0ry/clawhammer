@@ -28,6 +28,15 @@ func New(st *store.Store) *Service {
 	return &Service{Store: st, Access: access.New(st), Now: time.Now}
 }
 
+// audit appends an Organization audit row inside a transaction.
+func (s *Service) audit(ctx context.Context, q *store.Q, actor *store.UserRow, o *domain.Org, action, subject string) error {
+	id := ""
+	if actor != nil {
+		id = actor.ID
+	}
+	return q.WriteAudit(ctx, store.AuditEntry{ActorID: id, Action: action, Subject: subject, OrgID: o.ID}, s.Now())
+}
+
 func denied(msg string) error { return domain.Err(domain.ErrDenied, "org.owner_required", msg) }
 
 // IsOwner reports whether the user may manage the Organization.
@@ -106,7 +115,7 @@ func (s *Service) ListAll(ctx context.Context) ([]*domain.Org, error) {
 }
 
 // Update changes display name, description and settings (owners only).
-func (s *Service) Update(ctx context.Context, actor *store.UserRow, o *domain.Org, displayName, description *string, memberCreate *bool) (*domain.Org, error) {
+func (s *Service) Update(ctx context.Context, actor *store.UserRow, o *domain.Org, displayName, description, website, location *string, memberCreate *bool) (*domain.Org, error) {
 	if !s.IsOwner(ctx, actor, o) {
 		return nil, denied("only Organization owners can change settings")
 	}
@@ -116,10 +125,32 @@ func (s *Service) Update(ctx context.Context, actor *store.UserRow, o *domain.Or
 	if description != nil {
 		o.Description = strings.TrimSpace(*description)
 	}
+	if website != nil {
+		w := strings.TrimSpace(*website)
+		if len(w) > 200 {
+			return nil, domain.Err(domain.ErrInvalid, "org.website", "the website must be 200 characters or fewer")
+		}
+		if w != "" && !strings.HasPrefix(w, "http://") && !strings.HasPrefix(w, "https://") {
+			return nil, domain.Err(domain.ErrInvalid, "org.website", "the website must start with http:// or https://")
+		}
+		o.Website = w
+	}
+	if location != nil {
+		l := strings.TrimSpace(*location)
+		if len(l) > 100 {
+			return nil, domain.Err(domain.ErrInvalid, "org.location", "the location must be 100 characters or fewer")
+		}
+		o.Location = l
+	}
 	if memberCreate != nil {
 		o.MemberCreate = *memberCreate
 	}
-	if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.UpdateOrg(ctx, o) }); err != nil {
+	if err := s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.UpdateOrg(ctx, o); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, actor, o, "org.update", o.Slug)
+	}); err != nil {
 		return nil, err
 	}
 	return s.Store.Q().OrgByID(ctx, o.ID)
@@ -141,7 +172,10 @@ func (s *Service) Rename(ctx context.Context, actor *store.UserRow, o *domain.Or
 		} else if used {
 			return domain.Err(domain.ErrConflict, "slug.taken", "that name is already taken")
 		}
-		return q.RenameOrg(ctx, o.ID, o.Slug, newSlug, now.Add(redirectTTL))
+		if err := q.RenameOrg(ctx, o.ID, o.Slug, newSlug, now.Add(redirectTTL)); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, actor, o, "org.rename", o.Slug+" -> "+newSlug)
 	})
 	if err != nil {
 		return nil, err
@@ -161,7 +195,12 @@ func (s *Service) Delete(ctx context.Context, actor *store.UserRow, o *domain.Or
 	if n > 0 {
 		return domain.Err(domain.ErrConflict, "org.not_empty", "transfer or delete its Repositories first")
 	}
-	return s.Store.Tx(ctx, func(q *store.Q) error { return q.DeleteOrg(ctx, o.ID) })
+	return s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.DeleteOrg(ctx, o.ID); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, actor, o, "org.delete", o.Slug)
+	})
 }
 
 // IsMember reports whether the user belongs to the Organization (any role).
@@ -212,7 +251,10 @@ func (s *Service) SetMember(ctx context.Context, actor *store.UserRow, o *domain
 				return domain.Err(domain.ErrConflict, "org.last_owner", "an Organization needs at least one owner")
 			}
 		}
-		return q.SetOrgMember(ctx, o.ID, u.ID, role, s.Now())
+		if err := q.SetOrgMember(ctx, o.ID, u.ID, role, s.Now()); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, actor, o, "org.member.set", u.Username+" as "+role)
 	})
 }
 
@@ -241,7 +283,10 @@ func (s *Service) RemoveMember(ctx context.Context, actor *store.UserRow, o *dom
 				return domain.Err(domain.ErrConflict, "org.last_owner", "an Organization needs at least one owner")
 			}
 		}
-		return q.RemoveOrgMember(ctx, o.ID, u.ID)
+		if err := q.RemoveOrgMember(ctx, o.ID, u.ID); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, actor, o, "org.member.remove", u.Username)
 	})
 }
 
@@ -300,7 +345,12 @@ func (s *Service) CreateTeam(ctx context.Context, actor *store.UserRow, o *domai
 		name = slug
 	}
 	t := &domain.Team{ID: domain.NewID(), OrgID: o.ID, Slug: slug, Name: name, DefaultRole: defaultRole}
-	if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.CreateTeam(ctx, t, s.Now()) }); err != nil {
+	if err := s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.CreateTeam(ctx, t, s.Now()); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, actor, o, "org.team.create", slug)
+	}); err != nil {
 		return nil, err
 	}
 	return s.Store.Q().TeamBySlug(ctx, o.ID, slug)
@@ -323,7 +373,12 @@ func (s *Service) DeleteTeam(ctx context.Context, actor *store.UserRow, o *domai
 	if err != nil {
 		return err
 	}
-	return s.Store.Tx(ctx, func(q *store.Q) error { return q.DeleteTeam(ctx, t.ID) })
+	return s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.DeleteTeam(ctx, t.ID); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, actor, o, "org.team.delete", t.Slug)
+	})
 }
 
 // TeamMembers lists a Team's members.
@@ -378,4 +433,29 @@ func (s *Service) RemoveTeamMember(ctx context.Context, actor *store.UserRow, o 
 		}
 		return q.RemoveTeamMember(ctx, t.ID, u.ID)
 	})
+}
+
+// SetAvatar stores an uploaded PNG, JPEG or GIF as the Organization avatar (empty data clears it; owners only).
+func (s *Service) SetAvatar(ctx context.Context, actor *store.UserRow, o *domain.Org, data []byte) error {
+	if !s.IsOwner(ctx, actor, o) {
+		return denied("only Organization owners can change the avatar")
+	}
+	url, err := domain.AvatarDataURL(data)
+	if err != nil {
+		return err
+	}
+	return s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.SetOrgAvatar(ctx, o.ID, url); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, actor, o, "org.avatar", o.Slug)
+	})
+}
+
+// AuditLog lists the Organization's audit entries (owners only).
+func (s *Service) AuditLog(ctx context.Context, actor *store.UserRow, o *domain.Org, limit, offset int) ([]store.AuditRow, error) {
+	if !s.IsOwner(ctx, actor, o) {
+		return nil, denied("only Organization owners can read the audit log")
+	}
+	return s.Store.Q().ListAuditForOrg(ctx, o.ID, o.Slug, limit, offset)
 }

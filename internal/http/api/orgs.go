@@ -1,7 +1,9 @@
 package api
 
 import (
+	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -37,6 +39,8 @@ type orgReq struct {
 	DisplayName  *string `json:"display_name"`
 	Description  *string `json:"description"`
 	MemberCreate *bool   `json:"member_create"`
+	Website      *string `json:"website"`
+	Location     *string `json:"location"`
 }
 
 func deref(s *string) string {
@@ -94,7 +98,7 @@ func (d *Deps) updateOrg(c *gin.Context) {
 	if !ok || !orgScope(c) {
 		return
 	}
-	o, err := d.Orgs.Update(c.Request.Context(), actor(c), o, req.DisplayName, req.Description, req.MemberCreate)
+	o, err := d.Orgs.Update(c.Request.Context(), actor(c), o, req.DisplayName, req.Description, req.Website, req.Location, req.MemberCreate)
 	if err != nil {
 		d.fail(c, err)
 		return
@@ -563,4 +567,54 @@ func (d *Deps) deleteOrgLabel(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) uploadOrgAvatar(c *gin.Context) {
+	o, ok := d.orgFor(c)
+	if !ok || !orgScope(c) {
+		return
+	}
+	b, err := io.ReadAll(io.LimitReader(c.Request.Body, domain.MaxAvatarBytes+1))
+	if err != nil {
+		bad(c)
+		return
+	}
+	if err := d.Orgs.SetAvatar(c.Request.Context(), actor(c), o, b); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) deleteOrgAvatar(c *gin.Context) {
+	o, ok := d.orgFor(c)
+	if !ok || !orgScope(c) {
+		return
+	}
+	if err := d.Orgs.SetAvatar(c.Request.Context(), actor(c), o, nil); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (d *Deps) orgAuditLog(c *gin.Context) {
+	o, ok := d.orgFor(c)
+	if !ok || !orgScope(c) {
+		return
+	}
+	per, _ := strconv.Atoi(c.DefaultQuery("per", "50"))
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	if per < 1 || per > 200 {
+		per = 50
+	}
+	if page < 1 {
+		page = 1
+	}
+	rows, err := d.Orgs.AuditLog(c.Request.Context(), actor(c), o, per, (page-1)*per)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"entries": rows, "page": page, "per": per})
 }

@@ -11,7 +11,7 @@ const noMock = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules", "test-results", "playwright-report", "e2e/**"] },
+  { ignores: ["dist", "node_modules", "test-results", "playwright-report", "e2e/**", "conformance/**"] },
   {
     files: ["src/**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

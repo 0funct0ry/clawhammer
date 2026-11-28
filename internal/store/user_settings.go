@@ -162,7 +162,10 @@ func (q *Q) Avatar(ctx context.Context, slug string) (string, error) {
 	var v sql.NullString
 	err := q.row(ctx, `SELECT avatar_blob FROM principals WHERE slug = ?`, slug).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+		err = q.row(ctx, `SELECT avatar_blob FROM orgs WHERE slug = ?`, slug).Scan(&v)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
 	}
 	return v.String, err
 }

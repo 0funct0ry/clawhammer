@@ -10,7 +10,7 @@ export function Starred() {
   const s = useApiGet<{ repos: Repo[] }>("/user/starred");
   const rows = s.data?.repos ?? [];
   return (
-    <PageContainer size="narrow">
+    <PageContainer size="default">
       <h1 className="mb-4 mt-0 text-xl font-bold tracking-tight">Starred</h1>
       <Card>
         {s.loading && <p role="status" className="m-0 p-3 text-muted-foreground">Loading…</p>}
