@@ -47,3 +47,16 @@ it("flags unknown CODEOWNERS owners as you type", async () => {
   render(<Router><EditFile owner="a" repo="b" mode="edit" rest="main/CODEOWNERS" /></Router>);
   expect(await screen.findByText(/Unknown owners: @ghost/)).toBeInTheDocument();
 });
+
+it("validates Pipeline files as you type and offers a dry run on an existing one", async () => {
+  signInAs();
+  mockFetch({
+    "GET /api/v1/repos/a/b": { body: repo },
+    "GET /api/v1/repos/a/b/blob/main/.clawhammer/pipeline.yaml": { body: { ref: "main", kind: "text", sha: "x", path: ".clawhammer/pipeline.yaml", name: "pipeline.yaml", size: 3, mode: "100644", line_count: 1 } },
+    "GET /api/v1/repos/a/b/contents/.clawhammer/pipeline.yaml": { body: { ref: "main", path: ".clawhammer/pipeline.yaml", editable: true, sha: "s1", content: "version: 1\n", preview: { branch: "main", direct_allowed: true, can_write: true, archived: false } } },
+    "POST /api/v1/pipelines/validate": { body: { files: [{ path: ".clawhammer/pipeline.yaml", ok: false, errors: [{ severity: "error", code: "pipeline.no_jobs", pointer: "/jobs", line: 1, col: 1, message: "A Pipeline needs at least one Job." }], warnings: [] }] } },
+  });
+  render(<Router><EditFile owner="a" repo="b" mode="edit" rest="main/.clawhammer/pipeline.yaml" /></Router>);
+  expect(await screen.findByText("pipeline.no_jobs", {}, { timeout: 3000 })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Dry run" })).toBeInTheDocument();
+});

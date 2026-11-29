@@ -97,7 +97,11 @@ func (s *Service) Fork(ctx context.Context, actor *store.UserRow, parent *domain
 			return fail(err)
 		}
 	}
-	return s.Store.Q().RepoByID(ctx, f.ID)
+	out, err := s.Store.Q().RepoByID(ctx, f.ID)
+	if err == nil && !parent.Empty {
+		s.PipelineReindex(ctx, out)
+	}
+	return out, err
 }
 
 // Forks lists the live forks of a Repository the actor can see.

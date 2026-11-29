@@ -138,6 +138,8 @@ type Pipelines struct {
 	LogRetention      string `mapstructure:"log_retention"`
 	ArtifactRetention string `mapstructure:"artifact_retention"`
 	MaxLogBytes       string `mapstructure:"max_log_bytes"`
+	// MaxFileBytes is the size limit of one Pipeline file.
+	MaxFileBytes string `mapstructure:"max_file_bytes"`
 }
 
 // Agents holds the agent feature switch and defaults (used from M20).
@@ -226,6 +228,7 @@ var defaults = map[string]any{
 	"pipelines.log_retention":      "30d",
 	"pipelines.artifact_retention": "14d",
 	"pipelines.max_log_bytes":      "64MiB",
+	"pipelines.max_file_bytes":     "256KiB",
 	"agents.enabled":               false,
 	"agents.default_tier":          "suggest",
 	"agents.default_lease_ttl":     "30m",
@@ -417,7 +420,7 @@ func (c *Config) validate() error {
 	for name, val := range map[string]string{
 		"git.max_push_size": c.Git.MaxPushSize, "git.max_object_size": c.Git.MaxObjectSize,
 		"web.max_edit_bytes": c.Web.MaxEditBytes, "web.max_upload_bytes": c.Web.MaxUploadBytes, "web.max_upload_total_bytes": c.Web.MaxUploadTotalBytes,
-		"pipelines.max_log_bytes": c.Pipelines.MaxLogBytes, "agents.trajectory_max_bytes": c.Agents.TrajectoryMaxBytes,
+		"pipelines.max_log_bytes": c.Pipelines.MaxLogBytes, "pipelines.max_file_bytes": c.Pipelines.MaxFileBytes, "agents.trajectory_max_bytes": c.Agents.TrajectoryMaxBytes,
 	} {
 		if _, err := ParseSize(val); err != nil {
 			return fmt.Errorf("invalid size for %s: %w", name, err)

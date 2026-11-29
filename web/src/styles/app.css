@@ -107,6 +107,7 @@ table.t.t-actions tbody tr:hover td{background:var(--primary-soft)}
 .code td.ln{width:1%;padding:0 12px;text-align:right;color:var(--subtle);user-select:none;white-space:nowrap}
 .code td.lc{padding:0 12px;white-space:pre}
 .code tr.hl td{background:var(--warning-soft)}
+.code tr.flash td{background:var(--info-soft);transition:background .3s}
 .k{color:var(--agent)}.s{color:var(--success)}.c{color:var(--subtle);font-style:italic}.f{color:var(--primary)}.n{color:var(--lease)}
 .tree a{display:flex;gap:9px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--border-subtle);color:var(--foreground)}
 .tree a:hover{background:var(--secondary);text-decoration:none}

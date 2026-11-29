@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"errors"
+	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"log/slog"
@@ -39,6 +40,7 @@ type Deps struct {
 	Auth            *auth.Service
 	Principal       *principal.Service
 	Repos           *repo.Service
+	Pipelines       *pipelinesvc.Service
 	Orgs            *org.Service
 	Issues          *issue.Service
 	Explore         *explore.Service
@@ -134,6 +136,7 @@ func Register(r gin.IRouter, d *Deps) {
 	v1 := r.Group("/api/v1", noStore(), bodyLimit())
 	v1.GET("/setup/status", d.setupStatus)
 	v1.POST("/setup", d.setup)
+	v1.GET("/schema/pipeline.json", pipelineSchema)
 
 	// Everything below needs a completed setup.
 	g := v1.Group("", d.requireSetup())
@@ -168,6 +171,9 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/files/*rest", d.browseFiles)
 	rb.GET("/commits", d.browseCommits)
 	rb.GET("/commits/:sha", d.browseCommit)
+	rb.GET("/commits/:sha/statuses", d.commitStatuses)
+	rb.GET("/pipelines", d.listPipelines)
+	rb.GET("/pipelines/:stem", d.getPipeline)
 	rb.GET("/compare/*range", d.browseCompare)
 	rb.GET("/refs/:kind", d.browseRefs)
 	rb.GET("/archive/*ref", d.browseArchive)
@@ -199,6 +205,8 @@ func Register(r gin.IRouter, d *Deps) {
 
 	a := g.Group("", d.requireAuth())
 	a.POST("/auth/sign-out", d.signOut)
+	a.POST("/pipelines/validate", d.validatePipelines)
+	a.POST("/repos/:owner/:name/pipelines/:stem/plan", d.planPipeline)
 	a.GET("/user", d.currentUser)
 	a.GET("/feed", d.feed)
 	a.PATCH("/user", d.updateUser)

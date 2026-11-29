@@ -1,0 +1,79 @@
+#:schema https://clawhammer.dev/schema/pipeline-v1.json
+version = 1
+name = "ci"
+
+[on.push]
+branches = ["main", "release/*"]
+paths_ignore = ["docs/**"]
+
+[on.pull_request]
+branches = ["main"]
+
+[on.manual.inputs.race]
+type = "bool"
+default = false
+
+[env]
+CGO_ENABLED = "0"
+
+[defaults]
+image = "golang:1.23-alpine"
+timeout = "20m"
+
+[jobs.lint]
+
+[[jobs.lint.steps]]
+name = "vet"
+run = "go vet ./..."
+
+[[jobs.lint.steps]]
+name = "staticcheck"
+run = "staticcheck -f sarif ./... > staticcheck.sarif"
+
+[[jobs.lint.reports]]
+format = "sarif"
+path = "staticcheck.sarif"
+
+[jobs.test]
+needs = ["lint"]
+name = "test (go ${ matrix.go })"
+image = "golang:${ matrix.go }-alpine"
+
+[jobs.test.matrix]
+go = ["1.22", "1.23"]
+
+[jobs.test.services.postgres]
+image = "postgres:16-alpine"
+env = { POSTGRES_PASSWORD = "test" }
+
+[jobs.test.env]
+DATABASE_URL = "postgres://postgres:test@postgres:5432/postgres?sslmode=disable"
+
+[[jobs.test.cache]]
+key = 'gomod-${ hash_files("go.sum") }'
+paths = ["/go/pkg/mod"]
+
+[[jobs.test.steps]]
+name = "unit tests"
+run = 'go test -json ${ inputs.race && "-race" || "" } ./... > test.json'
+
+[[jobs.test.reports]]
+format = "go-test-json"
+path = "test.json"
+
+[[jobs.test.artifacts]]
+name = "test-report-${ matrix.go }"
+paths = ["test.json"]
+when = "always"
+expire = "7d"
+
+[jobs.build]
+needs = ["test"]
+when = 'git.branch == "main" || starts_with(git.tag, "v")'
+
+[[jobs.build.steps]]
+run = "go build -trimpath -o dist/app ./cmd/app"
+
+[[jobs.build.artifacts]]
+name = "app-linux-amd64"
+paths = ["dist/app"]

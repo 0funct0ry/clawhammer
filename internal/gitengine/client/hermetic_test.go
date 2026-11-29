@@ -214,5 +214,41 @@ func TestHermetic(t *testing.T) {
 	if ref.Hash() != head3.Hash() {
 		t.Fatal("a push over SSH is not visible over HTTP")
 	}
+
+	// M12: a pushed Pipeline file is validated and indexed with nothing to exec; a broken one turns the commit red.
+	if err := gclient.Fetch(ctx, c1, url, tok, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(c1, ".clawhammer"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(c1, ".clawhammer", "pipeline.yaml"), []byte("version: 1\nbogus: true\njobs:\n  a:\n    steps:\n      - run: x\n"), 0o644)
+	_, _ = wt.Add(".clawhammer/pipeline.yaml")
+	if _, err := wt.Commit("add pipeline", &git.CommitOptions{Author: sig, Committer: sig}); err != nil {
+		t.Fatal(err)
+	}
+	// c1 is behind (the SSH push landed after its last pull): merge by fast-forwarding first.
+	_ = wt.Pull(&git.PullOptions{RemoteName: "origin"})
+	if err := gclient.Push(ctx, c1, url, tok, "+refs/heads/main:refs/heads/main"); err != nil {
+		t.Fatalf("push pipeline: %v\n%s", err, logs.String())
+	}
+	var sha string
+	if h, err := r.Head(); err == nil {
+		sha = h.Hash().String()
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		m, _ := call("GET", "/repos/boss/atlas-api/pipelines", nil, cookie, csrf)
+		if l, _ := m["pipelines"].([]any); len(l) == 1 && l[0].(map[string]any)["valid"] == false {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("pipeline index did not show the invalid file:\n%s", logs.String())
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if m, _ := call("GET", "/repos/boss/atlas-api/commits/"+sha+"/statuses", nil, cookie, csrf); m["state"] != "failure" {
+		t.Fatalf("expected a red status, got %v", m)
+	}
 	_ = fmt.Sprint
 }

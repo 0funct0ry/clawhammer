@@ -1,0 +1,89 @@
+---
+title: "Triggers"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The `on` table says what starts a Run. Without `on`, a Pipeline can only be started manually. A trigger written as an empty table (`push: {}`, `[on.push]`) or with no value enables it with no filters.
+
+| Trigger | Keys | Fires on |
+|---|---|---|
+| `push` | `branches`, `tags`, `paths`, `paths_ignore` | an accepted push, per ref |
+| `pull_request` | `branches`, `paths`, `types` | Pull Request events |
+| `schedule` | list of `cron`, `timezone`, `branch` | a cron schedule |
+| `manual` | `inputs` | the UI, API, CLI or MCP |
+| `webhook` | `secret` | a signed HTTP POST |
+| `agent` | `allowed` | an Agent requesting a Run |
+
+<Tabs syncKey="pipeline-format">
+  <TabItem label="YAML">
+```yaml title=".clawhammer/pipelines/triggers.yaml"
+version: 1
+on:
+  push:
+    branches: [main, "release/*"]
+    paths_ignore: ["docs/**"]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronized, reopened, ready]
+  schedule:
+    - cron: "0 4 * * 1"
+      timezone: Europe/London
+      branch: main
+  manual:
+    inputs:
+      race:
+        type: bool
+        default: false
+      target:
+        type: choice
+        options: [staging, production]
+        required: true
+jobs:
+  build:
+    steps:
+      - run: make build
+```
+  </TabItem>
+  <TabItem label="TOML">
+```toml title=".clawhammer/pipelines/triggers.toml"
+version = 1
+
+[on.push]
+branches = ["main", "release/*"]
+paths_ignore = ["docs/**"]
+
+[on.pull_request]
+branches = ["main"]
+types = ["opened", "synchronized", "reopened", "ready"]
+
+[[on.schedule]]
+cron = "0 4 * * 1"
+timezone = "Europe/London"
+branch = "main"
+
+[on.manual.inputs.race]
+type = "bool"
+default = false
+
+[on.manual.inputs.target]
+type = "choice"
+options = ["staging", "production"]
+required = true
+
+[[jobs.build.steps]]
+run = "make build"
+```
+  </TabItem>
+</Tabs>
+
+## Matching rules
+
+- **push.** With neither `branches` nor `tags`, every branch and tag matches. With only `branches`, tag pushes do not match; with only `tags`, branch pushes do not match; with both, either fires. Branch deletion never triggers.
+- **Globs.** `*` matches within a path segment, `**` across segments, `?` one character, `[abc]` a class, `{a,b}` alternatives. `release/*` matches `release/1.2` but not `release/1.2/x`. In a list, a leading `!` negates and the last match wins, like `.gitignore`; a list of only negations means "everything except".
+- **Paths.** `paths` and `paths_ignore` apply to branch pushes (not tags): the push is selected when at least one changed path matches `paths` (everything when empty) and is not ignored. More than 3000 changed paths counts as "everything changed".
+- **pull_request.** `branches` match the base branch. `types` default to `opened`, `synchronized`, `reopened`; `ready` (a draft becoming ready) must be listed. Draft Pull Requests run, and `pr.draft` is available in `when`.
+- **schedule.** Standard five fields (minute hour day-of-month month day-of-week) with numbers, `*`, ranges, steps, lists and month/day names; `@hourly` and friends are not accepted. When both day fields are restricted, either may match. The minimum interval is 5 minutes. `timezone` is an IANA name (default `UTC`); `branch` defaults to the default branch.
+- **manual.** Input types are `string`, `number`, `bool` and `choice` (which needs a non-empty `options`). A required input without a default must be supplied at dispatch.
+
+Use `clawhammer pipeline dryrun` or the Event simulator in the UI to check a trigger without pushing.

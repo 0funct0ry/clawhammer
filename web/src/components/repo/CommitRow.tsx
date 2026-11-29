@@ -3,6 +3,7 @@ import { ago, short, type CommitDoc } from "../../lib/browse";
 import { Avatar } from "../Avatar";
 import { LaneGraph } from "../LaneGraph";
 import { VerifiedBadge } from "../VerifiedBadge";
+import { CommitStatusIcon } from "../pipeline/CommitStatusIcon";
 import { toast } from "../toastBus";
 import { Link } from "../../router/Link";
 
@@ -21,6 +22,7 @@ export function CommitRow({ base, commit: c }: { base: string; commit: CommitDoc
         <Link to={`${base}/commit/${c.sha}`} className="block truncate font-semibold text-foreground no-underline hover:underline">{c.subject}</Link>
         <span className="text-xs text-muted-foreground">{c.author.name} committed {ago(c.author.when)}{gen && <> · Generated-by {gen.value}</>}</span>
       </div>
+      <CommitStatusIcon state={c.status} to={`${base}/commit/${c.sha}`} />
       <VerifiedBadge state={c.verification} />
       <button type="button" onClick={copy} aria-label={`Copy SHA ${short(c.sha)}`} className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-input px-1.5 py-0.5 font-mono text-xs hover:bg-accent">{short(c.sha)}<Icon name="copy" size={12} /></button>
       <Link to={`${base}/tree/${c.sha}`} aria-label={`Browse files at ${short(c.sha)}`} title="Browse files at this commit" className="text-muted-foreground"><Icon name="code" size={14} /></Link>

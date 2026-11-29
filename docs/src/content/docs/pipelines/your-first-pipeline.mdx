@@ -1,0 +1,88 @@
+---
+title: "Your first Pipeline"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A Pipeline is one file in your Repository: `.clawhammer/pipeline.yaml` (or `.yml`, or `.toml`), or any number of files in `.clawhammer/pipelines/`. The file name without its extension is the Pipeline's **stem**; it identifies the Pipeline in URLs, the API, the CLI and `required_checks`. YAML and TOML are equivalent: they decode to the same model, so you can [convert](#convert-between-yaml-and-toml) between them at any time.
+
+:::note
+Running Pipelines (Runs, Runners, logs) arrives with a later milestone. Today clawhammer validates every Pipeline on every push, shows its Job graph and triggers, and can simulate events, so you can write Pipelines with confidence before anything executes.
+:::
+
+## A minimal Pipeline
+
+<Tabs syncKey="pipeline-format">
+  <TabItem label="YAML">
+```yaml title=".clawhammer/pipeline.yaml"
+version: 1
+name: ci
+on:
+  push:
+    branches: [main]
+jobs:
+  test:
+    image: golang:1.23-alpine
+    steps:
+      - name: unit tests
+        run: go test ./...
+```
+  </TabItem>
+  <TabItem label="TOML">
+```toml title=".clawhammer/pipeline.toml"
+version = 1
+name = "ci"
+
+[on.push]
+branches = ["main"]
+
+[jobs.test]
+image = "golang:1.23-alpine"
+
+[[jobs.test.steps]]
+name = "unit tests"
+run = "go test ./..."
+```
+  </TabItem>
+</Tabs>
+
+`version` must be `1`. In YAML, `on` is an ordinary key (YAML 1.2 rules: `on`, `yes` and `no` are strings, never booleans). Unknown keys are errors, and values are not coerced: `CGO_ENABLED: 0` is an error because environment values are strings (write `"0"`).
+
+## Validate it
+
+```bash
+clawhammer pipeline validate
+```
+
+The command finds `.clawhammer/` by walking up from the current directory and needs no server and no login. Every problem is printed as `file:line:col: code: message` with a `hint:` line, and the exit code is 0 (valid; warnings allowed), 2 (errors) or 1 (anything else):
+
+```text
+.clawhammer/pipeline.toml:41:10: job.needs.unknown: Job "build" needs "tests", which is not defined.
+    hint: Did you mean "test"?
+```
+
+The same findings appear in four more places: in the Runs tab of the Repository (the offending line is highlighted), as a red **Pipeline invalid** status on the commit, live in the web editor while you type, and from `POST /api/v1/pipelines/validate`. A push is never rejected because of an invalid Pipeline; the commit just turns red. See [validation codes](/reference/pipeline-validation-codes/) for every code.
+
+## See what would run
+
+```bash
+clawhammer pipeline dryrun --event push --ref main
+clawhammer pipeline dryrun --event pull_request --ref main
+clawhammer pipeline dryrun --event push --ref refs/tags/v1.0
+clawhammer pipeline dryrun --event manual --input race=true
+```
+
+`dryrun` prints the planned Job tree for a simulated event, offline. In the web UI, open **Runs › your Pipeline › Triggers** for the same simulation with the Job graph highlighted.
+
+## Convert between YAML and TOML
+
+```bash
+clawhammer pipeline convert .clawhammer/pipeline.yaml --to toml
+clawhammer pipeline convert .clawhammer/pipeline.yaml --to toml --in-place
+```
+
+Output is canonical (model key order, two-space YAML indent). Comments and YAML anchors are not preserved. `--in-place` writes the new file next to the original and leaves the original; delete it afterwards, since two files with the same stem are a `pipeline.duplicate` error.
+
+## Editor support
+
+The JSON Schema is served at `/api/v1/schema/pipeline.json`; see [Pipeline JSON Schema](/reference/pipeline-json-schema/) to get completion in your own editor.

@@ -2,7 +2,7 @@
 title: "Error rule codes"
 ---
 
-This page is a stub. It is written in a later milestone.
+This page lists rule codes as they are added. Pipeline validation codes (`parse.*`, `job.*`, `expr.*`, `trigger.*` and the rest) have their own generated page: [Pipeline validation codes](/reference/pipeline-validation-codes/).
 
 ## Collaboration (M10.5)
 

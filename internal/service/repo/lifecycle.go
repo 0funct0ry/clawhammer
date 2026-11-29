@@ -77,7 +77,11 @@ func (s *Service) Restore(ctx context.Context, actor *store.UserRow, id string) 
 	if err != nil {
 		return nil, err
 	}
-	return s.Store.Q().RepoByID(ctx, id)
+	out, err := s.Store.Q().RepoByID(ctx, id)
+	if err == nil {
+		s.PipelineReindex(ctx, out)
+	}
+	return out, err
 }
 
 // ListDeleted lists soft-deleted Repositories (site administrators).

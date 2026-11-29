@@ -1,0 +1,30 @@
+version = 1
+name = "release"
+
+[on.push]
+tags = ["v*"]
+
+[[on.schedule]]
+cron = "0 4 * * 1"
+timezone = "Europe/London"
+branch = "main"
+
+[jobs.package]
+image = "alpine:3.20"
+
+[[jobs.package.steps]]
+run = './scripts/package.sh "${ git.tag }"'
+
+[[jobs.package.steps]]
+name = "notify"
+when = "success()"
+run = 'curl -fsS -X POST -H "Authorization: Bearer ${ secrets.NOTIFY_TOKEN }" "$NOTIFY_URL"'
+env = { NOTIFY_URL = "${ vars.NOTIFY_URL }" }
+
+[[jobs.package.artifacts]]
+name = "packages"
+paths = ["out/*.tar.gz"]
+
+[release]
+assets = ["packages/*.tar.gz"]
+draft = true

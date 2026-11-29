@@ -45,6 +45,7 @@ import { RepoSettings } from "./screens/RepoSettings";
 import { RunDetail } from "./screens/RunDetail";
 import { Register } from "./screens/Register";
 import { RunList } from "./screens/RunList";
+import { PipelinePage } from "./screens/PipelinePage";
 import { UserSettings } from "./screens/UserSettings";
 import { Setup } from "./screens/Setup";
 import { SignIn } from "./screens/SignIn";
@@ -111,6 +112,7 @@ export const routes: Route[] = [
   { pattern: "/:owner/:repo/pulls/:n", render: (p) => <PullDetail {...o(p)} n={Number(p.n)} /> },
   { pattern: "/:owner/:repo/pulls/:n/:tab", render: (p) => <PullDetail {...o(p)} n={Number(p.n)} tab={p.tab} /> },
   { pattern: "/:owner/:repo/runs", render: (p) => <RunList {...o(p)} /> },
+  { pattern: "/:owner/:repo/runs/pipelines/:stem", render: (p) => <PipelinePage {...o(p)} stem={decodeURIComponent(p.stem)} /> },
   { pattern: "/:owner/:repo/runs/:n", render: (p) => <RunDetail {...o(p)} /> },
   { pattern: "/:owner/:repo/runs/:n/jobs/:key", render: (p) => <RunDetail {...o(p)} job={p.key} /> },
   { pattern: "/:owner/:repo/releases", render: (p) => <Releases {...o(p)} /> },

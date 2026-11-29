@@ -1,0 +1,91 @@
+---
+title: "Expressions"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Expressions appear in two forms. **Interpolation** `${ expr }` is allowed in `env` values, `name`, `image`, `run`, `cache.key`, `concurrency.group`, `artifacts.name`, service `image`/`env` and `release.assets`. **Conditions** (`when`, on Jobs and Steps) are bare expressions.
+
+<Tabs syncKey="pipeline-format">
+  <TabItem label="YAML">
+```yaml title=".clawhammer/pipelines/expressions.yaml"
+version: 1
+on:
+  push: {}
+  manual:
+    inputs:
+      race: { type: bool, default: false }
+jobs:
+  test:
+    steps:
+      - name: tests
+        run: go test ${ inputs.race && "-race" || "" } ./...
+  deploy:
+    needs: [test]
+    when: git.branch == "main" || starts_with(git.tag, "v")
+    steps:
+      - run: echo deploying ${ git.short_sha } to $TARGET
+        env:
+          TARGET: ${ default(vars.TARGET, "staging") }
+```
+  </TabItem>
+  <TabItem label="TOML">
+```toml title=".clawhammer/pipelines/expressions.toml"
+version = 1
+
+[on.push]
+
+[on.manual.inputs.race]
+type = "bool"
+default = false
+
+[[jobs.test.steps]]
+name = "tests"
+run = 'go test ${ inputs.race && "-race" || "" } ./...'
+
+[jobs.deploy]
+needs = ["test"]
+when = 'git.branch == "main" || starts_with(git.tag, "v")'
+
+[[jobs.deploy.steps]]
+run = "echo deploying ${ git.short_sha } to $TARGET"
+env = { TARGET = '${ default(vars.TARGET, "staging") }' }
+```
+  </TabItem>
+</Tabs>
+
+## Interpolation
+
+`${` starts an expression only when it is **immediately followed by whitespace**. `${NAME}` is left untouched for the shell, so ordinary parameter expansion keeps working, and `$${ ` writes a literal `${ `. Text like `${git.tag}` (dots, no space) is almost certainly a mistake and gets the warning `expr.missing_space`. Interpolated values are strings: `null` becomes empty, numbers have no trailing `.0`, and a list or map is an error.
+
+## Language
+
+- Values: `null`, booleans, numbers, strings (`"…"` or `'…'`, escapes `\\ \" \' \n \t \uXXXX`) and lists `[a, b]`. Property access `a.b`, index `a["b"]` or `a[0]` (out of range is `null`).
+- Operators, tightest first: `.` `[]` calls; `!`; `<` `<=` `>` `>=`; `==` `!=` `in`; `&&`; `||`; parentheses.
+- `&&` and `||` short-circuit and **return the deciding operand**, so `inputs.race && "-race" || ""` is `"-race"` or `""`.
+- Falsy values: `false`, `null`, `0`, `""` and NaN; everything else is truthy, including empty lists.
+- `==` compares type and value with no coercion (`1 == "1"` is false). `<` and friends compare two numbers or two strings, otherwise `expr.type`. `x in list` tests membership.
+- Limits: 1024 characters, depth 32, 10 000 evaluation steps.
+
+## Contexts
+
+| Context | Fields |
+|---|---|
+| `git` | `ref`, `branch`, `tag`, `sha`, `short_sha`, `event`, `actor`, `actor_kind` (`branch` is empty for tags and `tag` for branches) |
+| `pr` | `number`, `base`, `head`, `draft`, `labels` (empty or zero outside Pull Requests) |
+| `run` | `number`, `id`, `trigger` |
+| `repo` | `owner`, `name`, `url` |
+| `matrix` | the Job's axes, checked against its `matrix` |
+| `inputs` | the declared `on.manual.inputs` |
+| `vars`, `secrets`, `env` | open: values are known at run time |
+| `jobs.<key>.outcome` | `success`, `failure`, `cancelled` or `skipped`; only in the `when` of a Job that needs `<key>` |
+
+Unknown contexts and fields are errors with a "did you mean" hint. `matrix` and `jobs` are not available in Pipeline-level fields.
+
+## Functions
+
+`contains(list|string, x)`, `starts_with(s, prefix)`, `ends_with(s, suffix)`, `matches(s, glob)`, `hash_files(glob…)` (1 to 8 globs; SHA-256 over the sorted matched files), `default(a, b)` (`b` when `a` is `null` or `""`; `0` and `false` are kept), and the status functions `success()`, `failure()` and `always()`, which are valid **only in `when`**.
+
+## Where Secrets may appear
+
+`secrets.*` is allowed only in `run` and in `env` values. Everywhere else (`name`, `image`, `when`, `concurrency.group`, `cache.key`, `artifacts.name`, matrix values, `release.assets`) it is `expr.secret_context`, because those values are stored, displayed or used as keys. Mind that a Secret echoed by a script reaches the log; masking arrives with Secrets.

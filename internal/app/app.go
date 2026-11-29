@@ -34,6 +34,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	"github.com/0funct0ry/clawhammer/internal/service/maintenance"
 	"github.com/0funct0ry/clawhammer/internal/service/org"
+	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
 	"github.com/0funct0ry/clawhammer/internal/service/principal"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"github.com/0funct0ry/clawhammer/internal/service/pull"
@@ -68,9 +69,14 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	br.Protected = protection.IsProtected
 	reviews.Protect = protection
 	branches := branch.New(repos, protection)
+	pipelines := pipelinesvc.New(st, eng, log)
+	if n, err := config.ParseSize(cfg.Pipelines.MaxFileBytes); err == nil && n > 0 {
+		pipelines.MaxFileBytes = int(n)
+	}
+	repos.Pipelines = pipelines
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
+		Repos: repos, Pipelines: pipelines, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -159,6 +165,14 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 		return err
 	}
 	go sweepSessions(ctx, st)
+	deps.Pipelines.Start(ctx)
+	go func() {
+		if n, err := deps.Pipelines.Backfill(ctx); err != nil {
+			log.Warn("pipeline backfill stopped", "err", err)
+		} else if n > 0 {
+			log.Info("pipeline index backfilled", "repositories", n)
+		}
+	}()
 	go purgeRepos(ctx, deps, time.Duration(cfg.Repo.RetentionDays)*24*time.Hour)
 	srv := &http.Server{
 		Addr:              cfg.Server.Listen,

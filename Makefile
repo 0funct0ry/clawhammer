@@ -21,7 +21,7 @@ GOLINT=golangci-lint
 # Linker flags
 LDFLAGS=-ldflags "-X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).BuildTime=$(BUILD_TIME)"
 
-.PHONY: all web web-size web-contrast e2e e2e-update build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic
+.PHONY: check-schema all web web-size web-contrast e2e e2e-update build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic
 
 all: help
 
@@ -33,9 +33,13 @@ web:
 dev:
 	@(cd web && pnpm dev) & $(GO) run main.go server -l 127.0.0.1:7420
 
-## schema: Regenerate JSON Schema and OpenAPI goldens (stub until M12)
+## schema: Regenerate the Pipeline JSON Schema (embedded copy and docs copy)
 schema:
-	@echo "schema: nothing to generate yet"
+	@$(GO) run ./internal/pipeline/schemagen/gen internal/pipeline/schema/pipeline-v1.json docs/public/schema/pipeline-v1.json
+
+## check-schema: Fail if the committed schema differs from a fresh generation
+check-schema: schema
+	@git diff --exit-code -- internal/pipeline/schema docs/public/schema
 
 ## check-no-exec: Fail if os/exec is imported outside the shell executor
 check-no-exec:

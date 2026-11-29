@@ -110,6 +110,7 @@ func (d *Deps) browseCommits(c *gin.Context) {
 		d.fail(c, err)
 		return
 	}
+	d.addStatuses(c, v.Repo.ID, doc.Items)
 	respond(c, doc)
 }
 
@@ -118,8 +119,26 @@ func (d *Deps) browseCommit(c *gin.Context) {
 		if doc, err := v.Commit(c.Param("sha"), diffOpts(c)); err != nil {
 			d.fail(c, err)
 		} else {
+			items := []browse.CommitDoc{doc.CommitDoc}
+			d.addStatuses(c, v.Repo.ID, items)
+			doc.Status = items[0].Status
 			respond(c, doc)
 		}
+	}
+}
+
+// addStatuses fills the rolled-up commit status of a page of commits with one query.
+func (d *Deps) addStatuses(c *gin.Context, repoID string, items []browse.CommitDoc) {
+	shas := make([]string, len(items))
+	for i, it := range items {
+		shas[i] = it.SHA
+	}
+	roll, err := d.Store.Q().StatusRollups(c.Request.Context(), repoID, shas)
+	if err != nil {
+		return // statuses are decoration; never fail the page
+	}
+	for i := range items {
+		items[i].Status = roll[items[i].SHA]
 	}
 }
 

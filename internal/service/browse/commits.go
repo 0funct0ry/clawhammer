@@ -78,6 +78,8 @@ type CommitDoc struct {
 	CoAuthors   []string `json:"co_authors,omitempty"`
 	GeneratedBy string   `json:"generated_by,omitempty"`
 	Graph       *Graph   `json:"graph,omitempty"`
+	// Status is the rolled-up commit status (success, pending or failure); empty when none exists.
+	Status string `json:"status,omitempty"`
 }
 
 func person(p gitengine.Person) Person { return Person{Name: p.Name, Email: p.Email, When: p.When} }

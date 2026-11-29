@@ -1,0 +1,706 @@
+{
+  "$defs": {
+    "AgentTrigger": {
+      "additionalProperties": false,
+      "description": "AgentTrigger configures the agent trigger.",
+      "properties": {
+        "allowed": {
+          "description": "Allowed enables Agent-requested Runs. Default: true when Agents are enabled.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Artifact": {
+      "additionalProperties": false,
+      "description": "Artifact is a set of files uploaded after the Job.",
+      "properties": {
+        "expire": {
+          "description": "Expire is the retention time.",
+          "pattern": "^(\\d+(\\.\\d+)?(d|h|m|s|ms))+$",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name is the artifact name.",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Paths are globs of files to upload.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "when": {
+          "description": "When selects the Job outcomes that upload. Default: success.",
+          "enum": [
+            "always",
+            "success",
+            "failure"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "paths"
+      ],
+      "type": "object"
+    },
+    "Cache": {
+      "additionalProperties": false,
+      "description": "Cache is a cached directory set.",
+      "properties": {
+        "key": {
+          "description": "Key is the cache key expression.",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Paths are globs of cached files.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "restore_keys": {
+          "description": "RestoreKeys are key prefixes tried when Key misses.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "paths"
+      ],
+      "type": "object"
+    },
+    "Checkout": {
+      "additionalProperties": false,
+      "description": "Checkout configures the repository checkout.",
+      "properties": {
+        "depth": {
+          "description": "Depth is the clone depth. Default 1; 0 means full history.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Concurrency": {
+      "additionalProperties": false,
+      "description": "Concurrency limits simultaneous Runs.",
+      "properties": {
+        "cancel_previous": {
+          "description": "CancelPrevious cancels a running Run in the same group when a new one starts.",
+          "type": "boolean"
+        },
+        "group": {
+          "description": "Group is an expression; Runs with the same value are serialised. Empty means no group.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Defaults": {
+      "additionalProperties": false,
+      "description": "Defaults holds values inherited by Jobs.",
+      "properties": {
+        "image": {
+          "description": "Image is the default container image.",
+          "type": "string"
+        },
+        "runner": {
+          "description": "Runner is the default list of required Runner labels.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shell": {
+          "description": "Shell is the Step shell.",
+          "enum": [
+            "sh",
+            "bash"
+          ],
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Timeout is the default Job timeout.",
+          "pattern": "^(\\d+(\\.\\d+)?(d|h|m|s|ms))+$",
+          "type": "string"
+        },
+        "workdir": {
+          "description": "Workdir is the default working directory.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Healthcheck": {
+      "additionalProperties": false,
+      "description": "Healthcheck describes how to wait for a service.",
+      "properties": {
+        "command": {
+          "description": "Command is the readiness command.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "interval": {
+          "description": "Interval is the time between attempts.",
+          "pattern": "^(\\d+(\\.\\d+)?(d|h|m|s|ms))+$",
+          "type": "string"
+        },
+        "retries": {
+          "description": "Retries is the number of attempts.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    },
+    "Input": {
+      "additionalProperties": false,
+      "description": "Input is one manual-dispatch input.",
+      "properties": {
+        "default": {
+          "description": "Default is used when the input is not supplied; it must match Type.",
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        "description": {
+          "description": "Description is shown next to the input.",
+          "type": "string"
+        },
+        "options": {
+          "description": "Options are the allowed values of a choice input.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "required": {
+          "description": "Required makes the input mandatory when it has no default.",
+          "type": "boolean"
+        },
+        "type": {
+          "description": "Type is the input type.",
+          "enum": [
+            "string",
+            "bool",
+            "choice",
+            "number"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "Job": {
+      "additionalProperties": false,
+      "description": "Job is a unit of work executed in one Sandbox.",
+      "properties": {
+        "artifacts": {
+          "description": "Artifacts lists files uploaded after the Job.",
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "type": "array"
+        },
+        "cache": {
+          "description": "Cache lists caches restored before and saved after the Job.",
+          "items": {
+            "$ref": "#/$defs/Cache"
+          },
+          "type": "array"
+        },
+        "checkout": {
+          "$ref": "#/$defs/Checkout",
+          "description": "Checkout configures the repository checkout performed by the Runner."
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Env is the Job environment.",
+          "type": "object"
+        },
+        "executor": {
+          "description": "Executor is `container` (default) or `shell`; shell only runs on Runners that allow it.",
+          "enum": [
+            "container",
+            "shell"
+          ],
+          "type": "string"
+        },
+        "image": {
+          "description": "Image is the container image. Default: defaults.image, then the server default.",
+          "type": "string"
+        },
+        "matrix": {
+          "additionalProperties": false,
+          "description": "Matrix expands the Job into a cartesian product of axes (at most 64 combinations).",
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,63}$": {
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "properties": {
+            "exclude": {
+              "description": "Exclude removes matching combinations.",
+              "items": {
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "include": {
+              "description": "Include adds combinations or extends matching ones.",
+              "items": {
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "name": {
+          "description": "Name is the display name; it may use `${ matrix.* }`.",
+          "type": "string"
+        },
+        "needs": {
+          "description": "Needs lists Job keys that must succeed first. Cycles are errors.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reports": {
+          "description": "Reports are parsed into structured failures.",
+          "items": {
+            "$ref": "#/$defs/Report"
+          },
+          "type": "array"
+        },
+        "resources": {
+          "$ref": "#/$defs/Resources",
+          "description": "Resources limits the Sandbox."
+        },
+        "retry": {
+          "description": "Retry is the number of automatic retries on infrastructure failure (0–3).",
+          "type": "integer"
+        },
+        "runner": {
+          "description": "Runner lists required Runner labels.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "services": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Service"
+          },
+          "description": "Services are sidecar containers reachable by name.",
+          "type": "object"
+        },
+        "steps": {
+          "description": "Steps run in order. At least one is required.",
+          "items": {
+            "$ref": "#/$defs/Step"
+          },
+          "type": "array"
+        },
+        "timeout": {
+          "description": "Timeout is the Job timeout. Default: defaults.timeout, then the server default.",
+          "pattern": "^(\\d+(\\.\\d+)?(d|h|m|s|ms))+$",
+          "type": "string"
+        },
+        "when": {
+          "description": "When is a condition; the Job is skipped when it is false.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "type": "object"
+    },
+    "ManualTrigger": {
+      "additionalProperties": false,
+      "description": "ManualTrigger declares manual dispatch and its inputs.",
+      "properties": {
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Input"
+          },
+          "description": "Inputs are the values a user supplies when dispatching.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "Pipeline": {
+      "additionalProperties": false,
+      "description": "Pipeline is one Pipeline file: `.clawhammer/pipeline.*` or `.clawhammer/pipelines/*.*`.",
+      "properties": {
+        "concurrency": {
+          "$ref": "#/$defs/Concurrency",
+          "description": "Concurrency limits simultaneous Runs of this Pipeline."
+        },
+        "defaults": {
+          "$ref": "#/$defs/Defaults",
+          "description": "Defaults holds values inherited by every Job."
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Env is the environment for every Job.",
+          "type": "object"
+        },
+        "jobs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Job"
+          },
+          "description": "Jobs are the units of work, keyed by Job key. At least one is required.",
+          "type": "object"
+        },
+        "name": {
+          "description": "Name is the display name. Default: the file stem.",
+          "type": "string"
+        },
+        "on": {
+          "$ref": "#/$defs/Triggers",
+          "description": "On lists the triggers. Absent means the Pipeline can only be started manually."
+        },
+        "release": {
+          "$ref": "#/$defs/Release",
+          "description": "Release attaches artifacts to a Release when a tag Run succeeds."
+        },
+        "version": {
+          "description": "Version is the schema version. It must be 1.",
+          "enum": [
+            1
+          ],
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "jobs"
+      ],
+      "type": "object"
+    },
+    "PullRequestTrigger": {
+      "additionalProperties": false,
+      "description": "PullRequestTrigger filters Pull Request events.",
+      "properties": {
+        "branches": {
+          "description": "Branches are globs matched against the base branch.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "paths": {
+          "description": "Paths are globs matched against files changed by the Pull Request.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "types": {
+          "description": "Types are the Pull Request events that fire. Default: opened, synchronized, reopened.",
+          "items": {
+            "enum": [
+              "opened",
+              "synchronized",
+              "reopened",
+              "ready"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "PushTrigger": {
+      "additionalProperties": false,
+      "description": "PushTrigger filters push events.",
+      "properties": {
+        "branches": {
+          "description": "Branches are branch-name globs; `!` negates, last match wins.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "paths": {
+          "description": "Paths are changed-path globs; the push is selected when at least one changed path matches.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "paths_ignore": {
+          "description": "PathsIgnore are changed-path globs that never select a push.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tags": {
+          "description": "Tags are tag-name globs; `!` negates, last match wins.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Release": {
+      "additionalProperties": false,
+      "description": "Release attaches artifacts to a Release.",
+      "properties": {
+        "assets": {
+          "description": "Assets are globs of artifact files attached to the Release.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "draft": {
+          "description": "Draft creates the Release as a draft.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Report": {
+      "additionalProperties": false,
+      "description": "Report is a test or lint result file.",
+      "properties": {
+        "format": {
+          "description": "Format is the report format.",
+          "enum": [
+            "go-test-json",
+            "junit",
+            "sarif"
+          ],
+          "type": "string"
+        },
+        "path": {
+          "description": "Path is the report file path.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "path"
+      ],
+      "type": "object"
+    },
+    "Resources": {
+      "additionalProperties": false,
+      "description": "Resources limits the Sandbox.",
+      "properties": {
+        "cpus": {
+          "description": "CPUs is the CPU limit (greater than 0, at most 64).",
+          "type": "number"
+        },
+        "memory": {
+          "description": "Memory is the memory limit, at least 16MiB.",
+          "pattern": "^\\d+(B|KiB|MiB|GiB|TiB)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Schedule": {
+      "additionalProperties": false,
+      "description": "Schedule is one cron entry.",
+      "properties": {
+        "branch": {
+          "description": "Branch is the branch to run on. Default: the default branch.",
+          "type": "string"
+        },
+        "cron": {
+          "description": "Cron is a standard 5-field cron expression; the minimum interval is 5 minutes.",
+          "type": "string"
+        },
+        "timezone": {
+          "description": "Timezone is an IANA time zone name. Default: UTC.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cron"
+      ],
+      "type": "object"
+    },
+    "Service": {
+      "additionalProperties": false,
+      "description": "Service is a sidecar container.",
+      "properties": {
+        "command": {
+          "description": "Command overrides the image command.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Env is the service environment.",
+          "type": "object"
+        },
+        "healthcheck": {
+          "$ref": "#/$defs/Healthcheck",
+          "description": "Healthcheck is a command that reports readiness."
+        },
+        "image": {
+          "description": "Image is the container image.",
+          "type": "string"
+        },
+        "ports": {
+          "description": "Ports lists container ports to expose to the Job.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "image"
+      ],
+      "type": "object"
+    },
+    "Step": {
+      "additionalProperties": false,
+      "description": "Step is one script run inside the Job's Sandbox.",
+      "properties": {
+        "continue_on_error": {
+          "description": "ContinueOnError makes a failure of this Step not fail the Job.",
+          "type": "boolean"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Env overrides the Job environment for this Step.",
+          "type": "object"
+        },
+        "name": {
+          "description": "Name is the display name. Default: the first line of run.",
+          "type": "string"
+        },
+        "run": {
+          "description": "Run is the shell script.",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Timeout is the Step timeout.",
+          "pattern": "^(\\d+(\\.\\d+)?(d|h|m|s|ms))+$",
+          "type": "string"
+        },
+        "when": {
+          "description": "When is a condition; the Step is skipped when it is false.",
+          "type": "string"
+        },
+        "workdir": {
+          "description": "Workdir is the working directory for this Step.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "type": "object"
+    },
+    "Triggers": {
+      "additionalProperties": false,
+      "description": "Triggers lists what starts a Run.",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentTrigger",
+          "description": "Agent allows an Agent to request a Run through the API or MCP."
+        },
+        "manual": {
+          "$ref": "#/$defs/ManualTrigger",
+          "description": "Manual allows starting a Run from the UI, API, CLI or MCP."
+        },
+        "pull_request": {
+          "$ref": "#/$defs/PullRequestTrigger",
+          "description": "PullRequest fires on Pull Request events; Runs use the PR head SHA."
+        },
+        "push": {
+          "$ref": "#/$defs/PushTrigger",
+          "description": "Push fires on an accepted push, per ref. An empty table matches every branch and tag."
+        },
+        "schedule": {
+          "description": "Schedule fires on cron schedules.",
+          "items": {
+            "$ref": "#/$defs/Schedule"
+          },
+          "type": "array"
+        },
+        "webhook": {
+          "$ref": "#/$defs/WebhookTrigger",
+          "description": "Webhook fires on a signed HTTP POST."
+        }
+      },
+      "type": "object"
+    },
+    "WebhookTrigger": {
+      "additionalProperties": false,
+      "description": "WebhookTrigger configures the webhook trigger.",
+      "properties": {
+        "secret": {
+          "description": "Secret is the name of the Secret used to verify the HMAC-SHA256 signature.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://clawhammer.dev/schema/pipeline-v1.json",
+  "$ref": "#/$defs/Pipeline",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "clawhammer Pipeline"
+}

@@ -186,7 +186,11 @@ func (s *Service) Rename(ctx context.Context, actor *store.UserRow, r *domain.Re
 		_ = s.Engine.UpdateRef(r.OwnerID, r.ID, "refs/heads/"+name, sha, "") // roll back
 		return err
 	}
-	return s.Store.Tx(ctx, func(q *store.Q) error { return q.RenamePullRefs(ctx, r.ID, old, name) })
+	if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.RenamePullRefs(ctx, r.ID, old, name) }); err != nil {
+		return err
+	}
+	s.Repos.PipelineRefsMoved(ctx, r, []gitengine.Command{{Ref: "refs/heads/" + name, Old: zero, New: sha}})
+	return nil
 }
 
 func (s *Service) moved(ctx context.Context, r *domain.Repo, actor *store.UserRow, c gitengine.Command) {

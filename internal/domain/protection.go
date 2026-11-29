@@ -1,7 +1,7 @@
 package domain
 
 import (
-	"path"
+	"github.com/0funct0ry/clawhammer/internal/glob"
 	"strings"
 	"time"
 )
@@ -35,26 +35,7 @@ type ProtectionRule struct {
 
 // GlobMatch reports whether name matches a protection pattern. '*' matches within a path
 // segment, '**' across segments.
-func GlobMatch(pattern, name string) bool {
-	if strings.Contains(pattern, "**") {
-		parts := strings.SplitN(pattern, "**", 2)
-		return strings.HasPrefix(name, parts[0]) && globTail(parts[1], name[len(parts[0]):])
-	}
-	ok, _ := path.Match(pattern, name)
-	return ok
-}
-
-func globTail(tail, rest string) bool {
-	if tail == "" {
-		return true
-	}
-	for i := 0; i <= len(rest); i++ {
-		if GlobMatch(tail, rest[i:]) {
-			return true
-		}
-	}
-	return false
-}
+func GlobMatch(pattern, name string) bool { return glob.Match(pattern, name) }
 
 // MergeRules combines matching rules, strictest wins: OR for flags, max for counts, union for lists.
 func MergeRules(rs []ProtectionRules) ProtectionRules {

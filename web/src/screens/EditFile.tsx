@@ -6,9 +6,12 @@ import { CommitDialog } from "../components/repo/CommitDialog";
 import { toast } from "../components/toastBus";
 import { Alert } from "../components/ui/Alert";
 import { CodeEditor } from "../components/ui/CodeEditor";
+import { PipelineDiagnostics } from "../components/pipeline/PipelineDiagnostics";
+import { PipelineDryRun } from "../components/pipeline/PipelineDryRun";
 import { languageFor } from "../components/ui/codeLanguages";
 import { encodePath, repoApi, repoBase, type BlobDoc, type TreeDoc } from "../lib/browse";
 import { checkCodeowners, loadFile, putFile, type CommitForm, type CommitResult, type FileDoc } from "../lib/lifecycle";
+import { isPipelinePath } from "../lib/pipelines";
 import { useUser } from "../lib/session";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
@@ -84,7 +87,9 @@ function Editor({ owner, repo, mode, refName, path }: { owner: string; repo: str
         <Button variant="pri" disabled={!target || (mode === "edit" && value === (doc?.content ?? "") && name === path)} onClick={() => setOpen(true)}>{mode === "new" ? "Commit new file…" : "Commit changes…"}</Button>
       </div>
       {isOwners && <div className="mb-3"><Alert variant={unknown.length ? "warning" : "info"}>{unknown.length ? `Unknown owners: ${unknown.map((u) => `@${u}`).join(", ")}. They are not a user or Team here.` : "CODEOWNERS is checked as you type: unknown owners are flagged before you commit."}</Alert></div>}
-      <CodeEditor value={value} onChange={setText} language={languageFor(target || "file.txt")} fileName={target || "untitled"} height={560} label="File contents" />
+      <CodeEditor value={value} onChange={setText} language={languageFor(target || "file.txt")} fileName={target || "untitled"} height={560} label="File contents"
+        actions={isPipelinePath(target) && mode === "edit" ? <PipelineDryRun owner={owner} repo={repo} path={target} branch={refName} /> : undefined} />
+      {isPipelinePath(target) && <PipelineDiagnostics path={target} content={value} />}
       <CommitDialog open={open} onClose={() => setOpen(false)} branch={refName} suggestedBranch={suggested} preview={doc?.preview}
         defaultMessage={mode === "new" ? `Create ${target}` : `Update ${path.split("/").pop()}`} confirmLabel={mode === "new" ? "Commit new file" : "Commit changes"} onSubmit={submit} />
     </>

@@ -30,6 +30,13 @@ type RefsHook interface {
 	RefsMoved(ctx context.Context, r *domain.Repo, actorID string, cmds []gitengine.Command)
 }
 
+// PipelineHook validates Pipeline files and refreshes the `pipelines` index after refs move.
+// Implemented by service/pipeline; work is queued, so callers never wait on it.
+type PipelineHook interface {
+	RefsMoved(ctx context.Context, r *domain.Repo, cmds []gitengine.Command)
+	Reindex(ctx context.Context, r *domain.Repo)
+}
+
 // IssueCloser closes Issues referenced by `Fixes #N` keywords in commits that reach the
 // default branch. shas and messages are parallel slices. (Implemented by service/issue.)
 type IssueCloser interface {
@@ -40,11 +47,13 @@ type IssueCloser interface {
 type Service struct {
 	Closer IssueCloser // optional
 	Pulls  RefsHook    // optional
-	Store  *store.Store
-	Access *access.Service
-	Engine *gitengine.Engine
-	Now    func() time.Time
-	Log    *slog.Logger
+	// Pipelines is told about every ref movement; optional.
+	Pipelines PipelineHook
+	Store     *store.Store
+	Access    *access.Service
+	Engine    *gitengine.Engine
+	Now       func() time.Time
+	Log       *slog.Logger
 }
 
 // New returns a Repository service.
@@ -190,6 +199,7 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, p CreatePara
 		if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.MarkPushed(ctx, r.ID, s.Engine.DiskSize(r.OwnerID, r.ID), now) }); err != nil {
 			return fail(err)
 		}
+		s.PipelineRefsMoved(ctx, r, []gitengine.Command{{Ref: "refs/heads/" + branch, Old: strings.Repeat("0", 40), New: sha}})
 	}
 	return s.Store.Q().RepoByID(ctx, r.ID)
 }
@@ -315,7 +325,11 @@ func (s *Service) Update(ctx context.Context, actor *store.UserRow, r *domain.Re
 			return nil, err
 		}
 	}
-	return s.Store.Q().RepoByID(ctx, r.ID)
+	out, err := s.Store.Q().RepoByID(ctx, r.ID)
+	if err == nil && b != r.DefaultBranch {
+		s.PipelineReindex(ctx, out)
+	}
+	return out, err
 }
 
 // index records unindexed commits reachable from tips in commit_index.
@@ -369,6 +383,21 @@ func (s *Service) PushAccepted(ctx context.Context, r *domain.Repo, actorID stri
 	s.closeIssues(ctx, r, actorID, cmds)
 	if s.Pulls != nil {
 		s.Pulls.RefsMoved(ctx, r, actorID, cmds)
+	}
+	s.PipelineRefsMoved(ctx, r, cmds)
+}
+
+// PipelineRefsMoved tells the Pipeline service that refs moved without going through PushAccepted.
+func (s *Service) PipelineRefsMoved(ctx context.Context, r *domain.Repo, cmds []gitengine.Command) {
+	if s.Pipelines != nil {
+		s.Pipelines.RefsMoved(ctx, r, cmds)
+	}
+}
+
+// PipelineReindex asks the Pipeline service to rebuild the default-branch index.
+func (s *Service) PipelineReindex(ctx context.Context, r *domain.Repo) {
+	if s.Pipelines != nil {
+		s.Pipelines.Reindex(ctx, r)
 	}
 }
 

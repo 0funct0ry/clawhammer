@@ -2,6 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 declare const process: { env: Record<string, string | undefined> };
 
+// Specs share ONE server and data dir and build on each other, so they run in file-name order: keep the numeric prefix
+// (010_, 020_, …) of a new spec above the specs it depends on and below those that depend on it.
 // E2E runs against the built binary on a FRESH data dir (setup is part of the suite):
 // `make build`, then `pnpm e2e`. Set CWH_URL to target an already running fresh instance instead.
 export default defineConfig({

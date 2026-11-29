@@ -44,3 +44,16 @@ Anonymous requests see only public Repositories; `@me` matches nothing when sign
 ```
 
 `releases` is always `0` until Releases arrive (M17). Diff line `kind` values are the strings `" "`, `"+"` and `"-"`.
+
+## Pipelines
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /schema/pipeline.json` | The Pipeline JSON Schema. Anonymous; `ETag`, cached for an hour. |
+| `POST /pipelines/validate` | Body `{files:[{path, content}]}` (at most 16 files, 256 KiB each, 1 MiB total). Signed-in only and rate limited. Returns `{files:[{path, ok, errors[], warnings[]}]}`; each finding has `severity`, `code`, `pointer`, `line`, `col`, `message` and `hint`. A pure function: nothing is stored. |
+| `GET /repos/{o}/{r}/pipelines?ref=` | The Repository's Pipelines: from the index for the default branch, validated on the fly for another ref. 404 `feature.disabled` when the Pipelines feature is off. |
+| `GET /repos/{o}/{r}/pipelines/{stem}?ref=` | One Pipeline: `source`, `model`, `graph` (Job nodes with `depth` and edges), `errors`, `warnings`, `triggers`. |
+| `POST /repos/{o}/{r}/pipelines/{stem}/plan` | Simulates an event: body `{event, ref, inputs, changed_paths, pr}`; returns the planned Job instances with state, skip reasons, check names and deferred fields. Signed-in only; `?ref=` picks the branch to read the Pipeline from. `input.*` problems are 422. |
+| `GET /repos/{o}/{r}/commits/{sha}/statuses` | The latest status per context and a rolled-up `state`. Pipeline validation writes `clawhammer/pipelines` (failure) when a pushed commit has invalid Pipelines. |
+
+Commit list and commit detail documents carry the rolled-up `status` (`success`, `pending` or `failure`; absent when there is none).

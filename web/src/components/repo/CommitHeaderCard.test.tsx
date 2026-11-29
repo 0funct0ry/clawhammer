@@ -19,3 +19,10 @@ it("says so for a root commit", () => {
   render(<Router><CommitHeaderCard base="/a/b" commit={{ ...commit, parents: [], trailers: [], body: "", generated_by: undefined }} /></Router>);
   expect(screen.getByText(/root commit/)).toBeInTheDocument();
 });
+
+it("shows the rolled-up commit status when there is one", () => {
+  const { rerender } = render(<Router><CommitHeaderCard base="/a/b" commit={commit} /></Router>);
+  expect(screen.queryByRole("img", { name: "err" })).toBeNull();
+  rerender(<Router><CommitHeaderCard base="/a/b" commit={{ ...commit, status: "failure" }} /></Router>);
+  expect(screen.getByRole("img", { name: "err" })).toBeInTheDocument();
+});

@@ -329,7 +329,14 @@ func (s *Service) SetFeatures(ctx context.Context, actor *store.UserRow, r *doma
 	if !s.Can(ctx, actor, r, Admin) {
 		return f, domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
 	}
-	return f, s.Store.Tx(ctx, func(q *store.Q) error { return q.SetRepoFeatures(ctx, r.ID, f) })
+	old, _ := s.Store.Q().RepoFeaturesFor(ctx, r.ID)
+	if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.SetRepoFeatures(ctx, r.ID, f) }); err != nil {
+		return f, err
+	}
+	if f.Pipelines && !old.Pipelines {
+		s.PipelineReindex(ctx, r)
+	}
+	return f, nil
 }
 
 // orgIDOf is the owning Organization's id for audit rows ("" for a personal Repository).

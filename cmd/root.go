@@ -1,10 +1,12 @@
 package cmd
 
 import (
+	"errors"
 	"os"
 
 	"github.com/spf13/cobra"
 
+	"github.com/0funct0ry/clawhammer/internal/cliexit"
 	"github.com/0funct0ry/clawhammer/internal/config"
 	"github.com/0funct0ry/clawhammer/internal/flagreg"
 )
@@ -46,6 +48,10 @@ $XDG_CONFIG_HOME/clawhammer/hosts.toml (default ~/.config/clawhammer/hosts.toml)
 // Execute runs the root command. It is called by main.main().
 func Execute() {
 	if err := rootCmd.Execute(); err != nil {
+		var ee *cliexit.Error
+		if errors.As(err, &ee) {
+			os.Exit(ee.Code)
+		}
 		os.Exit(1)
 	}
 }
