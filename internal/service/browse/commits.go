@@ -404,6 +404,8 @@ type RefDoc struct {
 	Ahead     int        `json:"ahead"`
 	Behind    int        `json:"behind"`
 	Protected bool       `json:"protected,omitempty"`
+	// Status is the rolled-up commit status of the tip (success, failure, pending); empty without checks.
+	Status string `json:"status,omitempty"`
 }
 
 // Refs lists branches (with ahead/behind against the default branch) and tags.

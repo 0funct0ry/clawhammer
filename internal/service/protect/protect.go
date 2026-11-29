@@ -23,6 +23,8 @@ type Requirement struct {
 	Code string `json:"code"`
 	Met  bool   `json:"met"`
 	Text string `json:"text"`
+	// Link points at the Job (or Run) the row is about, when there is one.
+	Link string `json:"link,omitempty"`
 }
 
 // Service evaluates and stores protection rules.
@@ -328,11 +330,11 @@ func (s *Service) MergeRequirements(ctx context.Context, actorID string, r *doma
 			}
 		}
 		if rules.RequiredApprovals > 0 {
-			out = append(out, Requirement{"protection.approvals", approvals >= rules.RequiredApprovals && blocked == 0,
-				fmt.Sprintf("%d of %d required approvals (no changes requested)", approvals, rules.RequiredApprovals)})
+			out = append(out, Requirement{Code: "protection.approvals", Met: approvals >= rules.RequiredApprovals && blocked == 0,
+				Text: fmt.Sprintf("%d of %d required approvals (no changes requested)", approvals, rules.RequiredApprovals)})
 		}
 		if rules.RequireHumanApproval {
-			out = append(out, Requirement{"protection.human_approval", humans > 0, "At least one approval from a User"})
+			out = append(out, Requirement{Code: "protection.human_approval", Met: humans > 0, Text: "At least one approval from a User"})
 		}
 	}
 	if rules.RequireCodeownerReview && s.Codeowners != nil {
@@ -341,13 +343,10 @@ func (s *Service) MergeRequirements(ctx context.Context, actorID string, r *doma
 		if len(gap) > 0 {
 			text = "Waiting for code owner review of " + strings.Join(gap, ", ")
 		}
-		out = append(out, Requirement{"protection.codeowners", len(gap) == 0, text})
+		out = append(out, Requirement{Code: "protection.codeowners", Met: len(gap) == 0, Text: text})
 	}
 	if len(rules.RequiredChecks) > 0 {
-		checks := append([]string(nil), rules.RequiredChecks...)
-		sort.Strings(checks)
-		// Checks arrive with the Runner (M13): until then they cannot be satisfied.
-		out = append(out, Requirement{"protection.checks", false, "Waiting for checks: " + strings.Join(checks, ", ")})
+		out = append(out, s.CheckRequirements(ctx, r, headSHA, rules.RequiredChecks)...)
 	}
 	if rules.RequireSignedCommits {
 		bad := ""
@@ -365,7 +364,7 @@ func (s *Service) MergeRequirements(ctx context.Context, actorID string, r *doma
 		if bad != "" {
 			text = "Commit " + bad + " is not signed with a verified key"
 		}
-		out = append(out, Requirement{"protection.signed_commits", bad == "", text})
+		out = append(out, Requirement{Code: "protection.signed_commits", Met: bad == "", Text: text})
 	}
 	return out, nil
 }
@@ -401,4 +400,89 @@ func (s *Service) CheckBranchOp(ctx context.Context, r *domain.Repo, actorID, na
 func (s *Service) IsProtected(ctx context.Context, r *domain.Repo, kind, name string) bool {
 	_, ok, err := s.Effective(ctx, r.ID, kind, name)
 	return err == nil && ok
+}
+
+// Check states of a required check.
+const (
+	CheckPending = "pending"
+	CheckSuccess = "success"
+	CheckFailed  = "failed"
+)
+
+// CheckResult is the evaluated state of one required check (`<pipeline stem>/<job key>`).
+type CheckResult struct {
+	Check string `json:"check"`
+	State string `json:"state"`
+	Text  string `json:"text"`
+	Link  string `json:"link,omitempty"`
+}
+
+// EvalCheck evaluates one required check on a commit: the latest Run of the Pipeline on that sha
+// decides. A missing, queued, running or unapproved Run is pending; every matrix instance of the
+// Job key must be success or skipped; a Job key the Run does not have is failed.
+func (s *Service) EvalCheck(ctx context.Context, r *domain.Repo, sha, check string) CheckResult {
+	stem, key, _ := strings.Cut(check, "/")
+	res := CheckResult{Check: check, State: CheckPending, Text: "Waiting for " + check}
+	q := s.Store.Q()
+	run, err := q.LatestRunFor(ctx, r.ID, stem, sha)
+	if err != nil {
+		return res
+	}
+	runLink := fmt.Sprintf("/%s/%s/runs/%d", r.Owner, r.Name, run.Number)
+	res.Link = runLink
+	if run.Status != store.RunCompleted {
+		if run.Approval == store.ApprovalRequired {
+			res.Text = "Waiting for approval to run " + check
+		}
+		return res
+	}
+	jobs, err := q.JobsOfRun(ctx, run.ID)
+	if err != nil {
+		return res
+	}
+	found, bad, firstJob := false, false, ""
+	for _, j := range jobs {
+		if j.Key != key {
+			continue
+		}
+		found = true
+		if firstJob == "" {
+			firstJob = j.ID
+		}
+		if j.Conclusion != store.ConclSuccess && j.Conclusion != store.ConclSkipped {
+			bad = true
+			firstJob = j.ID
+		}
+	}
+	switch {
+	case !found:
+		res.State, res.Text = CheckFailed, fmt.Sprintf("No Job %s in Pipeline %s", key, stem)
+	case bad:
+		res.State, res.Text = CheckFailed, check+" failed"
+		res.Link = fmt.Sprintf("%s/jobs/%s", runLink, firstJob)
+	default:
+		res.State, res.Text = CheckSuccess, check+" passed"
+		res.Link = fmt.Sprintf("%s/jobs/%s", runLink, firstJob)
+	}
+	return res
+}
+
+// EvalChecks evaluates every required check, sorted by name.
+func (s *Service) EvalChecks(ctx context.Context, r *domain.Repo, sha string, checks []string) []CheckResult {
+	cs := append([]string(nil), checks...)
+	sort.Strings(cs)
+	out := make([]CheckResult, len(cs))
+	for i, c := range cs {
+		out[i] = s.EvalCheck(ctx, r, sha, c)
+	}
+	return out
+}
+
+// CheckRequirements turns the required checks into one merge-box row each; only success is met.
+func (s *Service) CheckRequirements(ctx context.Context, r *domain.Repo, sha string, checks []string) []Requirement {
+	var out []Requirement
+	for _, c := range s.EvalChecks(ctx, r, sha, checks) {
+		out = append(out, Requirement{Code: "protection.checks", Met: c.State == CheckSuccess, Text: c.Text, Link: c.Link})
+	}
+	return out
 }

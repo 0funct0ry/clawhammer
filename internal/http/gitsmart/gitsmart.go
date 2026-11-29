@@ -30,6 +30,10 @@ type Handler struct {
 	Engine  *gitengine.Engine
 	Protect *protect.Service
 	Log     *slog.Logger
+	// Jobs authenticates Runner clone tokens (read-only, one Repository); may be nil.
+	Jobs interface {
+		AuthenticateJobToken(secret string) (repoID string, ok bool)
+	}
 	// Ready reports whether first-run setup has completed; until then Git is 503.
 	Ready func(c *gin.Context) bool
 }
@@ -84,6 +88,26 @@ func (h *Handler) authorize(c *gin.Context, write bool) (*domain.Repo, *store.Us
 		}
 	} else if b := c.GetHeader("Authorization"); strings.HasPrefix(b, "Bearer ") {
 		secret = strings.TrimSpace(strings.TrimPrefix(b, "Bearer "))
+	}
+	if strings.HasPrefix(secret, "cwj_") {
+		repoID, ok := "", false
+		if h.Jobs != nil {
+			repoID, ok = h.Jobs.AuthenticateJobToken(secret)
+		}
+		if !ok {
+			h.challenge(c)
+			return nil, nil
+		}
+		r, _, err := h.Repos.ResolveMoved(c.Request.Context(), c.Param("owner"), name)
+		if err != nil || r.ID != repoID {
+			h.refuse(c, http.StatusNotFound, "repository not found")
+			return nil, nil
+		}
+		if write {
+			h.refuse(c, http.StatusForbidden, "a Job token is read-only")
+			return nil, nil
+		}
+		return r, nil
 	}
 	if secret != "" {
 		var err error

@@ -28,11 +28,34 @@ max_edit_bytes         = "1MiB"           # largest file the web editor opens or
 max_upload_bytes       = "50MiB"          # per file in an upload (never above git.max_object_size)
 max_upload_total_bytes = "100MiB"         # per upload request
 
+[http]
+max_sse = 200                             # concurrent Server-Sent Events streams (live logs)
+
+[runner.embedded]
+enabled     = true
+concurrency = 1                           # Jobs at a time
+executor    = "docker"                    # Docker or Podman (the shell executor arrives later)
+docker_host = ""                          # empty: $DOCKER_HOST, then the well-known sockets
+labels      = ["linux", "embedded"]       # plus the architecture reported by the daemon
+cpus        = 1                           # default limits per Job
+memory      = "768MiB"
+max_cpus    = 0                           # optional ceilings for Job `resources`
+max_memory  = ""
+
+[pipelines]
+default_image     = "alpine:3.20"
+job_timeout       = "60m"
+log_retention     = "30d"
+max_log_bytes     = "64MiB"
+max_file_bytes    = "256KiB"
+max_queued_runs   = 100                   # unfinished Runs per Repository; more are created cancelled
+max_refs_per_push = 3                     # refs of one push that start Runs
+
 [log]
 level  = "info"                           # debug | info | warn | error
 format = "text"                           # text | json
 ```
 
-The remaining sections of the reference (`[git]`, `[storage]`, `[runner.embedded]`, `[pipelines]`, `[agents]`, `[mcp]`, `[metrics]`) are accepted and validated now; each takes effect in the milestone that introduces its feature.
+The remaining sections of the reference (`[git]`, `[storage]`, `[agents]`, `[mcp]`, `[metrics]`) are accepted and validated now; each takes effect in the milestone that introduces its feature.
 
 Binding to a non-loopback address with `auth.registration = "open"`, or without an `https://` `server.url`, prints a warning at start.

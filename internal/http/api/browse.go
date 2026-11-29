@@ -172,6 +172,15 @@ func (d *Deps) browseRefs(c *gin.Context) {
 	}
 	switch c.Param("kind") {
 	case "branches":
+		shas := make([]string, len(br))
+		for i, b := range br {
+			shas[i] = b.SHA
+		}
+		if roll, err := d.Store.Q().StatusRollups(c.Request.Context(), v.Repo.ID, shas); err == nil {
+			for i := range br {
+				br[i].Status = roll[br[i].SHA]
+			}
+		}
 		respond(c, gin.H{"items": nz(br)})
 	case "tags":
 		respond(c, gin.H{"items": nz(tags)})

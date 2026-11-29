@@ -2,6 +2,7 @@ import { Avatar } from "./Avatar";
 import { Label } from "./Label";
 import { RowCheck } from "./RowCheck";
 import { StatusIcon } from "./StatusIcon";
+import { CommitStatusIcon } from "./pipeline/CommitStatusIcon";
 import { ago } from "../lib/browse";
 import type { Issue } from "../lib/issues";
 import { Link } from "../router/Link";
@@ -22,7 +23,7 @@ export function IssueRow({ issue, showRepo, selected, onSelect }: { issue: Issue
         <div><span className="t">{issue.title}</span> {issue.labels.map((l) => <Label key={l.id} name={l.name} color={l.color} />)}</div>
         <div className="m">{showRepo && <>{issue.owner}/{issue.repo} </>}#{issue.number} {issue.state === "open" ? "opened" : "closed"} {ago(issue.state === "open" ? issue.created_at : issue.closed_at ?? issue.updated_at)} by {issue.author.slug}{issue.milestone && <> · ◎ {issue.milestone.title}</>}{issue.locked && <> · 🔒</>}</div>
       </div>
-      <span className="end">{issue.assignees.map((a) => <Avatar key={a.id} who={a.slug} sm />)}<span>💬 {issue.comment_count}</span></span>
+      <span className="end">{issue.pull?.check_state && <CommitStatusIcon state={issue.pull.check_state} title={`Checks: ${issue.pull.check_state}`} />}{issue.assignees.map((a) => <Avatar key={a.id} who={a.slug} sm />)}<span>💬 {issue.comment_count}</span></span>
     </Link>
   );
 }

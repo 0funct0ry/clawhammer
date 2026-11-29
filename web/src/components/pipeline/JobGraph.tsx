@@ -10,9 +10,10 @@ const PAD = 12;
 /**
  * Job DAG as SVG: one column per longest `needs` depth, rows in declaration order, matrix Jobs as a single node with a ×N badge.
  * Clicking a Job opens `JobDetailPanel` beside the graph. When a `plan` is given (the event simulator), skipped and conditional
- * Jobs are styled and a Job that is not selected-by-plan stays faded.
+ * Jobs are styled and a Job that is not selected-by-plan stays faded. With `live` (a Run page) each node shows its rolled-up state colour and
+ * a status mix for matrix Jobs, and selecting a node reports its key through `onSelectKey` instead of opening the plan panel.
  */
-export function JobGraph({ graph, plan }: { graph: Graph; plan?: JobPlan[] }) {
+export function JobGraph({ graph, plan, live, onSelectKey }: { graph: Graph; plan?: JobPlan[]; live?: Record<string, { status: string; conclusion: string; mix: Record<string, number> }>; onSelectKey?: (key: string | null) => void }) {
   const [sel, setSel] = useState<string | null>(null);
   const cols = new Map<number, string[]>();
   for (const n of graph.nodes) cols.set(n.depth, [...(cols.get(n.depth) ?? []), n.key]);
@@ -43,11 +44,11 @@ export function JobGraph({ graph, plan }: { graph: Graph; plan?: JobPlan[] }) {
           {graph.nodes.map((n) => {
             const p = pos.get(n.key)!;
             const s = stateOf(n.key);
-            return <JobNode key={n.key} node={n} x={p.x} y={p.y} selected={sel === n.key} state={s.state} conditional={s.conditional} onSelect={(k) => setSel(sel === k ? null : k)} />;
+            return <JobNode key={n.key} node={n} x={p.x} y={p.y} selected={sel === n.key} state={s.state} conditional={s.conditional} live={live?.[n.key]} onSelect={(k) => { const next = sel === k ? null : k; setSel(next); onSelectKey?.(next); }} />;
           })}
         </svg>
       </div>
-      {node && <JobDetailPanel node={node} instances={plan?.filter((j) => j.key === node.key)} onClose={() => setSel(null)} />}
+      {node && !live && <JobDetailPanel node={node} instances={plan?.filter((j) => j.key === node.key)} onClose={() => setSel(null)} />}
     </div>
   );
 }

@@ -26,6 +26,7 @@ type Requirement struct {
 	Code string `json:"code"`
 	Met  bool   `json:"met"`
 	Text string `json:"text"`
+	Link string `json:"link,omitempty"`
 }
 
 // Status is the merge box document.
@@ -65,10 +66,10 @@ func (s *Service) Status(ctx context.Context, actor *store.UserRow, r *domain.Re
 	canWrite := actor != nil && s.Access.Can(ctx, actor, r, access.Write)
 	open := i.State == domain.IssueOpen && p.MergedAt == nil
 	st.Requirements = []Requirement{
-		{"pull.open", open, "Pull Request is open"},
-		{"pull.not_draft", !p.IsDraft, "Not a draft"},
-		{"pull.mergeable", p.Mergeable == domain.MergeClean, mergeText(p)},
-		{"pull.write_access", canWrite, "You have write access"},
+		{Code: "pull.open", Met: open, Text: "Pull Request is open"},
+		{Code: "pull.not_draft", Met: !p.IsDraft, Text: "Not a draft"},
+		{Code: "pull.mergeable", Met: p.Mergeable == domain.MergeClean, Text: mergeText(p)},
+		{Code: "pull.write_access", Met: canWrite, Text: "You have write access"},
 	}
 	if s.Protect != nil {
 		reqs, err := s.Protect.MergeRequirements(ctx, actorID(actor), r, i, p.HeadSHA)
@@ -76,7 +77,7 @@ func (s *Service) Status(ctx context.Context, actor *store.UserRow, r *domain.Re
 			return nil, err
 		}
 		for _, rq := range reqs {
-			st.Requirements = append(st.Requirements, Requirement{rq.Code, rq.Met, rq.Text})
+			st.Requirements = append(st.Requirements, Requirement{rq.Code, rq.Met, rq.Text, rq.Link})
 		}
 		if s.Protect.LinearOnly(ctx, r, p.BaseRef) {
 			st.Strategies = linearStrategies(st.Strategies)

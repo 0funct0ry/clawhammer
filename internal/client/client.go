@@ -75,3 +75,35 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 	}
 	return nil
 }
+
+// Stream opens a GET for non-JSON bodies (plain text, Server-Sent Events) without the client's
+// overall timeout. Extra headers are sent as given. A non-2xx answer is returned as an APIError.
+func (c *Client) Stream(ctx context.Context, path string, headers map[string]string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", c.Base+"/api/v1"+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	if c.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	hc := &http.Client{Transport: c.HTTP.Transport}
+	res, err := hc.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("cannot reach %s: %w", c.Base, err)
+	}
+	if res.StatusCode >= 300 {
+		defer res.Body.Close()
+		data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<16))
+		var p struct{ Rule, Detail, Title string }
+		_ = json.Unmarshal(data, &p)
+		msg := p.Detail
+		if msg == "" {
+			msg = res.Status
+		}
+		return nil, &APIError{Status: res.StatusCode, Rule: p.Rule, Message: msg}
+	}
+	return res, nil
+}

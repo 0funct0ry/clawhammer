@@ -1,0 +1,76 @@
+---
+title: "Checks and required checks"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Every Run reports one **commit status** per Pipeline and commit, with the context `clawhammer/<stem>` (the Pipeline file name without its extension). It is *pending* while the Run is queued or running, *success*, *failure* (a failed or timed-out Job) or *error* (cancelled), with a description such as `3 of 4 Jobs passed` or `1 Job failed`. The status shows as an icon in the commit history, the branch list, the commit page, the pull request header and list, and on every commit of a pull request.
+
+## Required checks
+
+A protection rule can list **required checks** written `<pipeline stem>/<job key>`. For the Pipeline below, `ci/test` and `ci/lint` are the two checks.
+
+<Tabs syncKey="pipeline-format">
+  <TabItem label="YAML">
+```yaml title=".clawhammer/pipelines/ci.yaml"
+version: 1
+on:
+  push: {}
+  pull_request: {}
+jobs:
+  lint:
+    steps:
+      - run: go vet ./...
+  test:
+    matrix:
+      go: ["1.22", "1.23"]
+    image: golang:${ matrix.go }
+    steps:
+      - run: go test ./...
+```
+  </TabItem>
+  <TabItem label="TOML">
+```toml title=".clawhammer/pipelines/ci.toml"
+version = 1
+
+[on.push]
+
+[on.pull_request]
+
+[jobs.lint]
+
+[[jobs.lint.steps]]
+run = "go vet ./..."
+
+[jobs.test]
+image = "golang:${ matrix.go }"
+
+[jobs.test.matrix]
+go = ["1.22", "1.23"]
+
+[[jobs.test.steps]]
+run = "go test ./..."
+```
+  </TabItem>
+</Tabs>
+
+For a pull request with head commit `H`, each required check is evaluated against the **latest Run** (by creation time) of that Pipeline on `H`, whatever started it:
+
+| Latest Run | Check |
+| --- | --- |
+| none, queued, running, or waiting for approval | pending |
+| every instance of the Job succeeded or was skipped | success |
+| any instance failed, timed out or was cancelled | failed |
+| the Job key does not exist in that Run | failed (`No Job test in Pipeline ci`) |
+
+A matrix Job passes only when **all** its instances pass. A skipped Job counts as success. Re-running turns a red check green because the new Run becomes the latest.
+
+The merge box lists one row per required check with a link to the Job, and merging is refused until all are *success*. This applies to every merge path: the web UI, the API, the CLI and auto-merge. A failed check does not stop the pull request from being updated, and direct pushes to protected branches are governed by the push rules, not by checks. Site administrators who bypass the rule bypass the checks too.
+
+## Merge when checks pass
+
+*Merge when checks pass* arms auto-merge on a pull request. Whenever a Run for the pull request's head commit completes, is approved or is cancelled, every armed pull request on that commit is re-evaluated and merged with the chosen strategy as soon as all merge requirements pass. One that cannot merge yet stays armed.
+
+## Checks tab
+
+The pull request's **Checks** tab lists the newest Run of each Pipeline on the head commit, its Jobs with duration, a *Required* badge on the Jobs that satisfy a required check, and the selected Job's log. A Run that waits for approval shows an *Approve and run* button.

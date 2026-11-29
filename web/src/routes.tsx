@@ -42,15 +42,16 @@ import { RepoCommit } from "./screens/RepoCommit";
 import { RepoCompare } from "./screens/RepoCompare";
 import { RepoCommits } from "./screens/RepoCommits";
 import { RepoSettings } from "./screens/RepoSettings";
-import { RunDetail } from "./screens/RunDetail";
 import { Register } from "./screens/Register";
-import { RunList } from "./screens/RunList";
 import { PipelinePage } from "./screens/PipelinePage";
 import { UserSettings } from "./screens/UserSettings";
 import { Setup } from "./screens/Setup";
 import { SignIn } from "./screens/SignIn";
 
 // Dev-only gallery: its own chunk, so the editors and every primitive stay out of the initial bundle.
+// Run screens (log viewer, graph, dialogs) load on first visit to keep the initial bundle under its budget (SPEC §19.6).
+const RunDetail = lazy(() => import("./screens/RunDetail").then((m) => ({ default: m.RunDetail })));
+const RunList = lazy(() => import("./screens/RunList").then((m) => ({ default: m.RunList })));
 const ComponentGallery = lazy(() => import("./gallery/ComponentGallery").then((m) => ({ default: m.ComponentGallery })));
 
 export interface Route { pattern: string; bare?: boolean; render: (p: Params) => ReactNode }
@@ -76,7 +77,7 @@ export const routes: Route[] = [
   { pattern: "/new/repo", render: () => <NewRepo /> },
   { pattern: "/new/org", render: () => <NewOrg /> },
   { pattern: "/new/migrate", render: () => <NewMigrate /> },
-  { pattern: "/runs", render: () => <RunList /> },
+  { pattern: "/runs", render: () => <Suspense fallback={null}><RunList /></Suspense> },
   { pattern: "/agents", render: () => <AgentsList /> },
   { pattern: "/leases", render: () => <Leases /> },
   { pattern: "/notifications", render: () => <Notifications /> },
@@ -111,10 +112,10 @@ export const routes: Route[] = [
   { pattern: "/:owner/:repo/pulls", render: (p) => <PullList {...o(p)} /> },
   { pattern: "/:owner/:repo/pulls/:n", render: (p) => <PullDetail {...o(p)} n={Number(p.n)} /> },
   { pattern: "/:owner/:repo/pulls/:n/:tab", render: (p) => <PullDetail {...o(p)} n={Number(p.n)} tab={p.tab} /> },
-  { pattern: "/:owner/:repo/runs", render: (p) => <RunList {...o(p)} /> },
+  { pattern: "/:owner/:repo/runs", render: (p) => <Suspense fallback={null}><RunList {...o(p)} /></Suspense> },
   { pattern: "/:owner/:repo/runs/pipelines/:stem", render: (p) => <PipelinePage {...o(p)} stem={decodeURIComponent(p.stem)} /> },
-  { pattern: "/:owner/:repo/runs/:n", render: (p) => <RunDetail {...o(p)} /> },
-  { pattern: "/:owner/:repo/runs/:n/jobs/:key", render: (p) => <RunDetail {...o(p)} job={p.key} /> },
+  { pattern: "/:owner/:repo/runs/:n", render: (p) => <Suspense fallback={null}><RunDetail {...o(p)} n={p.n} /></Suspense> },
+  { pattern: "/:owner/:repo/runs/:n/jobs/:jobId", render: (p) => <Suspense fallback={null}><RunDetail {...o(p)} n={p.n} job={p.jobId} /></Suspense> },
   { pattern: "/:owner/:repo/releases", render: (p) => <Releases {...o(p)} /> },
   { pattern: "/:owner/:repo/releases/new", render: (p) => <NewRelease {...o(p)} /> },
   { pattern: "/:owner/:repo/pipeline/edit", render: (p) => <PipelineEditor {...o(p)} /> },

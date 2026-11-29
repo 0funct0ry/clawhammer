@@ -1,5 +1,5 @@
 import { Icon } from "../icons/Icon";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { CopyField } from "../components/CopyField";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
@@ -21,7 +21,8 @@ import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
 import { NotFound } from "./NotFound";
 import { PrTrajectory } from "./PrTrajectory";
-import { PullChecks } from "./PullChecks";
+const PullChecks = lazy(() => import("./PullChecks").then((m) => ({ default: m.PullChecks })));
+import { CommitStatusIcon } from "../components/pipeline/CommitStatusIcon";
 import { PullCommits } from "./PullCommits";
 import { useKey } from "../lib/useKey";
 import { PullConversation } from "./PullConversation";
@@ -96,14 +97,14 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
           <Button variant="outline" onClick={() => setEditTitle(null)}>Cancel</Button></div>
       )}
       <div className="row" style={{ margin: "8px 0 0", flexWrap: "wrap" }}>
-        <PullStateChip issue={i} />{!p?.merged_at && i.state === "open" && <ReviewStateChip state={reviews.data?.decision ?? p?.review_decision ?? ""} />}<Who k={i.author.slug} />
+        <PullStateChip issue={i} />{p?.check_state && <CommitStatusIcon state={p.check_state} title={`Checks: ${p.check_state}`} />}{!p?.merged_at && i.state === "open" && <ReviewStateChip state={reviews.data?.decision ?? p?.review_decision ?? ""} />}<Who k={i.author.slug} />
         {p && <span className="hint">wants to merge {cmp.data?.commits.length ?? 0} commit{cmp.data?.commits.length === 1 ? "" : "s"} into <code>{p.base_ref}</code> from <code>{p.head_ref}</code>
           <button type="button" className="linklike ml-1" aria-label="Copy head branch name" onClick={() => { void navigator.clipboard?.writeText(p.head_ref); toast("Copied"); }}>⧉</button>, opened {ago(i.created_at)}</span>}
       </div>
       <Tabs items={tabs} active={tab} extra={cmp.data && <><span className="text-success">+{cmp.data.files.reduce((n, f) => n + f.added, 0)}</span><span className="text-destructive">−{cmp.data.files.reduce((n, f) => n + f.deleted, 0)}</span></>} />
       {tab === "conversation" && <PullConversation owner={owner} repo={repo} doc={i} status={status.data} user={user} overview={reviews.data} onChange={refresh} />}
       {tab === "commits" && <PullCommits owner={owner} repo={repo} commits={cmp.data?.commits ?? []} />}
-      {tab === "checks" && <PullChecks />}
+      {tab === "checks" && <Suspense fallback={<p className="sub" role="status">Loading…</p>}><PullChecks owner={owner} repo={repo} number={i.number} /></Suspense>}
       {tab === "files" && (cmp.data ? <PullFiles url={url} compare={cmp.data} owner={owner} repo={repo} overview={reviews.data} user={user} authorSlug={i.author.slug}
         canWrite={status.data?.requirements.some((r) => r.code === "pull.write_access" && r.met)} onChange={refresh} /> : <p className="sub" role="status">Loading…</p>)}
       {tab === "trajectory" && <PrTrajectory />}

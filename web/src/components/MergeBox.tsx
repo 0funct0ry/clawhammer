@@ -5,6 +5,7 @@ import { Button } from "./ui/Button";
 import { Checkbox } from "./ui/Checkbox";
 import { DropdownMenu } from "./ui/DropdownMenu";
 import { toast } from "./toastBus";
+import { Link } from "../router/Link";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
 import type { Issue } from "../lib/issues";
@@ -57,7 +58,7 @@ export function MergeBox({ base, issue, status, signedIn, onMerged, onReady, own
   const url = `${window.location.origin}/${owner ?? "owner"}/${repo ?? "repo"}.git`;
   return (
     <div className="merge">
-      {status.requirements.map((r) => <div className="rq" key={r.code}><StatusIcon s={r.met ? "ok" : r.code === "pull.mergeable" && status.mergeable === "unknown" ? "run" : "err"} /><span>{r.text}</span></div>)}
+      {status.requirements.map((r) => <div className="rq" key={`${r.code}:${r.text}`}><StatusIcon s={r.met ? "ok" : r.code === "pull.mergeable" && status.mergeable === "unknown" ? "run" : "err"} />{r.link ? <Link to={r.link}>{r.text}</Link> : <span>{r.text}</span>}</div>)}
       {status.behind > 0 && <div className="rq"><StatusIcon s="warn" /><span>The base branch has {status.behind} newer commit{status.behind === 1 ? "" : "s"}.</span></div>}
       {status.conflicts.length > 0 && (
         <ul className="hint" aria-label="Conflicting files" style={{ margin: "6px 0 6px 24px" }}>

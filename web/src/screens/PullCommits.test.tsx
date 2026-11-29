@@ -13,3 +13,9 @@ it("shows an empty state", () => {
   render(<Router><PullCommits owner="bob" repo="atlas-api" commits={[]} /></Router>);
   expect(screen.getByText("No commits.")).toBeInTheDocument();
 });
+
+it("shows each commit's check status", () => {
+  const commits = [{ ...compareDoc.commits[0], status: "success" }] as never;
+  render(<Router><PullCommits owner="bob" repo="atlas-api" commits={commits} /></Router>);
+  expect(screen.getByTitle("Checks passed")).toBeInTheDocument();
+});

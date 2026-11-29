@@ -2,7 +2,7 @@
 import type { Issue, IssueDoc, PullConflict } from "./issues";
 
 /** The merge box document from GET /pulls/{n}/status. */
-export interface PullRequirement { code: string; met: boolean; text: string }
+export interface PullRequirement { code: string; met: boolean; text: string; link?: string }
 export interface PullStatus {
   mergeable: "clean" | "conflict" | "unknown"; reason?: string; conflicts: PullConflict[]; strategies: string[];
   can_merge: boolean; requirements: PullRequirement[]; settings: { merge_strategies: string[]; delete_branch_on_merge: boolean }; behind: number;

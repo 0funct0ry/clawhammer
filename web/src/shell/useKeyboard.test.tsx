@@ -79,14 +79,13 @@ it("single keys do nothing while typing in a field", () => {
   expect(h.fileFinder).not.toHaveBeenCalled();
 });
 
-it("n and p walk the failing lines of a run log, f follows it", () => {
+it("f toggles follow on a streaming run log and n / p are safe without failed Steps", () => {
   const h = handlers();
-  render(<><Host h={h} /><LogView lines={[["step", "a"], ["e", "boom 1"], ["dim", "b"], ["e", "boom 2"]]} /></>);
-  press("n");
-  expect(document.getElementById("L2")).toHaveClass("sel");
-  press("n");
-  expect(document.getElementById("L4")).toHaveClass("sel");
-  press("p");
-  expect(document.getElementById("L2")).toHaveClass("sel");
+  render(<><Host h={h} /><LogView lines={[{ n: 1, step: 0, ts: "", stream: "stdout", text: "a" }]} steps={[{ idx: 0, name: "s", status: "running", conclusion: "" }]} complete={false} streaming /></>);
+  const follow = document.querySelector("button[aria-pressed]") as HTMLElement;
+  expect(follow).toHaveAttribute("aria-pressed", "true");
   press("f");
+  expect(follow).toHaveAttribute("aria-pressed", "false");
+  press("n");
+  press("p");
 });

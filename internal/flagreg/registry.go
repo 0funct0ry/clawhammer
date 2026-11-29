@@ -38,6 +38,7 @@ var rows = []Row{
 	{"email", "E", "Email address", "admin bootstrap, admin user create"},
 	{"event", "e", "Simulated event", "pipeline dryrun"},
 	{"exec", "x", "Execute the plan locally", "pipeline dryrun"},
+	{"failed", "Z", "Re-run only the failed Jobs", "run rerun"},
 	{"file", "F", "Read from a file", "secret set, agent policy set, plan submit +1"},
 	{"fill", "F", "Fill title and body from commits", "pr create"},
 	{"follow", "f", "Follow live output", "run logs"},

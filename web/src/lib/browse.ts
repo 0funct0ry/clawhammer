@@ -22,7 +22,7 @@ export interface Hunk { old_start: number; old_lines: number; new_start: number;
 export interface FileDoc { path: string; old_path?: string; status: "A" | "M" | "D" | "R"; binary?: boolean; added: number; deleted: number; lazy?: boolean; hunks?: Hunk[] }
 export interface CommitDetailDoc extends CommitDoc { files: FileDoc[] }
 export interface CompareDoc { base: string; head: string; base_sha: string; head_sha: string; merge_base?: string; ahead: number; behind: number; commits: CommitDoc[]; files: FileDoc[]; mergeable?: "clean" | "conflicts" | "unknown"; contributors?: string[] }
-export interface RefDoc { name: string; kind: "branch" | "tag"; sha: string; default?: boolean; commit?: CommitRef; ahead: number; behind: number; protected?: boolean }
+export interface RefDoc { name: string; kind: "branch" | "tag"; sha: string; default?: boolean; commit?: CommitRef; ahead: number; behind: number; protected?: boolean; status?: string }
 export interface BlameGroup { sha: string; subject: string; author: string; when: string; start: number; lines: string[] }
 export interface BlameDoc { ref: string; sha: string; path: string; groups: BlameGroup[] }
 

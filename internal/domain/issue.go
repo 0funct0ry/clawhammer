@@ -156,13 +156,15 @@ type PullConflict struct {
 
 // PullRequest is the pull-request half of an Issue row of kind "pr".
 type PullRequest struct {
-	HeadRepoID        string         `json:"head_repo_id"`
-	HeadRef           string         `json:"head_ref"`
-	HeadSHA           string         `json:"head_sha"`
-	BaseRef           string         `json:"base_ref"`
-	BaseSHA           string         `json:"base_sha"`
-	MergeBase         string         `json:"merge_base"`
-	IsDraft           bool           `json:"is_draft"`
+	HeadRepoID string `json:"head_repo_id"`
+	HeadRef    string `json:"head_ref"`
+	HeadSHA    string `json:"head_sha"`
+	BaseRef    string `json:"base_ref"`
+	BaseSHA    string `json:"base_sha"`
+	MergeBase  string `json:"merge_base"`
+	IsDraft    bool   `json:"is_draft"`
+	// CheckState is the rolled-up commit status of the head (success, failure, pending); empty without checks.
+	CheckState        string         `json:"check_state,omitempty"`
 	MergedAt          *time.Time     `json:"merged_at"`
 	MergedBy          *Person        `json:"merged_by"`
 	MergeSHA          string         `json:"merge_sha"`

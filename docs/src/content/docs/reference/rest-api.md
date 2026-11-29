@@ -57,3 +57,20 @@ Anonymous requests see only public Repositories; `@me` matches nothing when sign
 | `GET /repos/{o}/{r}/commits/{sha}/statuses` | The latest status per context and a rolled-up `state`. Pipeline validation writes `clawhammer/pipelines` (failure) when a pushed commit has invalid Pipelines. |
 
 Commit list and commit detail documents carry the rolled-up `status` (`success`, `pending` or `failure`; absent when there is none).
+
+## Runs
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /repos/{o}/{r}/runs` | Runs of a Repository, newest first. Filters `pipeline`, `status` (`queued`, `running`), `conclusion`, `trigger`, `actor`, `pr`, `ref`; `limit` (default 30, at most 300) and `before` (a Run number). Also returns `runner_notice` (set while no container runtime is reachable) and `can_write`. 404 `feature.disabled` when Pipelines are off. |
+| `GET /runs` | The same across every Repository you can read; signed-in only; `before` is a Run id. |
+| `GET /repos/{o}/{r}/runs/{n}` | One Run with its Jobs and Steps, the frozen Pipeline `source`, `queued_reason` and, for Jobs queued over 30 seconds with no suitable Runner, a `hint`. |
+| `POST /repos/{o}/{r}/pipelines/{stem}/runs` | Starts a Pipeline manually: `{ref, inputs}`; needs write. 422 `pipeline.not_manual`, `pipeline.invalid`, `ref.not_found`, `input.required`, `input.unknown`, `trigger.input.invalid`; 409 `repo.archived`. |
+| `POST /repos/{o}/{r}/runs/{n}/cancel`, `…/rerun` (`{failed_only}`), `…/approve` | Needs write. Cancelling or re-running at the wrong time is a 409. |
+| `GET /jobs/{id}` | A Job with its Steps, attempt, log counters and `logs_expired`. |
+| `GET /jobs/{id}/logs` | JSON page (`after`, `limit`, `attempt`) or, with `follow=1`, a Server-Sent Events stream (`Last-Event-ID` resumes). |
+| `GET /jobs/{id}/logs.txt` | Plain text; `ansi=1` keeps colours. |
+| `GET /repos/{o}/{r}/pulls/{n}/checks` | The newest Run of each Pipeline on the head commit plus the state of every required check. |
+| `GET /runners` | Site administrators: the registered Runners and their status. |
+
+Pull request documents carry `pull.check_state` (the rolled-up status of the head commit), commit documents in a pull request and branch rows carry `status`, and merge box requirements may carry a `link` to the Job.

@@ -19,6 +19,7 @@ import (
 // Config is the SPEC §4.2 reference configuration.
 type Config struct {
 	Server    Server    `mapstructure:"server"`
+	HTTP      HTTP      `mapstructure:"http"`
 	SSH       SSH       `mapstructure:"ssh"`
 	Git       Git       `mapstructure:"git"`
 	Repo      Repo      `mapstructure:"repo"`
@@ -47,6 +48,12 @@ type Server struct {
 	TrustedProxies []string `mapstructure:"trusted_proxies"`
 	TLSCert        string   `mapstructure:"tls_cert"`
 	TLSKey         string   `mapstructure:"tls_key"`
+}
+
+// HTTP holds HTTP behaviour limits.
+type HTTP struct {
+	// MaxSSE caps concurrent Server-Sent Events connections.
+	MaxSSE int `mapstructure:"max_sse"`
 }
 
 // SSH holds the built-in SSH server settings (used from M4).
@@ -129,6 +136,11 @@ type EmbeddedRunner struct {
 	DockerHost  string   `mapstructure:"docker_host"`
 	AllowShell  bool     `mapstructure:"allow_shell"`
 	Labels      []string `mapstructure:"labels"`
+	// CPUs and Memory are the default per-Job limits; MaxCPUs and MaxMemory (optional) clamp what a Job may request.
+	CPUs      float64 `mapstructure:"cpus"`
+	Memory    string  `mapstructure:"memory"`
+	MaxCPUs   float64 `mapstructure:"max_cpus"`
+	MaxMemory string  `mapstructure:"max_memory"`
 }
 
 // Pipelines holds Pipeline defaults (used from M12).
@@ -140,6 +152,9 @@ type Pipelines struct {
 	MaxLogBytes       string `mapstructure:"max_log_bytes"`
 	// MaxFileBytes is the size limit of one Pipeline file.
 	MaxFileBytes string `mapstructure:"max_file_bytes"`
+	// MaxQueuedRuns caps non-completed Runs per Repository; MaxRefsPerPush caps refs that trigger Runs per push.
+	MaxQueuedRuns  int `mapstructure:"max_queued_runs"`
+	MaxRefsPerPush int `mapstructure:"max_refs_per_push"`
 }
 
 // Agents holds the agent feature switch and defaults (used from M20).
@@ -184,6 +199,7 @@ var flagKeys = map[string]string{
 
 // defaults is the full reference key set with its default values.
 var defaults = map[string]any{
+	"http.max_sse":                 200,
 	"server.url":                   "http://localhost:7420",
 	"server.listen":                "127.0.0.1:7420",
 	"server.data_dir":              "~/.local/share/clawhammer",
@@ -223,12 +239,18 @@ var defaults = map[string]any{
 	"runner.embedded.docker_host":  "",
 	"runner.embedded.allow_shell":  false,
 	"runner.embedded.labels":       []string{"linux", "embedded"},
+	"runner.embedded.cpus":         1.0,
+	"runner.embedded.memory":       "768MiB",
+	"runner.embedded.max_cpus":     0.0,
+	"runner.embedded.max_memory":   "",
 	"pipelines.default_image":      "alpine:3.20",
 	"pipelines.job_timeout":        "60m",
 	"pipelines.log_retention":      "30d",
 	"pipelines.artifact_retention": "14d",
 	"pipelines.max_log_bytes":      "64MiB",
 	"pipelines.max_file_bytes":     "256KiB",
+	"pipelines.max_queued_runs":    100,
+	"pipelines.max_refs_per_push":  3,
 	"agents.enabled":               false,
 	"agents.default_tier":          "suggest",
 	"agents.default_lease_ttl":     "30m",
@@ -420,11 +442,19 @@ func (c *Config) validate() error {
 	for name, val := range map[string]string{
 		"git.max_push_size": c.Git.MaxPushSize, "git.max_object_size": c.Git.MaxObjectSize,
 		"web.max_edit_bytes": c.Web.MaxEditBytes, "web.max_upload_bytes": c.Web.MaxUploadBytes, "web.max_upload_total_bytes": c.Web.MaxUploadTotalBytes,
-		"pipelines.max_log_bytes": c.Pipelines.MaxLogBytes, "pipelines.max_file_bytes": c.Pipelines.MaxFileBytes, "agents.trajectory_max_bytes": c.Agents.TrajectoryMaxBytes,
+		"runner.embedded.memory": c.Runner.Embedded.Memory, "pipelines.max_log_bytes": c.Pipelines.MaxLogBytes, "pipelines.max_file_bytes": c.Pipelines.MaxFileBytes, "agents.trajectory_max_bytes": c.Agents.TrajectoryMaxBytes,
 	} {
 		if _, err := ParseSize(val); err != nil {
 			return fmt.Errorf("invalid size for %s: %w", name, err)
 		}
+	}
+	if c.Runner.Embedded.MaxMemory != "" {
+		if _, err := ParseSize(c.Runner.Embedded.MaxMemory); err != nil {
+			return fmt.Errorf("invalid size for runner.embedded.max_memory: %w", err)
+		}
+	}
+	if c.Runner.Embedded.CPUs < 0 || c.Runner.Embedded.MaxCPUs < 0 {
+		return fmt.Errorf("runner.embedded.cpus and max_cpus must not be negative")
 	}
 	return nil
 }

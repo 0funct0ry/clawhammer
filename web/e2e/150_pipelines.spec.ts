@@ -18,7 +18,7 @@ jobs:
     steps:
       - run: go vet ./...
   test:
-    name: test (go ${ matrix.go })
+    name: test (go \${ matrix.go })
     needs: [lint]
     matrix:
       go: ["1.22", "1.23"]

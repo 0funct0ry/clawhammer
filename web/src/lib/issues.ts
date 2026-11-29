@@ -8,7 +8,7 @@ export interface Reaction { emoji: string; count: number; mine: boolean }
 export interface PullConflict { path: string; kind: string; base?: string; ours?: string; theirs?: string }
 /** The pull-request half of an Issue of kind "pr" (SPEC §5.2). */
 export interface PullInfo {
-  head_repo_id: string; head_ref: string; head_sha: string; base_ref: string; base_sha: string; merge_base: string; is_draft: boolean;
+  head_repo_id: string; head_ref: string; head_sha: string; base_ref: string; base_sha: string; merge_base: string; is_draft: boolean; check_state?: string;
   merged_at: string | null; merged_by: Person | null; merge_sha: string; merge_strategy: string; auto_merge?: boolean; auto_merge_strategy?: string;
   mergeable: "clean" | "conflict" | "unknown"; mergeable_reason?: string; conflicts: PullConflict[];
   /** Code review outcome: changes_requested, approved, review_requested or "". */

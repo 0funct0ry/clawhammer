@@ -5,8 +5,11 @@ package api
 import (
 	"context"
 	"errors"
+	"github.com/0funct0ry/clawhammer/internal/http/sse"
+	"github.com/0funct0ry/clawhammer/internal/logs"
 	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
+	runsvc "github.com/0funct0ry/clawhammer/internal/service/run"
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"log/slog"
 	"net/http"
@@ -41,20 +44,25 @@ type Deps struct {
 	Principal       *principal.Service
 	Repos           *repo.Service
 	Pipelines       *pipelinesvc.Service
-	Orgs            *org.Service
-	Issues          *issue.Service
-	Explore         *explore.Service
-	Pulls           *pull.Service
-	Reviews         *review.Service
-	Protect         *protect.Service
-	Branches        *branch.Service
-	Activity        *activity.Service
-	Sigs            *signature.Service
-	Browse          *browse.Service
-	WebEdit         *webedit.Service
-	Tokens          *token.Service
-	SSHKeys         *sshkey.Service
-	Maintenance     *maintenance.Service
+	Runs            *runsvc.Service
+	// Backend is the in-process Runner protocol server (set when the embedded Runner is built).
+	Backend     *runsvc.Backend
+	Logs        *logs.Hub
+	SSE         *sse.Limiter
+	Orgs        *org.Service
+	Issues      *issue.Service
+	Explore     *explore.Service
+	Pulls       *pull.Service
+	Reviews     *review.Service
+	Protect     *protect.Service
+	Branches    *branch.Service
+	Activity    *activity.Service
+	Sigs        *signature.Service
+	Browse      *browse.Service
+	WebEdit     *webedit.Service
+	Tokens      *token.Service
+	SSHKeys     *sshkey.Service
+	Maintenance *maintenance.Service
 	// Config is the effective configuration with secrets removed, shown read-only in site administration.
 	Config any
 	// SSH describes the built-in SSH server; nil when it is disabled.
@@ -173,6 +181,11 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/commits/:sha", d.browseCommit)
 	rb.GET("/commits/:sha/statuses", d.commitStatuses)
 	rb.GET("/pipelines", d.listPipelines)
+	rb.GET("/runs", d.listRuns)
+	rb.GET("/runs/:n", d.getRun)
+	g.GET("/jobs/:id", d.optionalAuth(), d.getJob)
+	g.GET("/jobs/:id/logs", d.optionalAuth(), d.jobLogs)
+	g.GET("/jobs/:id/logs.txt", d.optionalAuth(), d.jobLogsTxt)
 	rb.GET("/pipelines/:stem", d.getPipeline)
 	rb.GET("/compare/*range", d.browseCompare)
 	rb.GET("/refs/:kind", d.browseRefs)
@@ -190,6 +203,7 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/features", d.getFeatures)
 	rb.GET("/pulls/:n", d.getPull)
 	rb.GET("/pulls/:n/status", d.pullStatus)
+	rb.GET("/pulls/:n/checks", d.pullChecks)
 	rb.GET("/pulls/:n/compare", d.pullCompare)
 	rb.GET("/pulls/:n/reviews", d.getReviews)
 	rb.GET("/labels", d.listLabels)
@@ -207,6 +221,10 @@ func Register(r gin.IRouter, d *Deps) {
 	a.POST("/auth/sign-out", d.signOut)
 	a.POST("/pipelines/validate", d.validatePipelines)
 	a.POST("/repos/:owner/:name/pipelines/:stem/plan", d.planPipeline)
+	a.POST("/repos/:owner/:name/pipelines/:stem/runs", d.dispatchRun)
+	a.POST("/repos/:owner/:name/runs/:n/cancel", d.cancelRun)
+	a.POST("/repos/:owner/:name/runs/:n/rerun", d.rerunRun)
+	a.POST("/repos/:owner/:name/runs/:n/approve", d.approveRun)
 	a.GET("/user", d.currentUser)
 	a.GET("/feed", d.feed)
 	a.PATCH("/user", d.updateUser)
@@ -340,6 +358,8 @@ func Register(r gin.IRouter, d *Deps) {
 	a.POST("/repos/:owner/:name/deploy_keys", d.addDeployKey)
 	a.DELETE("/repos/:owner/:name/deploy_keys/:id", d.removeDeployKey)
 
+	a.GET("/runners", d.requireAdmin(), d.listRunners)
+	a.GET("/runs", d.listAllRuns)
 	adm := a.Group("/admin", d.requireAdmin())
 	adm.GET("/invites", d.listInvites)
 	adm.POST("/invites", d.createInvite)

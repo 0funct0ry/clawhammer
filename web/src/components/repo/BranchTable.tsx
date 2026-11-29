@@ -1,3 +1,4 @@
+import { CommitStatusIcon } from "../pipeline/CommitStatusIcon";
 import { Icon } from "../../icons/Icon";
 import { ago, short, type RefDoc } from "../../lib/browse";
 import { Link } from "../../router/Link";
@@ -24,7 +25,7 @@ export function BranchTable({ base, def, rows, canWrite, onRename, onDelete }: {
     <Table caption="Branches" rows={rows} rowKey={(r) => r.name} empty="No branches match."
       columns={[
         { key: "n", header: "Branch", render: (r) => <span className="flex flex-wrap items-center gap-1.5"><Icon name="branch" size={14} /><Link to={`${base}/tree/${r.name}`} className="font-mono">{r.name}</Link>{r.default && <Badge variant="default">default</Badge>}{r.protected && <Badge variant="warning">protected</Badge>}</span> },
-        { key: "u", header: "Updated", render: (r) => r.commit ? <span className="text-muted-foreground">{r.commit.author} · {ago(r.commit.when)} · <Link to={`${base}/commit/${r.sha}`} className="font-mono">{short(r.sha)}</Link></span> : "" },
+        { key: "u", header: "Updated", render: (r) => r.commit ? <span className="text-muted-foreground">{r.commit.author} · {ago(r.commit.when)} · <Link to={`${base}/commit/${r.sha}`} className="font-mono">{short(r.sha)}</Link> <CommitStatusIcon state={r.status} to={`${base}/commit/${r.sha}`} /></span> : "" },
         { key: "b", header: `Behind | Ahead of ${def}`, render: (r) => r.default ? "" : <Bars behind={r.behind} ahead={r.ahead} /> },
         { key: "p", header: "", render: (r) => r.default ? "" : <Link to={`${base}/compare/${def}...${r.name}`} className="text-[13px]">{r.ahead > 0 ? "New Pull Request" : "Compare"}</Link> },
         { key: "m", header: <span className="sr-only">Actions</span>, className: "w-10 text-right", render: (r) => !canWrite || r.default ? "" : (

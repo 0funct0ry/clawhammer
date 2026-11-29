@@ -2,6 +2,9 @@
 package app
 
 import (
+	"github.com/0funct0ry/clawhammer/internal/domain"
+	"github.com/0funct0ry/clawhammer/internal/runner/agent"
+	"net"
 	"net/url"
 
 	"context"
@@ -20,11 +23,15 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/0funct0ry/clawhammer/internal/blob"
 	"github.com/0funct0ry/clawhammer/internal/config"
 	"github.com/0funct0ry/clawhammer/internal/gitengine"
 	"github.com/0funct0ry/clawhammer/internal/http/api"
 	"github.com/0funct0ry/clawhammer/internal/http/gitsmart"
+	"github.com/0funct0ry/clawhammer/internal/http/sse"
 	"github.com/0funct0ry/clawhammer/internal/http/web"
+	"github.com/0funct0ry/clawhammer/internal/logs"
+	"github.com/0funct0ry/clawhammer/internal/pipeline/model"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/activity"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
@@ -40,6 +47,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/pull"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/service/review"
+	runsvc "github.com/0funct0ry/clawhammer/internal/service/run"
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
@@ -74,9 +82,26 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		pipelines.MaxFileBytes = int(n)
 	}
 	repos.Pipelines = pipelines
+	runs := runsvc.New(st)
+	hub := logs.NewHub(st, blob.NewLocal(filepath.Join(cfg.Server.DataDir, "blobs")))
+	if n, err := config.ParseSize(cfg.Pipelines.MaxLogBytes); err == nil && n > 0 {
+		hub.MaxBytes = n
+	}
+	runs.Logs = hub
+	runs.ServerURL = cfg.Server.URL
+	runs.OnRunChanged = func(ctx context.Context, r *store.Run) {
+		if r.Status == store.RunCompleted {
+			go pulls.AutoMergeFor(context.WithoutCancel(ctx), r.SHA)
+		}
+	}
+	trig := &runsvc.Trigger{Runs: runs, Pipelines: pipelines, Engine: eng, Access: repos.Access, ServerURL: cfg.Server.URL, MaxRefsPerPush: cfg.Pipelines.MaxRefsPerPush, Lag: time.Second}
+	runs.Triggers = trig
+	if cfg.Pipelines.MaxQueuedRuns > 0 {
+		runs.MaxQueued = cfg.Pipelines.MaxQueuedRuns
+	}
 	return &api.Deps{
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Pipelines: pipelines, Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
+		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -92,7 +117,7 @@ func NewRouter(deps *api.Deps, trustedProxies []string, ui fs.FS) *gin.Engine {
 	_ = r.SetTrustedProxies(trustedProxies) // nil: trust no proxy header
 	r.Use(gin.Recovery(), web.SecurityHeaders())
 	api.Register(r, deps)
-	(&gitsmart.Handler{Repos: deps.Repos, Tokens: deps.Tokens, Engine: deps.Repos.Engine, Protect: deps.Protect, Log: deps.Log,
+	(&gitsmart.Handler{Repos: deps.Repos, Tokens: deps.Tokens, Engine: deps.Repos.Engine, Protect: deps.Protect, Log: deps.Log, Jobs: deps.Runs,
 		Ready: func(c *gin.Context) bool { ok, _ := deps.Principal.SetupComplete(c.Request.Context()); return ok }}).Register(r)
 	web.Register(r, ui)
 	return r
@@ -164,8 +189,16 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 	if err != nil {
 		return err
 	}
+	runner := newRunner(ctx, cfg, info, st, deps, log)
+	defer func() { stop(); runner.Wait() }() // running Jobs are returned to the queue before the store closes
 	go sweepSessions(ctx, st)
 	deps.Pipelines.Start(ctx)
+	_ = deps.Runs.Reconcile(ctx)
+	deps.Runs.Start(ctx)
+	deps.Runs.Triggers.Start(ctx)
+	go deps.Logs.Run(ctx)
+	runner.Start(ctx)
+	go sweepLogs(ctx, deps.Logs, cfg.Pipelines.LogRetention)
 	go func() {
 		if n, err := deps.Pipelines.Backfill(ctx); err != nil {
 			log.Warn("pipeline backfill stopped", "err", err)
@@ -276,4 +309,54 @@ func newWebEdit(cfg *config.Config, r *repo.Service, p *protect.Service) *webedi
 		w.MaxUploadBytes = max
 	}
 	return w
+}
+
+// sweepLogs deletes log segments past pipelines.log_retention once a day.
+func sweepLogs(ctx context.Context, h *logs.Hub, retention string) {
+	d, err := model.ParseDuration(retention)
+	if err != nil {
+		return
+	}
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			_, _ = h.Sweep(ctx, time.Now().Add(-d.D))
+		}
+	}
+}
+
+// newRunner builds the embedded Runner around the in-process Runner protocol. Nothing contacts the
+// container runtime until Start, and its absence is never fatal.
+func newRunner(ctx context.Context, cfg *config.Config, info BuildInfo, st *store.Store, deps *api.Deps, log *slog.Logger) *agent.Agent {
+	q := st.Q()
+	id, ok, _ := q.GetSetting(ctx, "instance_id")
+	if !ok || id == "" {
+		id = domain.NewID()
+		_ = q.SetSetting(ctx, "instance_id", id)
+	}
+	mem, _ := config.ParseSize(cfg.Runner.Embedded.Memory)
+	maxMem, _ := config.ParseSize(cfg.Runner.Embedded.MaxMemory)
+	be := &runsvc.Backend{Service: deps.Runs, CloneBase: loopbackURL(cfg.Server.Listen), ServerURL: cfg.Server.URL}
+	deps.Backend = be
+	e := cfg.Runner.Embedded
+	return &agent.Agent{Server: be, Store: st, Log: log, Cfg: agent.Config{Enabled: e.Enabled, Concurrency: e.Concurrency, Executor: e.Executor, DockerHost: e.DockerHost,
+		AllowShell: e.AllowShell, Labels: e.Labels, Version: info.Version, DataDir: cfg.Server.DataDir, ServerURL: cfg.Server.URL, CloneBase: be.CloneBase,
+		InstanceID: id, CPUs: e.CPUs, Memory: mem, MaxCPUs: e.MaxCPUs, MaxMemory: maxMem}}
+}
+
+// loopbackURL turns the listen address into a URL the server can reach itself on, whatever
+// proxy or public name sits in front of it.
+func loopbackURL(listen string) string {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return "http://" + listen
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" || host == "[::]" {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port)
 }

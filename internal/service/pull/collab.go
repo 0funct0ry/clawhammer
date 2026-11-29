@@ -84,3 +84,27 @@ func (s *Service) Viewed(ctx context.Context, actor *store.UserRow, r *domain.Re
 	}
 	return q.PullViewed(ctx, i.ID, actor.ID, i.Pull.HeadSHA)
 }
+
+// AutoMergeFor merges every armed, open Pull Request whose head is sha once its merge
+// requirements pass (called when a Run completes, is approved or is cancelled). A Pull Request
+// that cannot merge yet stays armed.
+func (s *Service) AutoMergeFor(ctx context.Context, sha string) {
+	q := s.Store.Q()
+	cands, err := q.AutoMergeCandidates(ctx, sha)
+	if err != nil {
+		return
+	}
+	for _, c := range cands {
+		r, err := q.RepoByID(ctx, c.RepoID)
+		if err != nil {
+			continue
+		}
+		u, err := q.UserByID(ctx, c.ByID)
+		if err != nil || u.DisabledAt != nil {
+			continue
+		}
+		if _, err := s.Merge(ctx, u, r, c.Number, MergeInput{Strategy: c.Strategy}); err != nil {
+			s.logErr("auto-merge not performed", "repo", r.ID, "pull", c.Number, "err", err)
+		}
+	}
+}

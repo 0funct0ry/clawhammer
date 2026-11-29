@@ -21,3 +21,9 @@ it("selects through its checkbox without navigating", async () => {
   expect(onSelect).toHaveBeenCalledWith(true);
   expect(screen.getByRole("link").textContent).toContain("◎ v1");
 });
+
+it("shows the rolled-up check state of a Pull Request", () => {
+  const pr = issue(8, { kind: "pr", pull: { check_state: "failure" } as never });
+  render(<Router><IssueRow issue={pr} /></Router>);
+  expect(screen.getByTitle("Checks: failure")).toBeInTheDocument();
+});

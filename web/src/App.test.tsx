@@ -9,7 +9,7 @@ const b = "/acme/demo";
 // [path, text the screen shows with no data behind it: a real empty state or a static layout]
 const pages: [string, string][] = [
   ["/", "Activity"], ["/setup", "Set up clawhammer"], ["/sign-in", "Sign in"],
-  ["/issues", "Assigned to you"], ["/pulls", "Review requested"], ["/milestones", "Milestones"], ["/explore/repos", "Explore"], ["/explore/users", "Explore"], ["/new/repo", "Create a new Repository"], ["/new/org", "Create a new Organization"], ["/new/migrate", "Migrate a Repository"], ["/runs", "No Runs yet"], [`${b}/runs`, "No Runs yet"], [`${b}/runs/318`, "No Runs yet"],
+  ["/issues", "Assigned to you"], ["/pulls", "Review requested"], ["/milestones", "Milestones"], ["/explore/repos", "Explore"], ["/explore/users", "Explore"], ["/new/repo", "Create a new Repository"], ["/new/org", "Create a new Organization"], ["/new/migrate", "Migrate a Repository"], ["/runs", "Could not load Runs"], [`${b}/runs`, "Could not load Runs"], [`${b}/runs/318`, "Could not load this Run"],
   [`${b}/releases`, "No Releases yet"], [`${b}/settings`, "Danger zone"], [`${b}/settings/deploy-keys`, "Deploy keys"],
   [`${b}/settings/branches`, "Branch protection"], [`${b}/settings/secrets`, "No Secrets yet"], [`${b}/settings/mirrors`, "No Mirrors yet"],
   [`${b}/settings/webhooks`, "No Webhooks yet"], ["/admin", "Site administration"],

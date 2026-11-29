@@ -288,3 +288,32 @@ func (s *Service) Plan(ctx context.Context, r *domain.Repo, defRef, stem string,
 	cfg.RepoURL = strings.TrimRight(baseURL, "/") + "/" + r.Owner + "/" + r.Name
 	return plan.Build(res.Pipeline, stem, ev, cfg, nil)
 }
+
+// Found is one Pipeline file discovered at a commit, validated, with its blob sha.
+type Found struct {
+	*validate.Result
+	BlobSHA string
+	// Source is the file text at the commit.
+	Source string
+}
+
+// EvaluateSHA discovers and validates the Pipelines of one commit (used to create Runs for a push or Pull Request).
+func (s *Service) EvaluateSHA(ctx context.Context, r *domain.Repo, sha string) ([]Found, error) {
+	if !s.enabled(ctx, r) {
+		return nil, errDisabled()
+	}
+	files, blobs, err := s.discover(r, sha)
+	if err != nil {
+		return nil, err
+	}
+	rs := validate.Files(files)
+	out := make([]Found, len(rs))
+	src := map[string]string{}
+	for _, f := range files {
+		src[f.Path] = f.Content
+	}
+	for i, res := range rs {
+		out[i] = Found{Result: res, BlobSHA: blobs[res.Path], Source: src[res.Path]}
+	}
+	return out, nil
+}

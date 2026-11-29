@@ -1,0 +1,50 @@
+---
+title: "Concurrency"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+`concurrency.group` serialises Runs. The group is an expression evaluated when the Run is created; an empty group means no limit. The scope is the Repository **and** the Pipeline, so two Pipelines can use the same group name without affecting each other.
+
+## One at a time
+
+Without `cancel_previous`, Runs in the same group run strictly one at a time, oldest first. A later Run waits with its Jobs blocked and the reason `waiting for #12` until the earlier Runs in the group have completed.
+
+## Cancel the older Run
+
+With `cancel_previous: true`, creating a Run cancels every older unfinished Run in the group: queued Runs complete as cancelled at once, running ones are stopped. The cancelled Run records `superseded by #N`.
+
+<Tabs syncKey="pipeline-format">
+  <TabItem label="YAML">
+```yaml title=".clawhammer/pipelines/pr.yaml"
+version: 1
+on:
+  pull_request: {}
+concurrency:
+  group: pr-${ pr.number }
+  cancel_previous: true
+jobs:
+  test:
+    steps:
+      - run: go test ./...
+```
+  </TabItem>
+  <TabItem label="TOML">
+```toml title=".clawhammer/pipelines/pr.toml"
+version = 1
+
+[on.pull_request]
+
+[concurrency]
+group = "pr-${ pr.number }"
+cancel_previous = true
+
+[jobs.test]
+
+[[jobs.test.steps]]
+run = "go test ./..."
+```
+  </TabItem>
+</Tabs>
+
+A new push to a pull request does **not** cancel its earlier Run by itself. Use a group like the one above to opt in.

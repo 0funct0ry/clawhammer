@@ -209,7 +209,7 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, r *domain.Re
 		if err := q.ReindexIssue(ctx, i.ID); err != nil {
 			return err
 		}
-		if err := s.emit(ctx, q, r, actor.ID, "pull.opened", i, map[string]any{"head": in.Head, "base": in.Base, "draft": in.Draft}); err != nil {
+		if err := s.emit(ctx, q, r, actor.ID, "pull.opened", i, map[string]any{"head": in.Head, "base": in.Base, "draft": in.Draft, "head_sha": head}); err != nil {
 			return err
 		}
 		out, err = q.IssueByID(ctx, i.ID)
@@ -270,18 +270,48 @@ func (s *Service) Get(ctx context.Context, actor *store.UserRow, r *domain.Repo,
 	if d.State == domain.IssueOpen && d.Pull.Mergeable == domain.MergeUnknown {
 		s.Enqueue(d.ID)
 	}
+	s.withChecks(ctx, []*domain.Issue{d.Issue})
 	return d, nil
+}
+
+// withChecks fills Pull.CheckState for a page of Pull Requests with one rollup query per Repository.
+func (s *Service) withChecks(ctx context.Context, list []*domain.Issue) {
+	byRepo := map[string][]string{}
+	for _, i := range list {
+		if i.Pull != nil {
+			byRepo[i.RepoID] = append(byRepo[i.RepoID], i.Pull.HeadSHA)
+		}
+	}
+	roll := map[string]map[string]string{}
+	for repoID, shas := range byRepo {
+		if m, err := s.Store.Q().StatusRollups(ctx, repoID, shas); err == nil {
+			roll[repoID] = m
+		}
+	}
+	for _, i := range list {
+		if i.Pull != nil {
+			i.Pull.CheckState = roll[i.RepoID][i.Pull.HeadSHA]
+		}
+	}
 }
 
 // List lists Pull Requests; query uses the Issue search syntax ("is:pr" is implied).
 func (s *Service) List(ctx context.Context, actor *store.UserRow, r *domain.Repo, query, cursor string, limit int) (*issue.Page, error) {
-	return s.Issues.List(ctx, actor, r, "is:pr "+query, cursor, limit)
+	p, err := s.Issues.List(ctx, actor, r, "is:pr "+query, cursor, limit)
+	if err == nil {
+		s.withChecks(ctx, p.Issues)
+	}
+	return p, err
 }
 
 // Search lists Pull Requests across every Repository the actor may read;
 // query uses the Issue search syntax ("is:pr" is implied).
 func (s *Service) Search(ctx context.Context, actor *store.UserRow, query, cursor string, limit int) (*issue.Page, error) {
-	return s.Issues.Search(ctx, actor, "is:pr "+query, cursor, limit)
+	p, err := s.Issues.Search(ctx, actor, "is:pr "+query, cursor, limit)
+	if err == nil {
+		s.withChecks(ctx, p.Issues)
+	}
+	return p, err
 }
 
 // Patch holds optional changes; nil fields stay as they are.
@@ -375,7 +405,7 @@ func (s *Service) SetDraft(ctx context.Context, actor *store.UserRow, r *domain.
 		if err := s.timeline(ctx, q, i, personOf(actor), map[string]any{"type": ev}); err != nil {
 			return err
 		}
-		return s.emit(ctx, q, r, actor.ID, typ, i, nil)
+		return s.emit(ctx, q, r, actor.ID, typ, i, map[string]any{"head_sha": i.Pull.HeadSHA})
 	})
 	if err != nil {
 		return nil, err
@@ -451,7 +481,20 @@ func (s *Service) Compare(ctx context.Context, actor *store.UserRow, r *domain.R
 	if i.Pull.MergedAt != nil && i.Pull.MergeBase != "" {
 		base = i.Pull.MergeBase
 	}
-	return s.Browse.Open(r).Compare(base, head, opt)
+	doc, err := s.Browse.Open(r).Compare(base, head, opt)
+	if err != nil || doc == nil || len(doc.Commits) == 0 {
+		return doc, err
+	}
+	shas := make([]string, len(doc.Commits))
+	for k, c := range doc.Commits {
+		shas[k] = c.SHA
+	}
+	if roll, err := s.Store.Q().StatusRollups(ctx, r.ID, shas); err == nil {
+		for k := range doc.Commits {
+			doc.Commits[k].Status = roll[doc.Commits[k].SHA]
+		}
+	}
+	return doc, nil
 }
 
 // headRepo resolves and authorises the fork named owner/name as the head of a Pull Request into base:

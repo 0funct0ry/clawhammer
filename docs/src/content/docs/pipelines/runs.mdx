@@ -1,0 +1,92 @@
+---
+title: "Runs"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A **Run** is one execution of a Pipeline. clawhammer creates a Run when a push, a pull request or a manual start matches the Pipeline's `on` list; each Run freezes the Pipeline as it was at that commit, so editing the file never changes a Run that already exists.
+
+## States
+
+Every Job has a **status** (`blocked`, `queued`, `claimed`, `running`, `completed`) and, once completed, a **conclusion** (`success`, `failure`, `cancelled`, `timed_out`, `skipped`). The UI shows one combined label. A Step has `pending`, `running` and `completed`, plus an *ignored* mark when a `continue_on_error` Step failed.
+
+A Run is `queued` until the first Job is claimed, `running` while any Job is unfinished and `completed` when all are. Its conclusion is the worst Job conclusion: `failure` over `timed_out` over `cancelled` over `success` over `skipped`. A Run whose Jobs were all skipped completes as `skipped` so you can see why nothing ran.
+
+Jobs start when everything in their `needs` has completed. A Job whose need failed, timed out, was cancelled or was skipped is skipped too, unless its `when` uses `always()` (or `failure()` for failures).
+
+## Starting a Run by hand
+
+A Pipeline can be started manually when its `on` list is absent or contains `manual`. Inputs declared under `on.manual.inputs` become the fields of the **Run Pipeline** dialog and are available as `inputs.*`.
+
+<Tabs syncKey="pipeline-format">
+  <TabItem label="YAML">
+```yaml title=".clawhammer/pipelines/release.yaml"
+version: 1
+on:
+  manual:
+    inputs:
+      version: { type: string, required: true, description: Release version }
+      dry_run: { type: bool, default: true }
+      target: { type: choice, options: [staging, prod], default: staging }
+jobs:
+  release:
+    steps:
+      - run: ./release.sh --version ${ inputs.version } --target ${ inputs.target }
+```
+  </TabItem>
+  <TabItem label="TOML">
+```toml title=".clawhammer/pipelines/release.toml"
+version = 1
+
+[on.manual.inputs.version]
+type = "string"
+required = true
+description = "Release version"
+
+[on.manual.inputs.dry_run]
+type = "bool"
+default = true
+
+[on.manual.inputs.target]
+type = "choice"
+options = ["staging", "prod"]
+default = "staging"
+
+[jobs.release]
+
+[[jobs.release.steps]]
+run = "./release.sh --version ${ inputs.version } --target ${ inputs.target }"
+```
+  </TabItem>
+</Tabs>
+
+From the command line:
+
+```bash
+clawhammer run trigger release -R acme/web -r main -i version=1.4.0 -i target=prod --wait
+```
+
+`--wait` blocks until the Run completes and exits with status 1 when it did not succeed (a skipped Run counts as success). The Pipeline file is read at the tip of the chosen branch or tag, not from the default branch.
+
+## Cancel, re-run
+
+*Cancel* completes queued Jobs at once and stops running ones: the container receives SIGTERM, then SIGKILL after five seconds. Jobs with `when: always()` do **not** run after a cancel.
+
+*Re-run* never reuses a Run. It creates a **new Run** linked to the original, with the same commit, ref, inputs and the frozen Pipeline. *Re-run failed Jobs* copies every Job that succeeded (it is not executed again and its log links back to the original) and queues the rest, so downstream `needs` and `jobs.<key>.outcome` behave as in a normal Run. History is immutable: the original Run stays as it was.
+
+```bash
+clawhammer run list -R acme/web -s failure
+clawhammer run view 318 -R acme/web
+clawhammer run rerun 318 -R acme/web --failed
+clawhammer run cancel 319 -R acme/web
+```
+
+## Timeouts, retries and lost Runners
+
+A Job's `timeout` (default `defaults.timeout`, then `pipelines.job_timeout`) starts when the Runner marks it running, so it covers the image pull, the checkout and every Step but not the time in the queue. A Step `timeout` stops the container: the Step and the Job conclude `timed_out` and the remaining Steps are skipped.
+
+Infrastructure failures (the container runtime errors, a network error during pull or checkout, a lost Runner, a server restart) retry the Job `retry` times (default 1) before it concludes `failure`. A non-zero exit, a missing image, a denied pull, a timeout or a cancel never retries. Logs of earlier attempts are kept.
+
+## Limits
+
+A Repository can have at most `pipelines.max_queued_runs` (default 100) unfinished Runs; more are created already cancelled with the reason `too_many_queued`. A single push that moves more than `pipelines.max_refs_per_push` (default 3) branches or tags starts Runs for the first three only.
