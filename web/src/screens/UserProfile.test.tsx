@@ -12,7 +12,7 @@ it("renders a real user's profile with an empty Repository list", async () => {
   render(<Router><UserProfile username="bob" /></Router>);
   expect(await screen.findByText("Bob Stone")).toBeInTheDocument();
   expect(screen.getByText("@bob")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Repositories" }));
+  await userEvent.click(screen.getByRole("tab", { name: /Repositories/ }));
   expect(screen.getByText("No Repositories yet")).toBeInTheDocument();
 });
 
@@ -28,7 +28,7 @@ it("lists the user's Repositories", async () => {
     "GET /api/v1/repos": { body: { repos: [{ id: "r1", owner: "bob", name: "atlas-api", description: "The API", visibility: "public", default_branch: "main", is_archived: false, empty: false, size_bytes: 1, pushed_at: "2026-01-01T00:00:00Z", created_at: "" }] } },
   });
   render(<Router><UserProfile username="bob" /></Router>);
-  await userEvent.click(await screen.findByRole("button", { name: "Repositories" }));
+  await userEvent.click(await screen.findByRole("tab", { name: /Repositories/ }));
   expect(await screen.findByText("atlas-api")).toBeInTheDocument();
   expect(screen.queryByText("No Repositories yet")).toBeNull();
 });
@@ -53,7 +53,7 @@ it("lets you pin a Repository on your own profile", async () => {
     "PUT /api/v1/user/pins/bob/atlas-api": { status: 204 },
   });
   render(<Router><UserProfile username="bob" /></Router>);
-  await userEvent.click(await screen.findByRole("button", { name: "Repositories" }));
+  await userEvent.click(await screen.findByRole("tab", { name: /Repositories/ }));
   await userEvent.click(await screen.findByRole("button", { name: "Pin atlas-api" }));
   expect(calls.some((c) => c.key === "PUT /api/v1/user/pins/bob/atlas-api")).toBe(true);
   expect(await screen.findByRole("button", { name: "Unpin atlas-api" })).toBeInTheDocument();
