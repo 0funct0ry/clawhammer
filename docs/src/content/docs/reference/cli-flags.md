@@ -9,6 +9,7 @@ title: CLI flags
 | `--action` | `-A` | Action to explain | agent policy explain |
 | `--admin` | `-a` | Make the User a site admin | admin user create |
 | `--agent` | `-a` | Agent | agent policy explain |
+| `--all` | `-A` | Apply to every matching notification | notification read, notification done |
 | `--approve` | `-a` | Approve | pr review |
 | `--assignee` | `-a` | Assignee | issue create, issue list, pr create +1 |
 | `--author` | `-A` | Author | issue list, pr list |
@@ -18,21 +19,26 @@ title: CLI flags
 | `--block-force-push` | `-f` | Block non-fast-forward pushes | repo protect add |
 | `--body` | `-b` | Body text | issue create, pr create, pr review +1 |
 | `--branch` | `-b` | Branch | repo clone, pr checkout, run list +1 |
+| `--branch-filter` | `-B` | Branch globs a Webhook applies to (comma-separated) | webhook create, webhook edit |
 | `--bypass` | `-B` | User or org/team allowed to bypass (repeatable) | repo protect add |
 | `--client` | `-C` | Agent client, e.g. claude-code | agent create |
 | `--comment` | `-C` | Review or close comment | issue close, pr review |
 | `--concurrency` | `-N` | Concurrent Jobs | runner start |
 | `--config` | `-c` | Config file path | every command |
+| `--content-type` | `-C` | Webhook content type: json or form | webhook create, webhook edit |
 | `--cursor` | `-C` | Pagination cursor | repo list, issue list, pr list +1 |
 | `--data-dir` | `-d` | Data directory | server, migrate status, migrate up +3 |
 | `--database` | `-D` | Database URL | server, migrate status, migrate up +3 |
 | `--delete-branch` | `-d` | Delete the head branch after merge | pr merge |
 | `--depth` | `-d` | Shallow clone depth | repo clone |
 | `--description` | `-d` | Description | repo create |
+| `--disable` | `-D` | Disable the Webhook | webhook edit |
 | `--dismiss-stale` | `-X` | Dismiss approvals on new pushes | repo protect add |
 | `--draft` | `-D` | Draft | pr create, release create |
 | `--email` | `-E` | Email address | admin bootstrap, admin user create |
+| `--enable` | `-a` | Enable the Webhook (clears an automatic disable) | webhook edit |
 | `--event` | `-e` | Simulated event | pipeline dryrun |
+| `--events` | `-e` | Comma-separated Event types a Webhook receives (default *) | webhook create, webhook edit |
 | `--exec` | `-x` | Execute the plan locally | pipeline dryrun |
 | `--failed` | `-Z` | Re-run only the failed Jobs | run rerun |
 | `--file` | `-F` | Read from a file | secret set, agent policy set, plan submit +1 |
@@ -44,6 +50,7 @@ title: CLI flags
 | `--generate-notes` | `-g` | Generate notes from merged PRs | release create |
 | `--gitignore` | `-g` | .gitignore template | repo create |
 | `--head` | `-e` | Head branch | pr create |
+| `--hook-format` | `-k` | Webhook format: json, slack, discord or mattermost | webhook create, webhook edit |
 | `--host` | `-H` | clawhammer server to talk to | every client command |
 | `--in-place` | `-I` | Rewrite the file in place | pipeline convert |
 | `--include-artifacts` | `-i` | Include Artifacts in a dump | dump |
@@ -70,6 +77,7 @@ title: CLI flags
 | `--no-migrate` | `-M` | Do not run migrations on start | server |
 | `--notes` | `-n` | Release notes | release create |
 | `--notes-file` | `-F` | Release notes from a file | release create |
+| `--org` | `-g` | Organization | webhook list, webhook view, webhook create +5 |
 | `--output` | `-O` | Output file or directory | dump, release download, run artifacts download |
 | `--owner` | `-o` | Owner (user or Organization) scope | repo create, repo list, repo migrate +3 |
 | `--password-stdin` | `-p` | Read password from stdin | admin bootstrap, admin user create |
@@ -83,7 +91,7 @@ title: CLI flags
 | `--public` | `-P` | Public visibility | repo create |
 | `--purpose` | `-P` | Lease purpose | lease claim |
 | `--readme` | `-r` | Initialise with a README | repo create |
-| `--reason` | `-r` | Close or lock reason | issue close, issue lock |
+| `--reason` | `-r` | Close or lock reason, or notification reason | issue close, issue lock, notification list |
 | `--ref` | `-r` | Git ref | pipeline dryrun, pipeline list, run trigger |
 | `--repo` | `-R` | Repository, owner/name | repo view, repo fork, repo transfer +25 |
 | `--request-changes` | `-r` | Request changes | pr review |
@@ -98,6 +106,8 @@ title: CLI flags
 | `--role` | `-r` | Role: admin, write or read | repo collaborator add |
 | `--run` | `-r` | Run number | trajectory upload |
 | `--search` | `-S` | Search query | issue list, pr list |
+| `--secret-file` | `-F` | Read the Webhook signing secret from a file | webhook create, webhook edit |
+| `--secret-stdin` | `-S` | Read the Webhook signing secret from stdin | webhook create, webhook edit |
 | `--side` | `-s` | Diff side to comment on: left or right | pr comment |
 | `--sponsor` | `-S` | Sponsor (User) | agent create |
 | `--ssh` | `-S` | Use SSH for the clone URL | repo clone |
@@ -112,6 +122,7 @@ title: CLI flags
 | `--to` | `-t` | Destination, or the new branch name | repo fork, repo transfer, pipeline convert +1 |
 | `--token` | `-T` | Token | auth login, repo migrate, runner register |
 | `--ttl` | `-T` | Lease duration | lease claim |
+| `--types` | `-t` | Comma-separated Event types; a trailing * matches a prefix, e.g. run.* | events |
 | `--unlock` | `-u` | Unlock the conversation instead of locking it | issue lock |
 | `--unpin` | `-U` | Unpin instead of pinning | issue pin |
 | `--url` | `-u` | URL (public base URL, or server URL) | server, runner register |

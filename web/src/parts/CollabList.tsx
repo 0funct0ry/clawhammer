@@ -16,6 +16,7 @@ import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
 import { issuesApi, withState, type BulkResult, type IssueLabel, type IssuePage, type Milestone, type Person } from "../lib/issues";
 import { useUser } from "../lib/session";
+import { useLiveRev } from "../lib/useLiveRev";
 import { useApiGet } from "../lib/useApiGet";
 import { Link } from "../router/Link";
 import { useNavigate } from "../router/hooks";
@@ -45,7 +46,8 @@ export function CollabList({ kind, owner, repo, visibility }: { kind: "issues" |
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const cursor = page > 1 ? String((page - 1) * PER_PAGE) : "";
-  const s = useApiGet<IssuePage>(`${base}/${kind === "pulls" ? "pulls" : "issues"}?q=${encodeURIComponent(q)}&cursor=${cursor}&n=${tick}`);
+  const liveRev = useLiveRev({ types: kind === "pulls" ? ["pull.*", "issue.*"] : ["issue.*"], repo: `${owner}/${repo}` });
+  const s = useApiGet<IssuePage>(`${base}/${kind === "pulls" ? "pulls" : "issues"}?q=${encodeURIComponent(q)}&cursor=${cursor}&n=${tick}.${liveRev}`);
 
   useEffect(() => { const t = setTimeout(() => { setQ(text); setPage(1); }, 250); return () => clearTimeout(t); }, [text]);
   useEffect(() => { setSel(new Set()); }, [q, page]);

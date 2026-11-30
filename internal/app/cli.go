@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"github.com/0funct0ry/clawhammer/internal/output"
 	"io"
 	"strings"
 	"text/tabwriter"
@@ -67,25 +68,39 @@ func CreateUser(ctx context.Context, cfg *config.Config, st *store.Store, userna
 	return nil
 }
 
-// ListUsers prints all Users.
-func ListUsers(ctx context.Context, cfg *config.Config, st *store.Store, out io.Writer) error {
+// UserRow is one User as printed by `admin user list` (also its --json form).
+type UserRow struct {
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	Role     string `json:"role"`
+	Status   string `json:"status"`
+}
+
+// ListUsers prints all Users as a table, or as JSON / through --jq.
+func ListUsers(ctx context.Context, cfg *config.Config, st *store.Store, out io.Writer, o output.Options) error {
 	us, err := svc(cfg, st).ListUsers(ctx)
 	if err != nil {
 		return err
 	}
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "USERNAME\tEMAIL\tROLE\tSTATUS")
+	rows := make([]UserRow, 0, len(us))
 	for _, u := range us {
-		role, status := "user", "active"
+		r := UserRow{Username: u.Username, Email: u.Email, Role: "user", Status: "active"}
 		if u.IsSiteAdmin {
-			role = "admin"
+			r.Role = "admin"
 		}
 		if u.DisabledAt != nil {
-			status = "disabled"
+			r.Status = "disabled"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", u.Username, u.Email, role, status)
+		rows = append(rows, r)
 	}
-	return tw.Flush()
+	return output.Print(out, o, map[string]any{"users": rows}, func(w io.Writer) {
+		tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(tw, "USERNAME\tEMAIL\tROLE\tSTATUS")
+		for _, r := range rows {
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.Username, r.Email, r.Role, r.Status)
+		}
+		_ = tw.Flush()
+	})
 }
 
 // DisableUser disables a User.

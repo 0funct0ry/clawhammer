@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Box } from "../components/Box";
 import { EmptyState } from "../components/EmptyState";
 import { SettingsLayout, type SettingsGroup } from "../components/ui/SettingsLayout";
@@ -11,7 +12,7 @@ import { ProfileForm } from "./ProfileForm";
 import { SettingsAccount } from "./SettingsAccount";
 import { SettingsAppearance } from "./SettingsAppearance";
 import { SettingsKeys } from "./SettingsKeys";
-import { SettingsNotifications } from "./SettingsNotifications";
+const SettingsNotifications = lazy(() => import("./SettingsNotifications").then((m) => ({ default: m.SettingsNotifications })));
 import { SettingsOrgs } from "./SettingsOrgs";
 import { SettingsSecurity } from "./SettingsSecurity";
 import { TokensPanel } from "./TokensPanel";
@@ -41,7 +42,7 @@ export function UserSettings({ section = "profile" }: { section?: string }) {
         {section === "profile" && <ProfileForm key={user.id} user={user} />}
         {section === "account" && <SettingsAccount user={user} />}
         {section === "appearance" && <SettingsAppearance user={user} />}
-        {section === "notifications" && <SettingsNotifications />}
+        {section === "notifications" && <Suspense fallback={null}><SettingsNotifications /></Suspense>}
         {section === "security" && <SettingsSecurity />}
         {section === "keys" && <SettingsKeys />}
         {section === "tokens" && <Box title="Personal Access Tokens"><TokensPanel /></Box>}

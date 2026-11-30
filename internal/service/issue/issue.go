@@ -527,6 +527,15 @@ func (s *Service) Update(ctx context.Context, actor *store.UserRow, r *domain.Re
 			}
 		}
 		if evType != "" {
+			if i.Pull != nil { // a Pull Request also announces itself as pull.closed|reopened (M16 D1)
+				pt := "pull.closed"
+				if evType == "issue.reopened" {
+					pt = "pull.reopened"
+				}
+				if err := s.emit(ctx, q, r, actor.ID, pt, i, evExtra); err != nil {
+					return err
+				}
+			}
 			if err := s.emit(ctx, q, r, actor.ID, evType, i, evExtra); err != nil {
 				return err
 			}

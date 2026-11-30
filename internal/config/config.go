@@ -19,21 +19,24 @@ import (
 
 // Config is the SPEC §4.2 reference configuration.
 type Config struct {
-	Server    Server    `mapstructure:"server"`
-	HTTP      HTTP      `mapstructure:"http"`
-	SSH       SSH       `mapstructure:"ssh"`
-	Git       Git       `mapstructure:"git"`
-	Repo      Repo      `mapstructure:"repo"`
-	Web       Web       `mapstructure:"web"`
-	Database  Database  `mapstructure:"database"`
-	Storage   Storage   `mapstructure:"storage"`
-	Auth      Auth      `mapstructure:"auth"`
-	Runner    Runner    `mapstructure:"runner"`
-	Pipelines Pipelines `mapstructure:"pipelines"`
-	Agents    Agents    `mapstructure:"agents"`
-	MCP       MCP       `mapstructure:"mcp"`
-	Metrics   Metrics   `mapstructure:"metrics"`
-	Log       Log       `mapstructure:"log"`
+	Server        Server        `mapstructure:"server"`
+	HTTP          HTTP          `mapstructure:"http"`
+	SSH           SSH           `mapstructure:"ssh"`
+	Git           Git           `mapstructure:"git"`
+	Repo          Repo          `mapstructure:"repo"`
+	Web           Web           `mapstructure:"web"`
+	Database      Database      `mapstructure:"database"`
+	Storage       Storage       `mapstructure:"storage"`
+	Auth          Auth          `mapstructure:"auth"`
+	Runner        Runner        `mapstructure:"runner"`
+	Pipelines     Pipelines     `mapstructure:"pipelines"`
+	Events        Events        `mapstructure:"events"`
+	Webhooks      Webhooks      `mapstructure:"webhooks"`
+	Notifications Notifications `mapstructure:"notifications"`
+	Agents        Agents        `mapstructure:"agents"`
+	MCP           MCP           `mapstructure:"mcp"`
+	Metrics       Metrics       `mapstructure:"metrics"`
+	Log           Log           `mapstructure:"log"`
 
 	// NoMigrate skips automatic migrations on server start (flag only).
 	NoMigrate bool `mapstructure:"-"`
@@ -150,6 +153,24 @@ type EmbeddedRunner struct {
 	MaxMemory string  `mapstructure:"max_memory"`
 	// ServiceMemory caps each service container (M14).
 	ServiceMemory string `mapstructure:"service_memory"`
+}
+
+// Events holds the event stream settings (M16).
+type Events struct {
+	Retention       string `mapstructure:"retention"`
+	MaxPerPrincipal int    `mapstructure:"max_per_principal"`
+}
+
+// Webhooks holds Webhook delivery settings (M16). AllowPrivate is config-file only.
+type Webhooks struct {
+	AllowPrivate      bool   `mapstructure:"allow_private"`
+	MaxConcurrency    int    `mapstructure:"max_concurrency"`
+	DeliveryRetention string `mapstructure:"delivery_retention"`
+}
+
+// Notifications holds inbox settings (M16).
+type Notifications struct {
+	DoneRetention string `mapstructure:"done_retention"`
 }
 
 // Pipelines holds Pipeline defaults (used from M12).
@@ -271,6 +292,12 @@ var defaults = map[string]any{
 	"pipelines.default_image":        "alpine:3.20",
 	"pipelines.job_timeout":          "60m",
 	"pipelines.log_retention":        "30d",
+	"events.retention":               "7d",
+	"events.max_per_principal":       10,
+	"webhooks.allow_private":         false,
+	"webhooks.max_concurrency":       4,
+	"webhooks.delivery_retention":    "30d",
+	"notifications.done_retention":   "90d",
 	"pipelines.artifact_retention":   "14d",
 	"pipelines.max_artifact_bytes":   "1GiB",
 	"pipelines.artifact_quota":       "2GiB",

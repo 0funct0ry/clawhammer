@@ -8,13 +8,14 @@ import { signInAs } from "../test-utils/session";
 const mount = () => render(<Router><TopBar onPalette={() => {}} onTheme={() => {}} /></Router>);
 beforeEach(() => { signInAs(); setShowAgents(false); window.history.pushState(null, "", "/"); });
 
-it("has the navigation links, the search box and no bell", async () => {
+it("has the navigation links, the search box and the notifications bell", async () => {
+  window.history.pushState(null, "", "/");
   const pal = vi.fn();
   render(<Router><TopBar onPalette={pal} onTheme={() => {}} /></Router>);
   const nav = screen.getByRole("navigation", { name: "Primary" });
   for (const t of ["Issues", "Pull Requests", "Milestones", "Explore"]) expect(nav).toHaveTextContent(t);
   expect(nav).not.toHaveTextContent("Agents");
-  expect(screen.queryByRole("button", { name: "Notifications" })).toBeNull();
+  expect(await screen.findByRole("button", { name: /^Notifications/ })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Search or jump to" }));
   expect(pal).toHaveBeenCalled();
 });

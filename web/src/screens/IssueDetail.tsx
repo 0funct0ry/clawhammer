@@ -16,6 +16,8 @@ import { api } from "../lib/api";
 import { ago } from "../lib/browse";
 import { errorText } from "../lib/errorText";
 import { issuesApi, type IssueComment, type IssueDoc } from "../lib/issues";
+import { NewActivityPill } from "../components/NewActivityPill";
+import { useLiveActivity } from "../lib/useLiveActivity";
 import { useKey } from "../lib/useKey";
 import { useUser } from "../lib/session";
 import { useApiGet } from "../lib/useApiGet";
@@ -48,6 +50,7 @@ function DetailBody({ owner, repo, n, visibility }: { owner: string; repo: strin
   const [editTitle, setEditTitle] = useState<string | null>(null);
   const composer = useRef<HTMLTextAreaElement | null>(null);
   const refresh = () => setRev((r) => r + 1);
+  const live = useLiveActivity({ types: ["issue.*", "comment.*"], repo: `${owner}/${repo}` }, refresh, (e) => e.data.number === n);
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     try { await fn(); if (ok) toast(ok); refresh(); } catch (e) { toast(errorText(e), "error"); }
   };
@@ -75,6 +78,7 @@ function DetailBody({ owner, repo, n, visibility }: { owner: string; repo: strin
   return (
     <div className="page">
       <RepoHead owner={owner} repo={repo} tab="issues" visibility={visibility} />
+      <NewActivityPill show={live.pending} onClick={live.apply} />
       {editTitle === null ? (
         <div className="flex flex-wrap items-start gap-2">
           <h1 className="h1 m-0 min-w-0 flex-1">{i.title} <span className="num">#{i.number}</span></h1>

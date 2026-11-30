@@ -41,6 +41,22 @@ schema:
 check-schema: schema
 	@git diff --exit-code -- internal/pipeline/schema docs/public/schema
 
+## openapi: Regenerate the OpenAPI golden file
+openapi:
+	UPDATE_GOLDEN=1 $(GOTEST) ./internal/http/api -run OpenAPIGolden
+
+## check-openapi: Fail on OpenAPI drift or on any /api/v1 route missing from the registry
+check-openapi:
+	$(GOTEST) ./internal/http/api ./internal/app -run 'OpenAPI'
+
+## docs-api: Regenerate the REST API, Events & Webhooks and Error rule codes pages
+docs-api:
+	@$(GO) run ./internal/docsgen
+
+## check-docs-api: Fail if the generated reference pages are stale
+check-docs-api:
+	$(GOTEST) ./internal/docsgen
+
 ## check-no-exec: Fail if os/exec is imported outside the shell executor
 check-no-exec:
 	@$(GO) run ./tools/checknoexec
@@ -55,7 +71,7 @@ hermetic:
 	docker run --rm clawhammer-hermetic
 
 ## check: All checks
-check: check-no-exec check-layout
+check: check-no-exec check-layout check-openapi check-docs-api
 
 ## web-size: Check the UI bundle budgets (initial JS <= 180 KB gzip, CodeMirror lazy chunk)
 web-size: web

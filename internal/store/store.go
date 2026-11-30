@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -32,6 +33,17 @@ const (
 type Store struct {
 	DB      *sql.DB
 	Dialect Dialect
+
+	eventHook atomic.Pointer[func()]
+}
+
+// SetEventHook registers f, called (non-blocking expected) after a commit that appended Events (M16 bus kick).
+func (s *Store) SetEventHook(f func()) { s.eventHook.Store(&f) }
+
+func (s *Store) kickEvents() {
+	if f := s.eventHook.Load(); f != nil {
+		(*f)()
+	}
 }
 
 // DefaultURL is the SQLite URL inside dataDir.
@@ -120,11 +132,18 @@ func (s *Store) Tx(ctx context.Context, fn func(q *Q) error) error {
 	if err != nil {
 		return err
 	}
-	if err := fn(&Q{s: s, db: tx}); err != nil {
+	q := &Q{s: s, db: tx, wrote: new(bool)}
+	if err := fn(q); err != nil {
 		_ = tx.Rollback()
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if *q.wrote {
+		s.kickEvents()
+	}
+	return nil
 }
 
 // Q returns a query handle on the pool (no transaction).
@@ -132,8 +151,9 @@ func (s *Store) Q() *Q { return &Q{s: s, db: s.DB} }
 
 // Q is the query layer bound to a pool or a transaction.
 type Q struct {
-	s  *Store
-	db DBTX
+	s     *Store
+	db    DBTX
+	wrote *bool // set when an Event was appended inside a transaction
 }
 
 func (q *Q) exec(ctx context.Context, query string, args ...any) (sql.Result, error) {

@@ -12,7 +12,7 @@ const pages: [string, string][] = [
   ["/issues", "Assigned to you"], ["/pulls", "Review requested"], ["/milestones", "Milestones"], ["/explore/repos", "Explore"], ["/explore/users", "Explore"], ["/new/repo", "Create a new Repository"], ["/new/org", "Create a new Organization"], ["/new/migrate", "Migrate a Repository"], ["/runs", "Could not load Runs"], [`${b}/runs`, "Could not load Runs"], [`${b}/runs/318`, "Could not load this Run"],
   [`${b}/releases`, "No Releases yet"], [`${b}/settings`, "Danger zone"], [`${b}/settings/deploy-keys`, "Deploy keys"],
   [`${b}/settings/branches`, "Branch protection"], [`${b}/settings/secrets`, "Secrets are encrypted"], [`${b}/settings/mirrors`, "No Mirrors yet"],
-  [`${b}/settings/webhooks`, "No Webhooks yet"], ["/admin", "Site administration"],
+  [`${b}/settings/webhooks`, "Add Webhook"], ["/admin", "Site administration"],
   ["/admin/runners", "New Runner"], ["/admin/mirrors", "No Mirrors yet"],
 ];
 const agentPages: [string, string][] = [

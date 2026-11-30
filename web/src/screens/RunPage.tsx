@@ -25,13 +25,13 @@ import { Link } from "../router/Link";
 /**
  * A Run: header (status, title, `Pipeline #n`), trigger line, approval and stuck-queue hints, Cancel / Re-run ▾, stat cards, the Job
  * graph with live state (matrix Jobs collapse to ×N with a status mix) and tabs Logs (the selected Job), Failures (completed Runs with findings) and Pipeline source (the frozen file).
- * Polls every 2 s while the Run is live.
+ * Updates live over the Event stream, polling every 2 s while it is paused.
  */
 export function RunPage({ owner, repo, n }: { owner: string; repo: string; n: string }) {
   const url = `/repos/${owner}/${repo}/runs/${n}`;
   const [tick, setTick] = useState(0);
-  const { data, error } = usePoll<RunJson>(`${url}?t=${tick}`, (r) => isLive(r.status));
-  const arts = usePoll<{ artifacts: ArtifactJson[] }>(`${url}/artifacts?t=${tick}`, () => !!data && isLive(data.status));
+  const { data, error } = usePoll<RunJson>(`${url}?t=${tick}`, (r) => isLive(r.status), 2000, { types: ["run.*", "job.*"], repo: `${owner}/${repo}` });
+  const arts = usePoll<{ artifacts: ArtifactJson[] }>(`${url}/artifacts?t=${tick}`, () => !!data && isLive(data.status), 2000, { types: ["run.*"], repo: `${owner}/${repo}` });
   const fails = useApiGet<RunBundle>(data && !isLive(data.status) ? `${url}/failures?t=${tick}` : null).data;
   const [tab, setTab] = useState("logs");
   const [key, setKey] = useState<string | null>(null);

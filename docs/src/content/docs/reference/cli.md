@@ -2,7 +2,7 @@
 title: "CLI"
 ---
 
-Every flag has a short and a long form; see [CLI flags](/reference/cli-flags/) for the full table. This page describes the Pipeline commands; the other command groups are documented as their milestones land.
+Every flag has a short and a long form; see [CLI flags](/reference/cli-flags/) for the full table. This page describes the Pipeline, Run, Runner, events, notification and Webhook commands; the other command groups are documented as their milestones land.
 
 ## `clawhammer pipeline`
 
@@ -53,3 +53,41 @@ Scope is `-R owner/name` (a Repository) or `-o owner` (an Organization, or your 
 | `runner remove ID` | Removes a Runner. |
 
 See [Runners](/pipelines/runners/).
+
+## `--json` and `--jq`
+
+Every `list`, `view` and `get` command (and most commands that print data) accepts `--json/-j` and `--jq/-q`. `--jq` runs a small built-in subset of jq: **paths** (`.a.b`, `.[0]`, `.[-1]`, `.[]`, `.items[].name`), **`select(...)`** with `==`, `!=`, `>`, `<`, `>=`, `<=`, `and`, `or`, the pipe **`|`**, **`length`**, **`keys`**, **`map(f)`** and string, number, `true`, `false` and `null` literals. Anything else is a usage error (exit code 2). Strings are printed without quotes.
+
+```bash
+clawhammer run list -R acme/atlas -j -q '.runs[] | select(.conclusion == "failure") | .number'
+clawhammer webhook list -R acme/atlas -q '.items | length'
+```
+
+## `clawhammer events`
+
+| Command | What it does |
+|---|---|
+| `events [-R owner/name] [-t types] [-j]` | Tails the Event stream (needs a token with the `events:read` scope). Types are comma-separated; a trailing `*` matches a prefix (`-t 'run.*,pull.*'`). Prints one text line per Event, or one envelope per line with `--json`. Reconnects and resumes with `Last-Event-ID`. |
+
+## `clawhammer notification`
+
+| Command | What it does |
+|---|---|
+| `notification list [-s state] [-r reason] [-R repo] [-L n] [-j] [-q jq]` | Lists notifications (state `unread` by default; `read`, `done` or `all`). |
+| `notification count [-j]` | Prints the unread count. |
+| `notification read <id> \| --all [-R repo]` | Marks one notification, or every matching one, as read. |
+| `notification done <id> \| --all [-R repo]` | Marks one notification, or every matching one, as done. |
+
+## `clawhammer webhook`
+
+All Webhook commands take `-R owner/name` (a Repository) or `--org NAME` (an Organization) and need a login with the `webhooks:write` scope. See [Events & Webhooks](/reference/events-webhooks/).
+
+| Command | What it does |
+|---|---|
+| `webhook list`, `webhook view ID` | Lists or shows Webhooks (`--json`, `--jq`). The secret is never shown; `secret_set` says whether one exists. |
+| `webhook create --url URL [--name N] [--hook-format json\|slack\|discord\|mattermost] [--content-type json\|form] [--events a,b*] [--branch-filter main,release-*] [--secret-file F \| --secret-stdin]` | Creates a Webhook. The secret is read from a file or a pipe, never from the command line. |
+| `webhook edit ID [flags] [--enable \| --disable]` | Changes a Webhook. `--enable` also clears an automatic disable. |
+| `webhook delete ID` | Deletes a Webhook and its delivery log. |
+| `webhook ping ID` (alias `test`) | Sends a `webhook.ping` now and shows the result; exits non-zero when it fails. |
+| `webhook deliveries ID [-L n]` | Lists recent deliveries. |
+| `webhook redeliver ID DELIVERY` | Re-sends a delivery once with a fresh signature (no automatic retries). |

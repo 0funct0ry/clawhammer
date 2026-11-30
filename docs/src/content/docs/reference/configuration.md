@@ -29,7 +29,19 @@ max_upload_bytes       = "50MiB"          # per file in an upload (never above g
 max_upload_total_bytes = "100MiB"         # per upload request
 
 [http]
-max_sse = 200                             # concurrent Server-Sent Events streams (live logs)
+max_sse = 200                             # concurrent Server-Sent Events streams (live logs and /events)
+
+[events]
+retention         = "7d"                  # how long Events stay replayable (Last-Event-ID); older replays answer 410
+max_per_principal = 10                    # concurrent /events streams per User
+
+[webhooks]
+allow_private      = false                # let Webhooks target loopback/private addresses (config file only; logs a warning)
+max_concurrency    = 4                    # deliveries in flight at once (one per Webhook)
+delivery_retention = "30d"                # delivery log retention
+
+[notifications]
+done_retention = "90d"                    # delete notifications marked done after this long
 
 [runner.embedded]
 enabled     = true

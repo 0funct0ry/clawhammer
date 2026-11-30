@@ -140,15 +140,38 @@ func (q *Q) CountCommits(ctx context.Context, repoID string) (int, error) {
 	return n, err
 }
 
-// InsertEvent appends an Event to the outbox (no consumers until M16).
+// InsertEvent appends an Event to the outbox, assigning the next monotonic seq (M16).
+// Private Repositories' Events are stored with visibility "private".
 func (q *Q) InsertEvent(ctx context.Context, typ, ownerID, repoID, actorID string, payload any, now time.Time) error {
 	b, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	_, err = q.exec(ctx, `INSERT INTO events (id, type, owner_id, repo_id, actor_id, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		domain.NewID(), typ, ownerID, repoID, actorID, string(b), q.ts(now))
-	return err
+	vis := "public"
+	if repoID != "" {
+		var v string
+		if err := q.row(ctx, `SELECT visibility FROM repos WHERE id = ?`, repoID).Scan(&v); err == nil && v != "public" {
+			vis = "private"
+		}
+	}
+	if q.s.Dialect == Postgres {
+		// serialise appenders so seq order equals commit order
+		if _, err := q.exec(ctx, `SELECT pg_advisory_xact_lock(1601)`); err != nil {
+			return err
+		}
+	}
+	_, err = q.exec(ctx, `INSERT INTO events (id, type, owner_id, repo_id, actor_id, payload, created_at, seq, visibility)
+		VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM events), ?)`,
+		domain.NewID(), typ, ownerID, repoID, actorID, string(b), q.ts(now), vis)
+	if err != nil {
+		return err
+	}
+	if q.wrote != nil {
+		*q.wrote = true
+	} else {
+		q.s.kickEvents()
+	}
+	return nil
 }
 
 // CountEvents counts Events of a type for a Repository.

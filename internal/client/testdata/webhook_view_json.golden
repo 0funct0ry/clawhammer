@@ -1,0 +1,15 @@
+{
+  "active": true,
+  "branch_filter": [],
+  "consecutive_failures": 0,
+  "content_type": "json",
+  "disabled_reason": "",
+  "events": [
+    "issue.*"
+  ],
+  "format": "slack",
+  "id": "h1",
+  "name": "ci",
+  "secret_set": true,
+  "url": "https://example.com/h"
+}

@@ -13,11 +13,11 @@ import { Link } from "../router/Link";
 
 /**
  * Checks tab of a Pull Request: the newest Run of each Pipeline on the head commit (Jobs on the left, the selected Job's
- * log on the right) and one row per required check of the base branch. Polls every 2 s while a Run is live; Runs that
+ * log on the right) and one row per required check of the base branch. Updates live over the Event stream (polling every 2 s while it is paused); Runs that
  * wait for approval (fork pull requests) show "Approve and run".
  */
 export function PullChecks({ owner, repo, number }: { owner: string; repo: string; number: number }) {
-  const { data, error } = usePoll<PullChecksDoc>(`/repos/${owner}/${repo}/pulls/${number}/checks`, (d) => d.pipelines.some((r) => isLive(r.status)));
+  const { data, error } = usePoll<PullChecksDoc>(`/repos/${owner}/${repo}/pulls/${number}/checks`, (d) => d.pipelines.some((r) => isLive(r.status)), 2000, { types: ["run.*", "job.*", "pull.updated", "pull.merged"], repo: `${owner}/${repo}` });
   const [picked, setPicked] = useState("");
   if (error && !data) return <p role="alert" className="p-4">Could not load the checks: {error}</p>;
   if (!data) return <p className="sub" role="status">Loading…</p>;

@@ -1,5 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { EventStreamProvider } from "./components/EventStreamProvider";
+import { LiveStatusChip } from "./components/LiveStatusChip";
 import { App } from "./App";
 import { Router } from "./router/Router";
 import { AuthGate } from "./shell/AuthGate";
@@ -10,7 +12,7 @@ applyTheme(getTheme());
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Router>
-      <AuthGate><App /></AuthGate>
+      <AuthGate><EventStreamProvider><App /><LiveStatusChip /></EventStreamProvider></AuthGate>
     </Router>
   </StrictMode>,
 );

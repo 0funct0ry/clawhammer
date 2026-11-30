@@ -28,7 +28,7 @@ export function runQuery(f: RunFilterState, extra: Record<string, string> = {}):
 /**
  * Runs list, per Repository (`/:owner/:repo/runs`, with the Pipelines sidebar and the Run Pipeline button for writers) or across every
  * Repository you can read (`/runs`). Filter box and menus (Pipeline, Branch, Status, Trigger), "Load more" paging, the runtime banner
- * when the embedded Runner cannot reach Docker or Podman, and a status refresh every 2 s while any Run is live.
+ * when the embedded Runner cannot reach Docker or Podman, and live status over the Event stream (a 2 s refresh while it is paused and any Run is live).
  */
 export function RunList({ owner, repo }: { owner?: string; repo?: string }) {
   const scoped = !!owner && !!repo;
@@ -38,7 +38,7 @@ export function RunList({ owner, repo }: { owner?: string; repo?: string }) {
   const [dialog, setDialog] = useState(false);
   const base = scoped ? `/repos/${owner}/${repo}/runs` : "/runs";
   const path = `${base}?${runQuery(filters)}`;
-  const { data, error } = usePoll<RunsPage>(path, (d) => d.runs.some((r) => isLive(r.status)));
+  const { data, error } = usePoll<RunsPage>(path, (d) => d.runs.some((r) => isLive(r.status)), 2000, { types: ["run.*"], repo: scoped ? `${owner}/${repo}` : undefined });
   useEffect(() => { setExtra([]); setMore(true); }, [path]);
   const runs = useMemo(() => [...(data?.runs ?? []), ...extra], [data, extra]);
   const q = filters.q.trim().toLowerCase();

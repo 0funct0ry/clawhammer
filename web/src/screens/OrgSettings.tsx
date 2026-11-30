@@ -1,6 +1,7 @@
 import { RunnersPanel } from "./RunnersPanel";
+const WebhooksPanel = lazy(() => import("./WebhooksPanel").then((m) => ({ default: m.WebhooksPanel })));
 import { CiEntriesPanel } from "./CiEntriesPanel";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Avatar } from "../components/ui/Avatar";
 import { Box } from "../components/Box";
 import { Button } from "../components/Button";
@@ -31,7 +32,6 @@ const GROUPS: SettingsGroup[] = [
 ];
 const TITLES: Record<string, string> = { organization: "Organization", labels: "Labels", webhooks: "Webhooks", secrets: "Secrets", variables: "Variables", runners: "Runners", "audit-log": "Audit log", policy: "Default Autonomy Policy" };
 const EMPTY: Record<string, [string, string]> = {
-  webhooks: ["No Webhooks yet", "Organization Webhooks fire for every Repository once Webhooks are available."],
   policy: ["No Autonomy Policy yet", "The default policy for the Organization's Agents arrives with Agent policy support."],
 };
 
@@ -88,6 +88,7 @@ export function OrgSettings({ org, section = "organization" }: { org: string; se
         {section === "labels" && <Box title="Organization labels"><OrgLabelsPanel org={o.slug} /></Box>}
         {(section === "secrets" || section === "variables") && <Box title={TITLES[section]!}><CiEntriesPanel base={`/orgs/${o.slug}`} kind={section} /></Box>}
         {section === "runners" && <Box title="Runners"><RunnersPanel base={`/orgs/${o.slug}`} /></Box>}
+        {section === "webhooks" && <Box title="Webhooks"><Suspense fallback={null}><WebhooksPanel base={`/orgs/${o.slug}`} /></Suspense></Box>}
         {empty && <Box title={TITLES[section]!}><EmptyState title={empty[0]} hint={empty[1]} /></Box>}
       </SettingsLayout>
     </div>

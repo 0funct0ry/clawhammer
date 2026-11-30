@@ -1,0 +1,15 @@
+{
+  "ref": "refs/heads/main",
+  "kind": "branch",
+  "before": "a",
+  "after": "b",
+  "forced": false,
+  "commits": [
+    {
+      "sha": "b",
+      "subject": "fix",
+      "author": "daniel"
+    }
+  ],
+  "truncated": false
+}

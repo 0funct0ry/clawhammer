@@ -1,0 +1,17 @@
+{
+  "id": "01H",
+  "type": "push",
+  "version": 1,
+  "at": "2026-01-02T03:04:05Z",
+  "owner": "acme",
+  "repo": "acme/api",
+  "actor": {
+    "slug": "scout",
+    "kind": "agent",
+    "sponsor": "daniel"
+  },
+  "url": "https://x/acme/api",
+  "data": {
+    "ref": "refs/heads/main"
+  }
+}

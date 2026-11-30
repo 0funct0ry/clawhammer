@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLiveRev } from "../lib/useLiveRev";
 import { Avatar } from "../components/ui/Avatar";
 import { Button } from "../components/ui/Button";
 import { Card, } from "../components/ui/Card";
@@ -34,6 +35,8 @@ export function ActivityFeed({ context, mine, me }: { context: string; mine: boo
       .catch(() => setFailed(true)).finally(() => setLoading(false));
   };
   useEffect(() => { setItems([]); void load(""); }, [context]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liveRev = useLiveRev({ types: ["push", "issue.*", "pull.*", "review.*", "comment.*", "repo.*", "tag.*"] });
+  useEffect(() => { if (liveRev > 0) void load(""); }, [liveRev]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = mine ? items.filter((i) => i.actor === me) : items;
   return (
     <Card>

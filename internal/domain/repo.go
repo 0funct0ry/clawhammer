@@ -63,10 +63,12 @@ const (
 	ScopeOrgAdmin     = "org:admin"
 	ScopeAdmin        = "admin"
 	ScopeMCP          = "mcp"
+	ScopeEvents       = "events:read"
+	ScopeWebhooks     = "webhooks:write"
 )
 
 // AllScopes lists every PAT scope in display order.
-var AllScopes = []string{ScopeRepoRead, ScopeRepoWrite, ScopeRepoAdmin, ScopeIssuesWrite, ScopePipelines, ScopeSecretsWrite, ScopeOrgAdmin, ScopeAdmin, ScopeMCP}
+var AllScopes = []string{ScopeRepoRead, ScopeRepoWrite, ScopeRepoAdmin, ScopeIssuesWrite, ScopePipelines, ScopeSecretsWrite, ScopeOrgAdmin, ScopeAdmin, ScopeMCP, ScopeEvents, ScopeWebhooks}
 
 // Token is a stored credential (never includes the secret).
 type Token struct {

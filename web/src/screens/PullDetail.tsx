@@ -17,6 +17,8 @@ import { issuesApi, type IssueDoc } from "../lib/issues";
 import { pullPath, type PullStatus } from "../lib/pulls";
 import type { ReviewOverview } from "../lib/reviews";
 import { useUser } from "../lib/session";
+import { NewActivityPill } from "../components/NewActivityPill";
+import { useLiveActivity } from "../lib/useLiveActivity";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
 import { NotFound } from "./NotFound";
@@ -54,6 +56,7 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
   const cmp = useApiGet<CompareDoc>(`${url}/compare?r=${rev}`);
   const reviews = useApiGet<ReviewOverview>(`${url}/reviews?r=${rev}`);
   const refresh = () => setRev((r) => r + 1);
+  const live = useLiveActivity({ types: ["pull.*", "issue.*", "comment.*", "review.*", "review_thread.*", "run.completed"], repo: `${owner}/${repo}` }, refresh, (e) => e.type.startsWith("run.") || e.data.number === n);
   useKey("e", () => doc.data && setEditTitle(doc.data.title), !!user && !!doc.data);
   // Mergeability is computed in the background: poll until the engine has answered.
   const unknown = status.data?.mergeable === "unknown";
@@ -79,6 +82,7 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
   return (
     <div className="page">
       <RepoHead owner={owner} repo={repo} tab="pulls" visibility={visibility} />
+      <NewActivityPill show={live.pending} onClick={live.apply} />
       {editTitle === null ? (
         <div className="flex flex-wrap items-start gap-2">
           <h1 className="h1 m-0 min-w-0 flex-1">{i.title} <span className="num">#{i.number}</span></h1>

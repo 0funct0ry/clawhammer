@@ -4,6 +4,7 @@ package repo
 
 import (
 	"context"
+	"github.com/0funct0ry/clawhammer/internal/event"
 	"log/slog"
 	"strings"
 	"time"
@@ -317,7 +318,12 @@ func (s *Service) Update(ctx context.Context, actor *store.UserRow, r *domain.Re
 		}
 		v = *visibility
 	}
-	if err := s.Store.Tx(ctx, func(q *store.Q) error { return q.UpdateRepo(ctx, r.ID, d, b, v, s.Now()) }); err != nil {
+	if err := s.Store.Tx(ctx, func(q *store.Q) error {
+		if err := q.UpdateRepo(ctx, r.ID, d, b, v, s.Now()); err != nil {
+			return err
+		}
+		return q.InsertEvent(ctx, "repo.updated", r.OwnerID, r.ID, actor.ID, map[string]any{"repo": r.Owner + "/" + r.Name}, s.Now())
+	}); err != nil {
 		return nil, err
 	}
 	if b != r.DefaultBranch {
@@ -370,9 +376,23 @@ func (s *Service) PushAccepted(ctx context.Context, r *domain.Repo, actorID stri
 			return err
 		}
 		for _, c := range cmds {
+			kind := "branch"
+			if strings.HasPrefix(c.Ref, "refs/tags/") {
+				kind = "tag"
+			}
 			if err := q.InsertEvent(ctx, "push", r.OwnerID, r.ID, actorID,
-				map[string]string{"ref": c.Ref, "before": c.Old, "after": c.New}, now); err != nil {
+				event.Push{Ref: c.Ref, Kind: kind, Before: c.Old, After: c.New, Commits: []event.PushCommit{}}, now); err != nil {
 				return err
+			}
+			if kind == "tag" && (c.IsDelete() || isZeroSHA(c.Old)) {
+				typ, sha := "tag.created", c.New
+				if c.IsDelete() {
+					typ, sha = "tag.deleted", c.Old
+				}
+				if err := q.InsertEvent(ctx, typ, r.OwnerID, r.ID, actorID,
+					event.TagData{Tag: strings.TrimPrefix(c.Ref, "refs/tags/"), SHA: sha}, now); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -428,3 +448,5 @@ func (s *Service) closeIssues(ctx context.Context, r *domain.Repo, actorID strin
 		}
 	}
 }
+
+func isZeroSHA(s string) bool { return strings.Trim(s, "0") == "" }

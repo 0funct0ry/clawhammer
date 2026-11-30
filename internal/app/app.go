@@ -25,12 +25,15 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/0funct0ry/clawhammer/internal/config"
+	"github.com/0funct0ry/clawhammer/internal/event/bus"
 	"github.com/0funct0ry/clawhammer/internal/gitengine"
 	"github.com/0funct0ry/clawhammer/internal/http/api"
 	"github.com/0funct0ry/clawhammer/internal/http/gitsmart"
 	"github.com/0funct0ry/clawhammer/internal/http/sse"
 	"github.com/0funct0ry/clawhammer/internal/http/web"
 	"github.com/0funct0ry/clawhammer/internal/logs"
+	"github.com/0funct0ry/clawhammer/internal/netguard"
+	"github.com/0funct0ry/clawhammer/internal/notify"
 	"github.com/0funct0ry/clawhammer/internal/pipeline/model"
 	"github.com/0funct0ry/clawhammer/internal/secret"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
@@ -38,6 +41,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/branch"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
+	"github.com/0funct0ry/clawhammer/internal/service/eventstream"
 	"github.com/0funct0ry/clawhammer/internal/service/explore"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	"github.com/0funct0ry/clawhammer/internal/service/maintenance"
@@ -54,6 +58,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
 	"github.com/0funct0ry/clawhammer/internal/service/webedit"
+	"github.com/0funct0ry/clawhammer/internal/service/webhook"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
@@ -63,6 +68,7 @@ type BuildInfo struct{ Version, Commit string }
 // NewDeps builds the handler dependencies on an open store.
 func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logger) *api.Deps {
 	eng := gitengine.New(filepath.Join(cfg.Server.DataDir, "repos"), gitLimits(cfg))
+	eb := bus.New(st.Q(), 64)
 	repos := repo.New(st, eng, log)
 	issues := issue.New(st, eng)
 	repos.Closer = issues
@@ -121,12 +127,19 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	if d, err := time.ParseDuration(cfg.Runner.RegistrationTTL); err == nil && d > 0 {
 		runnerSvc.TTL = d
 	}
+	evs := &eventstream.Service{Store: st, Access: repos.Access, Bus: eb, ServerURL: cfg.Server.URL}
+	hooks := &webhook.Service{Store: st, Access: repos.Access, Box: box, Guard: &netguard.Guard{AllowPrivate: cfg.Webhooks.AllowPrivate},
+		Events: evs, Bus: eb, Version: info.Version, Log: log, MaxConc: cfg.Webhooks.MaxConcurrency}
+	nt := &notify.Service{Store: st, Access: repos.Access, Bus: eb, Log: log}
+	hooks.OnDisabled = nt.WebhookDisabled
 	return &api.Deps{
+		Webhooks:    hooks,
+		Notify:      nt,
 		RunnerSvc:   runnerSvc,
 		MaxHookBody: hookMax, Starter: starter, Scheduler: scheduler,
 		SecretBox: box, Masker: masker, Secrets: secrets.New(st, box), RedirectDownloads: cfg.Storage.Kind == "s3" && cfg.Storage.S3.RedirectDownloads,
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
+		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -229,6 +242,13 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 	runner.Start(ctx)
 	go sweepLogs(ctx, deps.Logs, cfg.Pipelines.LogRetention)
 	go sweepCI(ctx, deps.Backend)
+	st.SetEventHook(deps.Bus.Kick)
+	go func() { _ = deps.Bus.Run(ctx) }()
+	go sweepEvents(ctx, st, cfg.Events.Retention)
+	deps.Webhooks.Start(ctx)
+	deps.Notify.Start(ctx)
+	go sweepNotifications(ctx, st, cfg.Notifications.DoneRetention)
+	go sweepDeliveries(ctx, st, cfg.Webhooks.DeliveryRetention)
 	go func() {
 		if n, err := deps.Pipelines.Backfill(ctx); err != nil {
 			log.Warn("pipeline backfill stopped", "err", err)
@@ -432,4 +452,59 @@ func loopbackURL(listen string) string {
 		host = "127.0.0.1"
 	}
 	return "http://" + net.JoinHostPort(host, port)
+}
+
+// sweepEvents deletes outbox Events past events.retention once a day.
+func sweepEvents(ctx context.Context, st *store.Store, retention string) {
+	d, err := model.ParseDuration(retention)
+	if err != nil || d.D <= 0 {
+		return
+	}
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			_, _ = st.Q().SweepEvents(ctx, time.Now().Add(-d.D))
+			_, _ = st.Q().SweepIdempotency(ctx, time.Now().Add(-api.IdempotencyTTL))
+		}
+	}
+}
+
+// sweepDeliveries deletes finished Webhook deliveries past webhooks.delivery_retention once a day.
+func sweepDeliveries(ctx context.Context, st *store.Store, retention string) {
+	d, err := model.ParseDuration(retention)
+	if err != nil || d.D <= 0 {
+		return
+	}
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			_, _ = st.Q().SweepDeliveries(ctx, time.Now().Add(-d.D))
+		}
+	}
+}
+
+// sweepNotifications deletes done notifications past notifications.done_retention once a day.
+func sweepNotifications(ctx context.Context, st *store.Store, retention string) {
+	d, err := model.ParseDuration(retention)
+	if err != nil || d.D <= 0 {
+		return
+	}
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			_, _ = st.Q().SweepDoneNotifications(ctx, time.Now().Add(-d.D))
+		}
+	}
 }

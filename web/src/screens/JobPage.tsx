@@ -11,10 +11,10 @@ import { failureRanges, type FailureEntry } from "../lib/failures";
 
 /**
  * One Job: header with state, attempt switcher (after a retry), a logs.txt download and the Step-sectioned LogView.
- * Status polls every 2 s while the Job is live; running Jobs tail the log over SSE.
+ * Status updates live over the Event stream (polls every 2 s while it is paused); running Jobs tail the log over SSE.
  */
 export function JobPage({ owner, repo, n, jobId }: { owner: string; repo: string; n: string; jobId: string }) {
-  const { data, error } = usePoll<JobDetail>(`/jobs/${jobId}`, (d) => isLive(d.job.status));
+  const { data, error } = usePoll<JobDetail>(`/jobs/${jobId}`, (d) => isLive(d.job.status), 2000, { types: ["job.*", "run.*"], repo: `${owner}/${repo}` });
   const [picked, setPicked] = useState<number | null>(null);
   const job = data?.job;
   const attempt = picked ?? job?.attempt ?? 1;

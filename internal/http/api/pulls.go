@@ -124,6 +124,12 @@ func (d *Deps) getPull(c *gin.Context) {
 		d.fail(c, err)
 		return
 	}
+	tag := etag(det.UpdatedAt)
+	c.Header("ETag", tag)
+	if c.GetHeader("If-None-Match") == tag {
+		c.Status(http.StatusNotModified)
+		return
+	}
 	c.JSON(http.StatusOK, det)
 }
 
@@ -148,6 +154,17 @@ func (d *Deps) updatePull(c *gin.Context) {
 	}
 	ctx, a := c.Request.Context(), actor(c)
 	var err error
+	if m := c.GetHeader("If-Match"); m != "" {
+		cur, gerr := d.Pulls.Get(ctx, a, r, n)
+		if gerr != nil {
+			d.fail(c, gerr)
+			return
+		}
+		if m != etag(cur.UpdatedAt) {
+			Problem(c, http.StatusPreconditionFailed, "pull.stale", "Precondition failed", "the Pull Request changed since you loaded it")
+			return
+		}
+	}
 	if req.Title != nil || req.Body != nil || req.Base != nil {
 		_, err = d.Pulls.Update(ctx, a, r, n, pull.Patch{Title: req.Title, Body: req.Body, Base: req.Base})
 	}
@@ -174,6 +191,7 @@ func (d *Deps) updatePull(c *gin.Context) {
 		d.fail(c, err)
 		return
 	}
+	c.Header("ETag", etag(det.UpdatedAt))
 	c.JSON(http.StatusOK, det)
 }
 

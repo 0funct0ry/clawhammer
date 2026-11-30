@@ -7,6 +7,7 @@ import { useShowAgents } from "../lib/agentFeatures";
 import { greeting } from "../lib/greeting";
 import type { IssuePage } from "../lib/issues";
 import { useUser } from "../lib/session";
+import { useLiveRev } from "../lib/useLiveRev";
 import { useApiGet } from "../lib/useApiGet";
 import { ActivityFeed } from "../parts/ActivityFeed";
 import { ContextSwitcher } from "../parts/ContextSwitcher";
@@ -30,8 +31,9 @@ export function Home() {
   const [context, setContext] = useState("me");
   const [view, setView] = useState("all");
   const g = greeting();
-  const review = useApiGet<IssuePage>(`/search/pulls?q=${encodeURIComponent("is:open review-requested:@me")}&limit=1`);
-  const assigned = useApiGet<IssuePage>(`/search/issues?q=${encodeURIComponent("is:open assignee:@me")}&limit=1`);
+  const liveRev = useLiveRev({ types: ["issue.*", "pull.*", "review.*"] });
+  const review = useApiGet<IssuePage>(`/search/pulls?q=${encodeURIComponent("is:open review-requested:@me")}&limit=1&n=${liveRev}`);
+  const assigned = useApiGet<IssuePage>(`/search/issues?q=${encodeURIComponent("is:open assignee:@me")}&limit=1&n=${liveRev}`);
   const name = user?.display_name ?? "there";
   return (
     <>

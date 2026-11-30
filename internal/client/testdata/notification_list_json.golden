@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "id": "n1",
+      "pinned": false,
+      "reason": "mention",
+      "repo": "a/b",
+      "state": "unread",
+      "subject_ref": "a/b#1",
+      "title": "Bug",
+      "updated_at": "2026-01-01T00:00:00Z",
+      "url": "/a/b/issues/1"
+    }
+  ],
+  "next_cursor": ""
+}

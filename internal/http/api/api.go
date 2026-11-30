@@ -5,15 +5,19 @@ package api
 import (
 	"context"
 	"errors"
+	"github.com/0funct0ry/clawhammer/internal/event/bus"
 	"github.com/0funct0ry/clawhammer/internal/http/sse"
 	"github.com/0funct0ry/clawhammer/internal/logs"
+	"github.com/0funct0ry/clawhammer/internal/notify"
 	"github.com/0funct0ry/clawhammer/internal/secret"
+	"github.com/0funct0ry/clawhammer/internal/service/eventstream"
 	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	runsvc "github.com/0funct0ry/clawhammer/internal/service/run"
 	"github.com/0funct0ry/clawhammer/internal/service/runners"
 	"github.com/0funct0ry/clawhammer/internal/service/secrets"
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
+	"github.com/0funct0ry/clawhammer/internal/service/webhook"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -42,6 +46,11 @@ import (
 
 // Deps are the handler dependencies.
 type Deps struct {
+	Notify          *notify.Service
+	Webhooks        *webhook.Service
+	Events          *eventstream.Service
+	Streams         *streamLimits
+	Bus             *bus.Bus
 	Version, Commit string
 	Store           *store.Store
 	Auth            *auth.Service
@@ -208,6 +217,8 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/pipelines/:stem/schedules", d.listSchedules)
 	g.POST("/repos/:owner/:name/pipelines/:stem/hooks", d.webhookTrigger)
 	d.mountRunnerProtocol(g)
+	g.GET("/events", d.optionalAuth(), d.streamEvents)
+	g.GET("/openapi.json", d.openapiJSON)
 	g.GET("/jobs/:id", d.optionalAuth(), d.getJob)
 	g.GET("/jobs/:id/logs", d.optionalAuth(), d.jobLogs)
 	g.GET("/jobs/:id/logs.txt", d.optionalAuth(), d.jobLogsTxt)
@@ -243,7 +254,7 @@ func Register(r gin.IRouter, d *Deps) {
 	g.GET("/explore/orgs", d.optionalAuth(), d.exploreOrgs)
 	r.GET("/:owner/:repo/raw/*rest", d.requireSetup(), d.optionalAuth(), d.raw)
 
-	a := g.Group("", d.requireAuth())
+	a := g.Group("", d.requireAuth(), d.idempotency())
 	a.POST("/auth/sign-out", d.signOut)
 	a.POST("/pipelines/validate", d.validatePipelines)
 	a.POST("/repos/:owner/:name/pipelines/:stem/plan", d.planPipeline)
@@ -252,6 +263,8 @@ func Register(r gin.IRouter, d *Deps) {
 	a.POST("/repos/:owner/:name/runs/:n/rerun", d.rerunRun)
 	a.POST("/repos/:owner/:name/runs/:n/approve", d.approveRun)
 	d.mountSecrets(a)
+	d.mountWebhooks(a)
+	d.mountNotifications(a)
 	d.mountRunners(a)
 	a.POST("/repos/:owner/:name/pipelines/:stem/schedules/:index/run", d.runSchedule)
 	a.GET("/artifacts/:id/download", d.downloadArtifact)

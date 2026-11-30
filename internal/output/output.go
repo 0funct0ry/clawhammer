@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
 	"text/tabwriter"
 )
@@ -59,65 +58,4 @@ func Table(w io.Writer, header []string, rows [][]string) {
 		fmt.Fprintln(tw, strings.Join(r, "\t"))
 	}
 	_ = tw.Flush()
-}
-
-// Jq evaluates a path-only jq expression against decoded JSON.
-func Jq(v any, expr string) ([]any, error) {
-	expr = strings.TrimSpace(expr)
-	if !strings.HasPrefix(expr, ".") {
-		return nil, fmt.Errorf("unsupported jq expression %q (only path expressions such as .repos[].name)", expr)
-	}
-	cur := []any{v}
-	i := 1
-	for i < len(expr) {
-		switch expr[i] {
-		case '.':
-			i++
-		case '[':
-			j := strings.IndexByte(expr[i:], ']')
-			if j < 0 {
-				return nil, fmt.Errorf("unterminated [ in %q", expr)
-			}
-			idx := expr[i+1 : i+j]
-			i += j + 1
-			var next []any
-			for _, c := range cur {
-				arr, ok := c.([]any)
-				if !ok {
-					return nil, fmt.Errorf("cannot index %T with [%s]", c, idx)
-				}
-				if idx == "" {
-					next = append(next, arr...)
-					continue
-				}
-				n, err := strconv.Atoi(idx)
-				if err != nil || n < -len(arr) || n >= len(arr) {
-					next = append(next, nil)
-					continue
-				}
-				if n < 0 {
-					n += len(arr)
-				}
-				next = append(next, arr[n])
-			}
-			cur = next
-		default:
-			j := i
-			for j < len(expr) && expr[j] != '.' && expr[j] != '[' {
-				j++
-			}
-			key := expr[i:j]
-			i = j
-			var next []any
-			for _, c := range cur {
-				m, ok := c.(map[string]any)
-				if !ok {
-					return nil, fmt.Errorf("cannot read .%s of %T", key, c)
-				}
-				next = append(next, m[key])
-			}
-			cur = next
-		}
-	}
-	return cur, nil
 }

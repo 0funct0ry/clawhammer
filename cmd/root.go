@@ -9,6 +9,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/cliexit"
 	"github.com/0funct0ry/clawhammer/internal/config"
 	"github.com/0funct0ry/clawhammer/internal/flagreg"
+	"github.com/0funct0ry/clawhammer/internal/output"
 )
 
 var (
@@ -51,6 +52,10 @@ func Execute() {
 		var ee *cliexit.Error
 		if errors.As(err, &ee) {
 			os.Exit(ee.Code)
+		}
+		var ue *output.UsageError // a malformed --jq expression is a usage error (exit 2)
+		if errors.As(err, &ue) {
+			os.Exit(2)
 		}
 		os.Exit(1)
 	}

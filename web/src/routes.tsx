@@ -27,7 +27,6 @@ import { PullDetail } from "./screens/PullDetail";
 import { PullList } from "./screens/PullList";
 import { Releases } from "./screens/Releases";
 import { NewRelease } from "./screens/NewRelease";
-import { Notifications } from "./screens/Notifications";
 import { PipelineEditor } from "./screens/PipelineEditor";
 import { UploadFiles } from "./screens/UploadFiles";
 import { Transfers } from "./screens/Transfers";
@@ -51,6 +50,7 @@ import { SignIn } from "./screens/SignIn";
 // Dev-only gallery: its own chunk, so the editors and every primitive stay out of the initial bundle.
 // Run screens (log viewer, graph, dialogs) load on first visit to keep the initial bundle under its budget (SPEC §19.6).
 const RunDetail = lazy(() => import("./screens/RunDetail").then((m) => ({ default: m.RunDetail })));
+const Notifications = lazy(() => import("./screens/Notifications").then((m) => ({ default: m.Notifications })));
 const RunList = lazy(() => import("./screens/RunList").then((m) => ({ default: m.RunList })));
 const ComponentGallery = lazy(() => import("./gallery/ComponentGallery").then((m) => ({ default: m.ComponentGallery })));
 
@@ -80,7 +80,7 @@ export const routes: Route[] = [
   { pattern: "/runs", render: () => <Suspense fallback={null}><RunList /></Suspense> },
   { pattern: "/agents", render: () => <AgentsList /> },
   { pattern: "/leases", render: () => <Leases /> },
-  { pattern: "/notifications", render: () => <Notifications /> },
+  { pattern: "/notifications", render: () => <Suspense fallback={null}><Notifications /></Suspense> },
   { pattern: "/-/transfers", render: () => <Transfers /> },
   { pattern: "/-/starred", render: () => <Starred /> },
   { pattern: "/-/components", render: () => <Suspense fallback={null}><ComponentGallery /></Suspense> },

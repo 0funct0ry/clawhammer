@@ -1,4 +1,5 @@
-import { useState } from "react";
+const WebhooksPanel = lazy(() => import("./WebhooksPanel").then((m) => ({ default: m.WebhooksPanel })));
+import { lazy, Suspense, useState } from "react";
 import { Box } from "../components/Box";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
@@ -99,7 +100,7 @@ export function RepoSettings({ owner, repo, section = "repository" }: { owner: s
         {section === "branches" && <Box title="Branch protection"><ProtectionPanel owner={owner} repo={repo} kind="branch" /></Box>}
         {section === "tags" && <Box title="Tag protection"><ProtectionPanel owner={owner} repo={repo} kind="tag" /></Box>}
         {section === "deploy-keys" && <Box title="Deploy keys"><DeployKeysPanel owner={owner} repo={repo} /></Box>}
-        {section === "webhooks" && <Box title="Webhooks"><EmptyState title="No Webhooks yet" hint="A Webhook sends an HTTP request to another service when an Event happens in this Repository." /></Box>}
+        {section === "webhooks" && <Box title="Webhooks"><Suspense fallback={null}><WebhooksPanel base={enc} /></Suspense></Box>}
         {section === "mirrors" && <Box title="Mirrors"><EmptyState title="No Mirrors yet" hint="Add a push or pull Mirror to keep another remote in sync." /></Box>}
         {(section === "secrets" || section === "variables") && <Box title={title}><CiEntriesPanel base={enc} kind={section} ownerSettingsHref={info.data?.repo.owner_kind === "org" ? `/${owner}/-/settings/${section}` : `/settings/${section}`} /></Box>}
         {section === "caches" && <Box title="Caches"><CachesPanel owner={owner} repo={repo} /></Box>}

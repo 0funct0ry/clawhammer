@@ -10,6 +10,7 @@ import { Input } from "../components/ui/Input";
 import { Select } from "../components/ui/Select";
 import type { IssuePage } from "../lib/issues";
 import type { Repo } from "../lib/repos";
+import { useLiveRev } from "../lib/useLiveRev";
 import { useApiGet } from "../lib/useApiGet";
 import { FilterNav, type FilterItem } from "./FilterNav";
 
@@ -26,7 +27,8 @@ export function GlobalList({ kind, filters, initial }: { kind: "issues" | "pulls
   useEffect(() => { const t = setTimeout(() => setDText(text), 250); return () => clearTimeout(t); }, [text]);
   const token = filters.find((f) => f.id === filter)?.token ?? "";
   const q = useMemo(() => [`is:${state}`, token, repo && `repo:${repo}`, `sort:${sort}`, dText].filter(Boolean).join(" "), [state, token, repo, sort, dText]);
-  const s = useApiGet<IssuePage>(`/search/${kind}?q=${encodeURIComponent(q)}`);
+  const liveRev = useLiveRev({ types: kind === "pulls" ? ["pull.*", "issue.*"] : ["issue.*"] });
+  const s = useApiGet<IssuePage>(`/search/${kind}?q=${encodeURIComponent(q)}&n=${liveRev}`);
   const repos = useApiGet<{ repos: Repo[] }>("/repos");
   const names = (repos.data?.repos ?? []).map((r) => `${r.owner}/${r.name}`);
   const Row = kind === "pulls" ? PullRow : IssueRow;

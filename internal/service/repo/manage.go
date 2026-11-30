@@ -315,6 +315,9 @@ func (s *Service) Delete(ctx context.Context, actor *store.UserRow, r *domain.Re
 		if err := q.SoftDeleteRepo(ctx, r.ID, s.Now()); err != nil {
 			return err
 		}
+		if err := q.InsertEvent(ctx, "repo.deleted", r.OwnerID, r.ID, actor.ID, map[string]any{"repo": r.Owner + "/" + r.Name}, s.Now()); err != nil {
+			return err
+		}
 		return q.WriteAudit(ctx, store.AuditEntry{ActorID: actor.ID, Action: "repo.delete", Subject: r.Owner + "/" + r.Name, OrgID: orgIDOf(r)}, s.Now())
 	})
 }

@@ -66,6 +66,9 @@ func Warnings(cfg *config.Config) []string {
 			w = append(w, "listening on a non-loopback address without an https server.url: session cookies will not be marked Secure")
 		}
 	}
+	if cfg.Webhooks.AllowPrivate {
+		w = append(w, "webhooks.allow_private = true: Webhooks may target loopback, private and link-local addresses (SSRF guard off)")
+	}
 	return w
 }
 
