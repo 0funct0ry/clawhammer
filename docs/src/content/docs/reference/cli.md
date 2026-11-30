@@ -27,6 +27,7 @@ All Run commands take `-R owner/name` and need a login.
 | `run cancel N` | Cancels a Run (or rejects one that waits for approval). |
 | `run rerun N [-Z]` | Re-runs a completed Run as a new Run; `--failed` re-runs only the failed Jobs. |
 | `run approve N` | Approves a fork pull request Run. |
+| `run failures [N] [-J job] [-F json\|sarif\|text]` | Prints the structured failures of a Run (default: the Repository's most recent Run). `text` is one line per finding and the default on a terminal; `json` is the default when piped. Exit `0` when printed (even with failures), `4` when the Run is not found. |
 | `run artifacts list N` | Lists a Run's Artifacts. |
 | `run artifacts download N [-n NAME] [-O DIR]` | Downloads and extracts Artifacts into `DIR/<name>/` (default `.`); extraction refuses paths that would leave the directory. |
 

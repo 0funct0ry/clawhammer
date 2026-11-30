@@ -72,6 +72,9 @@ Commit list and commit detail documents carry the rolled-up `status` (`success`,
 | `GET /jobs/{id}/logs.txt` | Plain text; `ansi=1` keeps colours. |
 | `GET /repos/{o}/{r}/pulls/{n}/checks` | The newest Run of each Pipeline on the head commit plus the state of every required check. |
 | `GET /repos/{o}/{r}/runs/{n}/artifacts` | The Run's Artifacts (`name`, `job_key`, `size`, `file_count`, `sha256`, `status`, `expires_at`). Readable like the Run. |
+| `GET /repos/{o}/{r}/runs/{n}/failures` | The merged failure bundle of a Run (`{n}` may also be a Run id). Filters `job`, `severity` (minimum), `path` (prefix), `new=true`, `limit` (default 200, max 1000); `format=json\|sarif`. `partial: true` while the Run is running. `ETag`; `Cache-Control: private, max-age=0` until completed, `max-age=60` after. |
+| `GET /repos/{o}/{r}/jobs/{id}/failures` | One Job's bundle. |
+| `GET /repos/{o}/{r}/pulls/{n}/failures` | Findings with a path of the newest Run of each Pipeline on the pull request head commit (one request per Files page; `path` filters by prefix). |
 | `GET /artifacts/{id}/download` | Streams the `tar.zst` (or `302` to a presigned URL with `storage.s3.redirect_downloads`). Needs a signed-in User or token with read access; anything else, and private Repositories, is `404`; expired is `410`. |
 | `GET /repos/{o}/{r}/pipelines/{stem}/schedules` | The registered schedule entries with `next_at`, `last_fired_at` and `last_run_number`. |
 | `POST /repos/{o}/{r}/pipelines/{stem}/schedules/{index}/run` | *Run now*: fires the entry immediately as a `schedule` Run started by you; write access; does not change `next_at`. `404` for an unknown entry. |
@@ -110,4 +113,5 @@ The Runner protocol lives under `/api/v1/runner`. Every request carries `X-Clawh
 | `POST /runner/jobs/{id}/logs?attempt=` | NDJSON of log lines, at most 64 KiB; the server masks Secrets. |
 | `POST /runner/jobs/{id}/steps/{idx}` | A Step state change. |
 | `PUT\|GET\|DELETE /runner/jobs/{id}/blob?key=` | Artifact and cache objects, streamed through the server. Only the Job's own Artifact keys and its Repository's cache keys are allowed. |
+| `POST /runner/jobs/{id}/reports` | Ships raw report files (additive; older servers answer `404`, which the Runner logs). The server parses them. |
 | `POST /runner/jobs/{id}/artifacts`, `…/cache/commit`, `…/cache/results` | Registers an uploaded Artifact or cache and records cache outcomes. |

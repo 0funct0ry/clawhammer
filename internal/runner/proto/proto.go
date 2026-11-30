@@ -30,6 +30,25 @@ type Server interface {
 	CommitCache(ctx context.Context, jobID string, c CacheCommit) error
 	// SetCacheResults records the per-Job hit/partial/miss/error outcomes.
 	SetCacheResults(ctx context.Context, jobID string, rs []CacheResult) error
+	// ReportFiles ships raw report files (M15, additive). The server parses them; it is called before Complete.
+	// Older servers answer 404, which a Runner treats as "not supported".
+	ReportFiles(ctx context.Context, jobID string, files []ReportFile) error
+}
+
+// ReportSpec is a `reports:` entry of the Job.
+type ReportSpec struct {
+	Format string `json:"format"`
+	Path   string `json:"path"`
+}
+
+// ReportFile is one collected report, sent raw. StepIndex is -1 when unknown. Missing marks a declared
+// non-glob path that did not exist (Data is empty).
+type ReportFile struct {
+	Format    string `json:"format"`
+	Path      string `json:"path"`
+	StepIndex int    `json:"step_index"`
+	Missing   bool   `json:"missing,omitempty"`
+	Data      []byte `json:"data,omitempty"`
 }
 
 // ServiceSpec is one sidecar container of a Job; env is rendered at claim time.
@@ -158,6 +177,7 @@ type JobPayload struct {
 	ForkPR    bool              `json:"fork_pr,omitempty"`
 	Artifacts []ArtifactSpec    `json:"artifacts,omitempty"`
 	Caches    []CachePlan       `json:"caches,omitempty"`
+	Reports   []ReportSpec      `json:"reports,omitempty"`
 	Secrets   map[string]string `json:"secrets"` // always empty in M13
 }
 

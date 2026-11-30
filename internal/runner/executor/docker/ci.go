@@ -2,6 +2,7 @@ package docker
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"time"
 
@@ -108,6 +109,7 @@ func FinishCI(p *proto.JobPayload, fetch ci.ArchiveFunc, storage ci.Storage, res
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	collectReports(ctx, p, fetch, sink, cs)
 	if storage == nil {
 		if len(p.Artifacts) > 0 || len(p.Caches) > 0 {
 			say("artifacts and caches are unavailable: no storage configured")
@@ -167,4 +169,39 @@ func FinishCI(p *proto.JobPayload, fetch ci.ArchiveFunc, storage ci.Storage, res
 		}
 	}
 	cs.CacheResults(results)
+}
+
+// collectReports reads the Job's report files and ships them raw (before Artifacts; never changes the result).
+// Notices go to the "Collect reports" log section (step -3).
+func collectReports(ctx context.Context, p *proto.JobPayload, fetch ci.ArchiveFunc, sink Sink, cs CISink) {
+	rs, _ := cs.(ReportSink)
+	if rs == nil || len(p.Reports) == 0 {
+		return
+	}
+	say := func(f string, a ...any) { sink.Line(-3, "stdout", fmt.Sprintf(f, a...)) }
+	var out []proto.ReportFile
+	for _, r := range p.Reports {
+		files, notices, missing, err := ci.CollectFiles(ctx, fetch, []string{r.Path})
+		for _, n := range notices {
+			say("%s", n)
+		}
+		if err != nil {
+			say("report %s: %v", r.Path, err)
+			continue
+		}
+		for _, f := range files {
+			out = append(out, proto.ReportFile{Format: r.Format, Path: f.Path, StepIndex: -1, Data: f.Data})
+			say("report %s (%s, %d bytes)", f.Path, r.Format, len(f.Data))
+		}
+		for _, m := range missing {
+			out = append(out, proto.ReportFile{Format: r.Format, Path: m, StepIndex: -1, Missing: true})
+			say("report %s: not found", m)
+		}
+	}
+	if len(out) == 0 {
+		return
+	}
+	if err := rs.Reports(out); err != nil {
+		say("reports were not accepted by the server (older server?): %v", err)
+	}
 }

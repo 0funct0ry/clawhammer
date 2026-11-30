@@ -17,11 +17,14 @@ import type { ArtifactJson } from "../lib/artifacts";
 import { keyState, runGraph } from "../lib/runGraph";
 import { isLive, refLabel, type RunJson } from "../lib/runs";
 import { usePoll } from "../lib/usePoll";
+import { useApiGet } from "../lib/useApiGet";
+import { FailuresTab } from "../components/failures/FailuresTab";
+import type { RunBundle } from "../lib/failures";
 import { Link } from "../router/Link";
 
 /**
  * A Run: header (status, title, `Pipeline #n`), trigger line, approval and stuck-queue hints, Cancel / Re-run ▾, stat cards, the Job
- * graph with live state (matrix Jobs collapse to ×N with a status mix) and tabs Logs (the selected Job) and Pipeline source (the frozen file).
+ * graph with live state (matrix Jobs collapse to ×N with a status mix) and tabs Logs (the selected Job), Failures (completed Runs with findings) and Pipeline source (the frozen file).
  * Polls every 2 s while the Run is live.
  */
 export function RunPage({ owner, repo, n }: { owner: string; repo: string; n: string }) {
@@ -29,6 +32,7 @@ export function RunPage({ owner, repo, n }: { owner: string; repo: string; n: st
   const [tick, setTick] = useState(0);
   const { data, error } = usePoll<RunJson>(`${url}?t=${tick}`, (r) => isLive(r.status));
   const arts = usePoll<{ artifacts: ArtifactJson[] }>(`${url}/artifacts?t=${tick}`, () => !!data && isLive(data.status));
+  const fails = useApiGet<RunBundle>(data && !isLive(data.status) ? `${url}/failures?t=${tick}` : null).data;
   const [tab, setTab] = useState("logs");
   const [key, setKey] = useState<string | null>(null);
   if (error && !data) return <p role="alert" className="p-4">Could not load this Run: {error}</p>;
@@ -56,10 +60,11 @@ export function RunPage({ owner, repo, n }: { owner: string; repo: string; n: st
       {stuck.length > 0 && <p role="status" className="m-0 text-xs">{stuck[0].hint}</p>}
       <RunStatCards run={data} artifacts={arts.data?.artifacts.length} />
       {jobs.length > 0 && <JobGraph graph={graph} live={live} onSelectKey={(k) => { setKey(k); setTab("logs"); }} />}
-      <Tabs label="Run" value={tab} onChange={setTab} tabs={[{ id: "logs", label: "Logs" }, { id: "artifacts", label: "Artifacts" }, { id: "source", label: "Pipeline source" }]} />
+      <Tabs label="Run" value={tab} onChange={setTab} tabs={[{ id: "logs", label: "Logs" }, ...(fails && fails.summary.errors + fails.summary.warnings + fails.summary.notes > 0 ? [{ id: "failures", label: "Failures", count: fails.summary.errors }] : []), { id: "artifacts", label: "Artifacts" }, { id: "source", label: "Pipeline source" }]} />
       <Card className="overflow-hidden">
         {tab === "logs"
-          ? <RunJobPanel key={selectedKey} owner={owner} repo={repo} n={data.number} instances={instances} />
+          ? <RunJobPanel key={selectedKey} owner={owner} repo={repo} n={data.number} instances={instances} failureJobs={fails?.jobs} />
+          : tab === "failures" && fails ? <FailuresTab bundle={fails} owner={owner} repo={repo} />
           : tab === "artifacts" ? <ArtifactsPanel artifacts={arts.data?.artifacts ?? []} />
           : data.source ? <PipelineSource source={data.source} format={data.pipeline_format ?? "yaml"} errors={[]} /> : <p className="m-0 p-3 text-[13px]">The Pipeline source was not recorded for this Run.</p>}
       </Card>

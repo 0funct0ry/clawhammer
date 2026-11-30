@@ -15,8 +15,9 @@ export function buildRows(lines: LogEntry[], steps: StepInfo[], collapsed: Reado
     if (a) a.push(l); else by.set(l.step, [l]);
   }
   // Set up job first, the Steps in order, and the synthetic "Service logs" section (step -2) last.
-  const order = [...new Set([...(by.has(-1) ? [-1] : []), ...steps.map((s) => s.idx), ...[...by.keys()].filter((k) => k !== -2)])].sort((a, b) => a - b);
+  const order = [...new Set([...(by.has(-1) ? [-1] : []), ...steps.map((s) => s.idx), ...[...by.keys()].filter((k) => k !== -2 && k !== -3)])].sort((a, b) => a - b);
   if (by.has(-2)) order.push(-2);
+  if (by.has(-3)) order.push(-3); // "Collect reports" (M15)
   const info = new Map(steps.map((s) => [s.idx, s]));
   const rows: LogRow[] = [];
   for (const idx of order) {
@@ -24,7 +25,7 @@ export function buildRows(lines: LogEntry[], steps: StepInfo[], collapsed: Reado
     const ls = by.get(idx) ?? [];
     if (!ls.length && (!s || s.status === "pending")) continue;
     const isCollapsed = collapsed.has(idx);
-    rows.push({ kind: "head", step: idx, name: idx === -1 ? "Set up job" : idx === -2 ? "Service logs" : s?.name ?? `Step ${idx + 1}`, status: s?.status ?? "completed",
+    rows.push({ kind: "head", step: idx, name: idx === -1 ? "Set up job" : idx === -2 ? "Service logs" : idx === -3 ? "Collect reports" : s?.name ?? `Step ${idx + 1}`, status: s?.status ?? "completed",
       conclusion: s?.conclusion ?? "", count: ls.length, collapsed: isCollapsed, ignored: !!s?.ignored });
     if (!isCollapsed) for (const entry of ls) rows.push({ kind: "line", entry });
   }

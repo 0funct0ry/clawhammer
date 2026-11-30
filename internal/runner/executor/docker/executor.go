@@ -55,6 +55,11 @@ type Sink interface {
 }
 
 // CISink is implemented by sinks that can report Artifacts and caches to the server.
+// ReportSink is implemented by sinks that accept raw report files (M15).
+type ReportSink interface {
+	Reports(files []proto.ReportFile) error
+}
+
 type CISink interface {
 	Artifact(a proto.ArtifactReport) error
 	CacheCommit(c proto.CacheCommit) error

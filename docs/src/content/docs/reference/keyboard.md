@@ -50,4 +50,4 @@ A `g` chord waits 900 ms for its second key.
 | Keys | Action |
 |---|---|
 | `f` | Follow the log (jump to the end) |
-| `n` / `p` | Next / previous failing line |
+| `n` / `p` | Next / previous failure in the log (finding ranges; failed Steps when the Job has no findings) |

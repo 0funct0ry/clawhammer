@@ -298,6 +298,13 @@ type ExecSpec struct {
 	ServiceDecls []ServiceDecl  `json:"service_decls,omitempty"`
 	Artifacts    []ArtifactDecl `json:"artifacts,omitempty"`
 	Cache        []CacheDecl    `json:"cache,omitempty"`
+	Reports      []ReportDecl   `json:"reports,omitempty"`
+}
+
+// ReportDecl is a `reports:` entry (M15).
+type ReportDecl struct {
+	Format string `json:"format"`
+	Path   string `json:"path"`
 }
 
 // ServiceDecl is a `services:` entry; image and env values are rendered at claim time.
@@ -374,13 +381,8 @@ func execSpec(p *model.Pipeline, j model.Job, jp plan.JobPlan) ExecSpec {
 	for _, c := range j.Cache {
 		sp.Cache = append(sp.Cache, CacheDecl{Key: string(c.Key), Paths: c.Paths, RestoreKeys: c.RestoreKeys})
 	}
-	for _, k := range []struct {
-		name string
-		used bool
-	}{{"reports", len(j.Reports) > 0}} {
-		if k.used {
-			sp.Notices = append(sp.Notices, k.name+" is not supported yet and was ignored (arrives in a later release)")
-		}
+	for _, r := range j.Reports {
+		sp.Reports = append(sp.Reports, ReportDecl{Format: r.Format, Path: r.Path})
 	}
 	return sp
 }

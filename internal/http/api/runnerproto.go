@@ -277,6 +277,24 @@ func (d *Deps) runnerArtifact(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+func (d *Deps) runnerReports(c *gin.Context) {
+	j, _, ok := d.runnerJob(c)
+	if !ok {
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 128<<20)
+	var files []proto.ReportFile
+	if c.ShouldBindJSON(&files) != nil {
+		bad(c)
+		return
+	}
+	if err := d.Backend.ReportFiles(c.Request.Context(), j.ID, files); err != nil {
+		d.fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 func (d *Deps) runnerCacheCommit(c *gin.Context) {
 	j, _, ok := d.runnerJob(c)
 	if !ok {
@@ -415,6 +433,7 @@ func (d *Deps) mountRunnerProtocol(g *gin.RouterGroup) {
 	a.POST("/jobs/:id/logs", d.runnerLogs)
 	a.POST("/jobs/:id/steps/:idx", d.runnerStep)
 	a.POST("/jobs/:id/artifacts", d.runnerArtifact)
+	a.POST("/jobs/:id/reports", d.runnerReports)
 	a.POST("/jobs/:id/cache/commit", d.runnerCacheCommit)
 	a.POST("/jobs/:id/cache/results", d.runnerCacheResults)
 	a.PUT("/jobs/:id/blob", d.runnerBlobPut)

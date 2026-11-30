@@ -13,6 +13,10 @@ import type { CompareDoc } from "../lib/browse";
 import { errorText } from "../lib/errorText";
 import { groupThreads, pendingCount, type ReviewOverview } from "../lib/reviews";
 import type { User } from "../lib/session";
+import { useApiGet } from "../lib/useApiGet";
+import { placeAnnotations, prFailures, type PullFailuresDoc } from "../lib/failures";
+import { DiffAnnotation } from "../components/failures/DiffAnnotation";
+import { OutsideDiffBanner } from "../components/failures/OutsideDiffBanner";
 
 /**
  * Files changed tab of a Pull Request: a file tree on the left (toggle in the sticky toolbar) and the diff on the right with Unified/Split,
@@ -22,11 +26,23 @@ import type { User } from "../lib/session";
  * Code review: click a line number (Shift-click extends to a range; Enter on the focused number works
  * too) to open the inline composer, buffer comments into your pending review, then the "Review changes" popover
  * to submit Comment / Approve / Request changes. Suggestions can be applied one by one or queued and
- * committed as a single commit. Owners come from CODEOWNERS. `onChange` reloads the page data.
+ * committed as a single commit. Owners come from CODEOWNERS. Failure findings (M15) of the newest Run per Pipeline on the head commit appear as annotation rows under the lines they point at (new side, lines in the diff only); the rest sit in a collapsed per-file banner. `onChange` reloads the page data.
  */
 export function PullFiles({ url, compare, owner, repo, overview, user, authorSlug, canWrite, onChange }: {
   url: string; compare: CompareDoc; owner: string; repo: string; overview?: ReviewOverview; user?: User; authorSlug?: string; canWrite?: boolean; onChange?: () => void;
 }) {
+  const failDoc = useApiGet<PullFailuresDoc>(`${url}/failures`).data;
+  const prFails = useMemo(() => (failDoc ? prFailures(failDoc) : []), [failDoc]);
+  const runs = failDoc?.runs.filter((r) => r.failures.length) ?? [];
+  const annotate = prFails.length === 0 ? undefined : (file: CompareDoc["files"][number]) => {
+    const mine = prFails.filter((f) => f.path === file.path);
+    if (!mine.length) return undefined;
+    const shown = new Set<number>();
+    for (const h of file.hunks ?? []) for (const l of h.lines) if (l.new !== undefined && l.new !== null && l.kind !== "-") shown.add(l.new);
+    const { byLine, outside, hidden } = placeAnnotations(mine, shown);
+    return { line: (n: number) => byLine.get(n)?.map((f, i) => <DiffAnnotation key={`${f.fingerprint}:${i}`} f={f} owner={owner} repo={repo} />),
+      banner: <OutsideDiffBanner findings={outside} hidden={hidden} owner={owner} repo={repo} /> };
+  };
   const [ws, setWs] = useState(false);
   const [composer, setComposer] = useState<(Anchor & { path: string }) | null>(null);
   const [batch, setBatch] = useState<string[]>([]);
@@ -85,7 +101,8 @@ export function PullFiles({ url, compare, owner, repo, overview, user, authorSlu
       <div>
         <BatchApplyBar count={batch.length} busy={busy} onClear={() => setBatch([])}
           onApply={() => { setBusy(true); swallow(run(() => api("POST", `${url}/suggestions/apply`, { comments: batch }), "Suggestions committed").then(() => setBatch([])).finally(() => setBusy(false))); }} />
-        <DiffFiles files={compare.files} ignoreWs={ws} onIgnoreWs={setWs} review={review} toolbar={toolbar} lead={lead} viewedPaths={user ? viewed : undefined} onViewedChange={markViewed}
+        {runs.length > 0 && <p role="status" className="m-0 px-1 pb-2 text-xs text-muted-foreground">Failures from {runs.map((r) => `${r.pipeline} #${r.number} (${r.sha.slice(0, 7)})`).join(", ")}</p>}
+        <DiffFiles annotate={annotate} files={compare.files} ignoreWs={ws} onIgnoreWs={setWs} review={review} toolbar={toolbar} lead={lead} viewedPaths={user ? viewed : undefined} onViewedChange={markViewed}
           loadFile={async (p) => (await api<CompareDoc>("GET", `${url}/compare?path=${encodeURIComponent(p)}${ws ? "&ignore_ws=1" : ""}`)).files.find((f) => f.path === p)} />
       </div>
     </div>

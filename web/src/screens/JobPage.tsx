@@ -5,6 +5,9 @@ import { Link } from "../router/Link";
 import { isLive, stateLabel, type JobDetail } from "../lib/runs";
 import { useJobLogs } from "../lib/useJobLogs";
 import { usePoll } from "../lib/usePoll";
+import { useApiGet } from "../lib/useApiGet";
+import { FailuresStrip } from "../components/failures/FailuresStrip";
+import { failureRanges, type FailureEntry } from "../lib/failures";
 
 /**
  * One Job: header with state, attempt switcher (after a retry), a logs.txt download and the Step-sectioned LogView.
@@ -17,6 +20,8 @@ export function JobPage({ owner, repo, n, jobId }: { owner: string; repo: string
   const attempt = picked ?? job?.attempt ?? 1;
   const live = !!job && isLive(job.status) && attempt === job.attempt;
   const { lines } = useJobLogs(jobId, attempt, live);
+  const done = !!job && !isLive(job.status);
+  const fails = useApiGet<{ failures: FailureEntry[] }>(done ? `/repos/${owner}/${repo}/jobs/${jobId}/failures` : null).data?.failures ?? [];
   if (error && !data) return <p role="alert" className="p-4">Could not load this Job: {error}</p>;
   if (!job || !data) return <p className="p-4">Loading…</p>;
   return (
@@ -38,7 +43,8 @@ export function JobPage({ owner, repo, n, jobId }: { owner: string; repo: string
         <a href={`/api/v1/jobs/${jobId}/logs.txt?attempt=${attempt}`} className="text-sm" download>Download logs</a>
       </header>
       {data.cache_results && data.cache_results.length > 0 && <div className="pb-2"><CacheChips results={data.cache_results} /></div>}
-      <LogView lines={lines} steps={job.steps ?? []} complete={!live} streaming={live} truncated={data.log_truncated} expired={data.logs_expired} />
+      <FailuresStrip entries={fails} />
+      <LogView lines={lines} steps={job.steps ?? []} complete={!live} streaming={live} truncated={data.log_truncated} expired={data.logs_expired} failureRanges={failureRanges(fails)} />
     </section>
   );
 }

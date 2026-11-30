@@ -331,6 +331,9 @@ func (s sink) Line(step int, stream, text string) {
 func (s sink) Artifact(a proto.ArtifactReport) error {
 	return s.a.Server.ReportArtifact(context.Background(), s.p.JobID, a)
 }
+func (s sink) Reports(files []proto.ReportFile) error {
+	return s.a.Server.ReportFiles(context.Background(), s.p.JobID, files)
+}
 func (s sink) CacheCommit(c proto.CacheCommit) error {
 	return s.a.Server.CommitCache(context.Background(), s.p.JobID, c)
 }

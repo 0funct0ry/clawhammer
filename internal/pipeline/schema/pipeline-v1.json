@@ -519,7 +519,11 @@
           "enum": [
             "go-test-json",
             "junit",
-            "sarif"
+            "sarif",
+            "tap",
+            "checkstyle",
+            "eslint-json",
+            "cargo-test-json"
           ],
           "type": "string"
         },

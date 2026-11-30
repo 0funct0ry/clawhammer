@@ -68,3 +68,20 @@ describe("code review", () => {
     expect(JSON.parse(String(calls.find((c) => c.key.endsWith("apply"))?.init?.body))).toEqual({ comments: ["S1"] });
   });
 });
+
+describe("failure annotations (M15)", () => {
+  it("annotates a line in the diff and banners findings outside it", async () => {
+    const { PullFiles: PF } = await import("./PullFiles");
+    const compare = { files: [{ path: "a.go", status: "M", added: 1, deleted: 0, binary: false, hunks: [{ old_start: 1, old_lines: 1, new_start: 1, new_lines: 2, lines: [{ kind: " ", old: 1, new: 1, text: "x" }, { kind: "+", old: null, new: 2, text: "y" }] }] }] };
+    const doc = { sha: "abcdef0", runs: [{ pipeline: "ci", number: 9, sha: "abcdef0", status: "completed", jobs: { j: "lint" }, failures: [
+      { tool: "eslint", severity: "error", kind: "lint", path: "a.go", line: 2, message: "inline one", fingerprint: "1", first_seen_run: 9, log_ref: { job_id: "j", lines: [1, 2] } },
+      { tool: "eslint", severity: "warning", kind: "lint", path: "a.go", line: 80, message: "far one", fingerprint: "2", first_seen_run: 4 }] }] };
+    vi.stubGlobal("fetch", async (u: string) => new Response(JSON.stringify(u.endsWith("/failures") ? doc : {}), { status: 200, headers: { "content-type": "application/json" } }));
+    const { render: r, screen: sc } = await import("@testing-library/react");
+    r(<PF url="/repos/o/r/pulls/1" compare={compare as never} owner="o" repo="r" />);
+    expect(await sc.findByText("inline one")).toBeInTheDocument();
+    expect(sc.getByText("1 finding outside the changed lines")).toBeInTheDocument();
+    expect(sc.getByText(/Failures from ci #9 \(abcdef0\)/)).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+});

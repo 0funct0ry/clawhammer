@@ -81,3 +81,24 @@ it("shows the Artifacts count and tab with a download link", async () => {
   expect(await screen.findByRole("link", { name: "Download dist" })).toHaveAttribute("href", "/api/v1/artifacts/A1/download");
   expect(screen.getByLabelText("Run summary")).toHaveTextContent("Artifacts1");
 });
+
+const bundle = (errors: number) => ({ schema: "clawhammer.failures/v1", run: { id: "R", number: 3, sha: "abcdef1234", ref: "refs/heads/main" }, summary: { failed: errors, errors, warnings: 0, notes: 0, truncated: 0 },
+  jobs: [{ key: "test", job_id: "J2", conclusion: "failure", exit_code: 1, summary: { failed: errors, errors, warnings: 0, notes: 0, truncated: 0 },
+    failures: errors ? [{ tool: "go-test", severity: "error", kind: "test", test: "TestRetry", path: "a_test.go", line: 4, message: "expected 5", fingerprint: "f", first_seen_run: 3, log_ref: { job_id: "J2", lines: [1, 1] } }] : [] }] });
+
+it("shows the Failures tab with a count when the Run has findings", async () => {
+  mockFetch({ ...routes(run()), "GET /api/v1/repos/o/r/runs/3/failures": { body: bundle(1) } });
+  render(<Router><RunPage owner="o" repo="r" n="3" /></Router>);
+  const tab = await screen.findByRole("tab", { name: /Failures/ });
+  expect(tab).toHaveTextContent("1");
+  await userEvent.click(tab);
+  expect(await screen.findByText("TestRetry")).toBeInTheDocument();
+  expect(screen.getByText("new")).toBeInTheDocument();
+});
+
+it("hides the Failures tab when there are no findings", async () => {
+  mockFetch({ ...routes(run()), "GET /api/v1/repos/o/r/runs/3/failures": { body: bundle(0) } });
+  render(<Router><RunPage owner="o" repo="r" n="3" /></Router>);
+  await screen.findByText("test log");
+  expect(screen.queryByRole("tab", { name: /Failures/ })).toBeNull();
+});

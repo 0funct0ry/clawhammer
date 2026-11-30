@@ -250,7 +250,7 @@ type Artifact struct {
 // Report is a test or lint result file.
 type Report struct {
 	// Format is the report format.
-	Format string `pipeline:"format,required" json:"format" enum:"go-test-json,junit,sarif" enumcode:"report.format.unknown"`
+	Format string `pipeline:"format,required" json:"format" enum:"go-test-json,junit,sarif,tap,checkstyle,eslint-json,cargo-test-json" enumcode:"report.format.unknown"`
 	// Path is the report file path.
 	Path string `pipeline:"path,required" json:"path"`
 }

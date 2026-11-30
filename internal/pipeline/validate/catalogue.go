@@ -66,7 +66,7 @@ var Catalogue = []CodeInfo{
 	{"cache.paths.empty", "error", "Artifacts etc.", "A cache has no paths."},
 	{"artifact.name.duplicate", "error", "Artifacts etc.", "Two artifacts share a name."},
 	{"artifact.when.invalid", "error", "Artifacts etc.", "`artifacts.when` is not always, success or failure."},
-	{"report.format.unknown", "error", "Artifacts etc.", "A report format is unknown."},
+	{"report.format.unknown", "error", "Artifacts etc.", "A report format is unknown (use go-test-json, junit, sarif, tap, checkstyle, eslint-json or cargo-test-json)."},
 	{"release.assets.invalid", "error", "Artifacts etc.", "A release asset glob is empty or malformed."},
 	{"release.no_tag_trigger", "warning", "Artifacts etc.", "`release` is set but nothing triggers on tags."},
 	{"glob.invalid", "error", "Artifacts etc.", "A cache or artifact glob is malformed."},

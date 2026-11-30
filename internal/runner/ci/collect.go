@@ -195,3 +195,77 @@ func Decompress(r io.Reader) (io.ReadCloser, error) {
 	}
 	return zr.IOReadCloser(), nil
 }
+
+// Report limits (M15).
+const (
+	MaxReportFiles = 20
+	MaxReportFile  = 20 << 20
+	MaxReportTotal = 50 << 20
+)
+
+// RawFile is one file read out of an archive.
+type RawFile struct {
+	Path string // path relative to /workspace when inside it, else absolute
+	Data []byte
+}
+
+// CollectFiles reads regular files selected by patterns (globs allowed) as raw bytes, applying the
+// report limits. Files over a limit are skipped and described in notices. missing lists patterns
+// without glob syntax that matched nothing.
+func CollectFiles(ctx context.Context, fetch ArchiveFunc, patterns []string) (files []RawFile, notices, missing []string, err error) {
+	seen := map[string]bool{}
+	var total int64
+	for _, pat := range patterns {
+		abs := Absolutize(pat)
+		base := LiteralPrefix(abs)
+		rc, ferr := fetch(ctx, base)
+		if errors.Is(ferr, ErrNoPath) {
+			if !hasMeta(pat) {
+				missing = append(missing, pat)
+			}
+			continue
+		}
+		if ferr != nil {
+			return files, notices, missing, ferr
+		}
+		before := len(files)
+		tr := tar.NewReader(rc)
+		for {
+			h, terr := tr.Next()
+			if terr != nil {
+				break
+			}
+			full := path.Join(path.Dir(base), strings.TrimPrefix(h.Name, "/"))
+			if h.Typeflag != tar.TypeReg || !matches(abs, full) || seen[full] {
+				continue
+			}
+			rel := full
+			if strings.HasPrefix(full, Workspace+"/") {
+				rel = strings.TrimPrefix(full, Workspace+"/")
+			}
+			switch {
+			case len(files) >= MaxReportFiles:
+				notices = append(notices, "report "+rel+": skipped, more than 20 report files")
+				continue
+			case h.Size > MaxReportFile:
+				notices = append(notices, "report "+rel+": skipped, larger than 20 MiB")
+				continue
+			case total+h.Size > MaxReportTotal:
+				notices = append(notices, "report "+rel+": skipped, 50 MiB per Job exceeded")
+				continue
+			}
+			data, rerr := io.ReadAll(io.LimitReader(tr, MaxReportFile+1))
+			if rerr != nil || len(data) > MaxReportFile {
+				continue
+			}
+			seen[full] = true
+			total += int64(len(data))
+			files = append(files, RawFile{Path: rel, Data: data})
+		}
+		rc.Close()
+		if len(files) == before && !hasMeta(pat) {
+			missing = append(missing, pat)
+		}
+	}
+	return files, notices, missing, nil
+}

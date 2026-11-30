@@ -22,9 +22,11 @@ export interface DiffReview {
  * "N / M viewed", then Ignore/Hide whitespace, Unified/Split and `toolbar` (e.g. Review changes). Viewed marks are local unless
  * `viewedPaths` + `onViewedChange` make them controlled (the Pull Request page stores them on the server).
  */
-export function DiffFiles({ files, ignoreWs, onIgnoreWs, loadFile, review, toolbar, lead, viewedPaths, onViewedChange }: {
+export function DiffFiles({ files, ignoreWs, onIgnoreWs, loadFile, review, toolbar, lead, viewedPaths, onViewedChange, annotate }: {
   files: FileDoc[]; ignoreWs: boolean; onIgnoreWs: (v: boolean) => void; loadFile: (path: string) => Promise<FileDoc | undefined>;
   review?: DiffReview; toolbar?: ReactNode; lead?: ReactNode; viewedPaths?: string[]; onViewedChange?: (path: string, viewed: boolean) => void;
+  /** Failure annotations per file (M15): inline rows by new-side line and a banner for findings outside the diff. */
+  annotate?: (file: FileDoc) => { line: (n: number) => ReactNode; banner?: ReactNode } | undefined;
 }) {
   const [split, setSplit] = useState(false);
   const [local, setLocal] = useState<Record<string, boolean>>({});
@@ -54,10 +56,12 @@ export function DiffFiles({ files, ignoreWs, onIgnoreWs, loadFile, review, toolb
       </div>
       {files.map((f) => {
         const file = loaded[f.path] ?? f;
+        const ann = annotate?.(file);
         return (
           <FileDiffView key={f.path} file={file} split={split} viewed={isViewed(f.path)} onViewed={(v) => setViewed(f.path, v)}
             owners={review?.owners?.[f.path]} threads={review?.threads.filter((t) => t.root.path === f.path)} renderThread={review?.renderThread}
             composer={review?.composer?.path === f.path ? review.composer : null} renderComposer={review ? (a, sel) => review.renderComposer({ ...a, path: f.path }, sel) : undefined}
+            annotate={ann?.line} banner={ann?.banner}
             onLineClick={review ? (line, side, shift) => review.onLineClick(f.path, line, side, shift) : undefined}
             onLoad={() => { void loadFile(f.path).then((d) => d && setLoaded((s) => ({ ...s, [f.path]: { ...d, lazy: false } }))); }} />
         );

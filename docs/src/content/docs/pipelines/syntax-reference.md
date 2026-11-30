@@ -169,7 +169,7 @@ Report is a test or lint result file.
 
 | Key | Type | Required | Description |
 |---|---|---|---|
-| `format` | `go-test-json` \| `junit` \| `sarif` | yes | Format is the report format. |
+| `format` | `go-test-json` \| `junit` \| `sarif` \| `tap` \| `checkstyle` \| `eslint-json` \| `cargo-test-json` | yes | Format is the report format. |
 | `path` | string | yes | Path is the report file path. |
 
 ## Resources

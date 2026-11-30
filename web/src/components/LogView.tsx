@@ -16,15 +16,17 @@ export interface LogViewProps {
   streaming?: boolean;
   truncated?: boolean;
   expired?: boolean;
+  /** Log line ranges of this Job's findings (M15): `n` / `p` move between them, and they get a red gutter marker. */
+  failureRanges?: [number, number][];
 }
 
 /**
  * Virtualised Job log (windowed, so 100k+ lines stay cheap). Renders a collapsible section per Step with ANSI colours,
  * and supports follow mode (`f`; pauses when you scroll up, with "Jump to latest"), search (`/`, Enter / Shift+Enter),
- * line links (`#L42`, `#L10-L20`; click a number, shift-click for a range) and `n` / `p` to jump between failed Steps.
+ * line links (`#L42`, `#L10-L20`; click a number, shift-click for a range) and `n` / `p` to jump between findings (or failed Steps when the Job has none).
  * Fixed 20px rows: long lines scroll horizontally instead of wrapping.
  */
-export function LogView({ lines, steps, complete, streaming, truncated, expired }: LogViewProps) {
+export function LogView({ lines, steps, complete, streaming, truncated, expired, failureRanges }: LogViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<Set<number>>(() => defaultCollapsed(steps, complete));
   const touched = useRef(false);
@@ -35,6 +37,17 @@ export function LogView({ lines, steps, complete, streaming, truncated, expired 
   const [sel, setSel] = useState<[number, number] | null>(() => parseLineHash(window.location.hash));
   const search = useRef<HTMLInputElement>(null);
   const failed = useRef(-1);
+  const rangeIdx = useRef(-1);
+  const jumped = useRef(false);
+  const [rangePos, setRangePos] = useState(0);
+  const ranges = failureRanges ?? [];
+  const inFailure = (n: number) => ranges.some(([a, b]) => n >= a && n <= b);
+  // a link to another line range (the failures strip uses plain `#L…` anchors) selects and scrolls to it
+  useEffect(() => {
+    const on = () => { const r = parseLineHash(window.location.hash); if (r) { jumped.current = false; setSel(r); } };
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
 
   // collapse successful Steps when the Job completes (until the user toggles one)
   useEffect(() => { if (!touched.current) setCollapsed(defaultCollapsed(steps, complete)); }, [steps, complete]);
@@ -66,7 +79,6 @@ export function LogView({ lines, steps, complete, streaming, truncated, expired 
     if (follow && el) { el.scrollTop = rows.length * ROW; setScrollTop(el.scrollTop); }
   }, [follow, rows.length]);
   // a deep link scrolls to its line once
-  const jumped = useRef(false);
   useEffect(() => {
     if (!sel || jumped.current) return;
     const i = rows.findIndex((r) => r.kind === "line" && r.entry.n === sel[0]);
@@ -96,6 +108,16 @@ export function LogView({ lines, steps, complete, streaming, truncated, expired 
   useKey("f", () => setFollow((v) => !v));
   useKey("/", () => setTimeout(() => search.current?.focus(), 0));
   const jumpFailure = (dir: 1 | -1) => {
+    if (ranges.length) {
+      const next = dir === 1 ? (rangeIdx.current + 1) % ranges.length : rangeIdx.current < 0 ? ranges.length - 1 : (rangeIdx.current - 1 + ranges.length) % ranges.length;
+      rangeIdx.current = next;
+      setRangePos(next + 1);
+      setFollow(false);
+      jumped.current = false;
+      setSel(ranges[next]);
+      window.history.replaceState(null, "", formatLineHash(ranges[next]));
+      return;
+    }
     const idxs = rows.flatMap((r, i) => (r.kind === "head" && (r.conclusion === "failure" || r.conclusion === "timed_out") ? [i] : []));
     if (!idxs.length) return;
     const next = dir === 1 ? idxs.find((i) => i > failed.current) ?? idxs[0] : [...idxs].reverse().find((i) => i < failed.current) ?? idxs[idxs.length - 1];
@@ -118,6 +140,7 @@ export function LogView({ lines, steps, complete, streaming, truncated, expired 
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); step(e.shiftKey ? -1 : 1); } else if (e.key === "Escape") { setQuery(""); e.currentTarget.blur(); } }}
           className="h-6 w-56 rounded border border-[var(--border)] bg-transparent px-2" />
         {q && <span aria-live="polite">{hits.length ? `${hit + 1} of ${hits.length}` : "no matches"}</span>}
+        {ranges.length > 0 && <span aria-live="polite" aria-label="Failure position">{rangePos ? `${rangePos} / ${ranges.length}` : `${ranges.length} ${ranges.length === 1 ? "failure" : "failures"} ( n / p )`}</span>}
         <span className="flex-1" />
         <button type="button" aria-pressed={follow} onClick={() => setFollow((v) => !v)} className="rounded border border-[var(--border)] px-2 py-0.5">Follow ( f )</button>
       </div>
@@ -126,7 +149,8 @@ export function LogView({ lines, steps, complete, streaming, truncated, expired 
         <div style={{ height: rows.length * ROW + (streaming ? ROW : 0), position: "relative", minWidth: "max-content" }}>
           {visible.map(([i, r]) => (
             <div key={r.kind === "head" ? `h${r.step}` : `l${r.entry.n}`} className={`ln ${r.kind === "line" && inSel(r.entry.n) ? "sel" : ""}`} id={r.kind === "line" ? `L${r.entry.n}` : undefined}
-              style={{ position: "absolute", top: i * ROW, height: ROW, left: 0, right: 0, whiteSpace: "pre" }}>
+              data-failure={r.kind === "line" && inFailure(r.entry.n) ? "true" : undefined}
+              style={{ position: "absolute", top: i * ROW, height: ROW, left: 0, right: 0, whiteSpace: "pre", ...(r.kind === "line" && inFailure(r.entry.n) ? { boxShadow: "inset 3px 0 0 var(--destructive)" } : {}) }}>
               {r.kind === "head" ? (
                 <button type="button" className="step w-full text-left" aria-expanded={!r.collapsed} onClick={() => toggle(r.step)}>
                   {r.collapsed ? "▸" : "▾"} {r.name} <span className="dim">{r.conclusion || r.status}{r.ignored ? " (ignored)" : ""} · {r.count} lines</span>

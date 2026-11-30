@@ -43,11 +43,13 @@ export function rangeText(file: FileDoc, side: "left" | "right", start: number, 
  *
  * Review hooks (all optional): `onLineClick` turns line numbers into "Comment on line N" buttons (Shift
  * extends a range); `threads` are rendered under the line they end on by `renderThread`; `composer` with
- * `renderComposer` opens the inline composer under its anchor line; `owners` shows CODEOWNERS in the header.
+ * `renderComposer` opens the inline composer under its anchor line; `owners` shows CODEOWNERS in the header; `annotate` / `banner` place failure findings (M15).
  */
-export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, owners, threads = [], renderThread, composer, renderComposer, onLineClick }: {
+export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, owners, threads = [], renderThread, composer, renderComposer, onLineClick, annotate, banner }: {
   file: FileDoc; split?: boolean; viewed?: boolean; onViewed?: (v: boolean) => void; onLoad?: () => void;
   owners?: string[]; threads?: Thread[]; renderThread?: (t: Thread, original: string[]) => ReactNode;
+  /** Failure annotations (M15): rows under a new-side line, and a banner under the header (findings outside the diff). */
+  annotate?: (newLine: number) => ReactNode; banner?: ReactNode;
   composer?: Anchor | null; renderComposer?: (a: Anchor, selected: string[]) => ReactNode; onLineClick?: (line: number, side: "left" | "right", shift: boolean) => void;
 }) {
   const span = 4;
@@ -61,9 +63,11 @@ export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, ow
     if (line === undefined || line === null) return null;
     const ts = threadsAt(threads, file.path, side, line);
     const open = composer && composer.side === side && composer.line === line;
-    if (!ts.length && !open) return null;
+    const note = side === "right" ? annotate?.(line) : null;
+    if (!ts.length && !open && !note) return null;
     return (
       <tr><td colSpan={span} style={{ padding: 0, whiteSpace: "normal" }}>
+        {note}
         {ts.map((t) => <Fragment key={t.root.id}>{renderThread?.(t, rangeText(file, "right", t.root.start_line || t.root.line, t.root.line))}</Fragment>)}
         {open && renderComposer?.(composer, rangeText(file, side, composer.start ?? composer.line, composer.line))}
       </td></tr>
@@ -83,6 +87,7 @@ export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, ow
           items={[{ label: "Copy path", onSelect: () => { void navigator.clipboard?.writeText(file.path).then(() => toast("Copied path")); } }, { label: viewed ? "Mark as not viewed" : "Mark as viewed", onSelect: () => onViewed?.(!viewed) }]} />
       </div>
       {!collapsed && <>
+      {banner}
       {file.binary && <p className="hint" style={{ padding: 12 }}>Binary file not shown.</p>}
       {!file.binary && !file.hunks?.length && file.lazy && (
         <div style={{ padding: 12 }}><Button sm onClick={onLoad}>Load diff</Button> <span className="hint">Large change: loaded on demand.</span></div>

@@ -269,6 +269,11 @@ func (c *Client) ReportArtifact(ctx context.Context, jobID string, a proto.Artif
 	return c.json(ctx, http.MethodPost, jobPath(jobID, "/artifacts"), a, nil)
 }
 
+// ReportFiles implements proto.Server. A 404 from an older server surfaces as an error the Runner logs.
+func (c *Client) ReportFiles(ctx context.Context, jobID string, files []proto.ReportFile) error {
+	return c.json(ctx, http.MethodPost, jobPath(jobID, "/reports"), files, nil)
+}
+
 // CommitCache implements proto.Server.
 func (c *Client) CommitCache(ctx context.Context, jobID string, cc proto.CacheCommit) error {
 	return c.json(ctx, http.MethodPost, jobPath(jobID, "/cache/commit"), cc, nil)

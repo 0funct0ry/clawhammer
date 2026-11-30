@@ -35,6 +35,8 @@ type Backend struct {
 	Limits CILimits
 	// Masker receives each claimed Job's decrypted values so logs are masked before storage; may be nil.
 	Masker *secret.Masker
+
+	fail failureState
 }
 
 var _ proto.Server = (*Backend)(nil)
@@ -188,7 +190,7 @@ func (b *Backend) payload(ctx context.Context, j *store.Job, r *store.Run, remot
 		CloneURL: strings.TrimRight(b.cloneBase(remote), "/") + "/" + repo.Owner + "/" + repo.Name + ".git", CloneToken: token, TokenExpires: exp,
 		SHA: r.SHA, Ref: r.Ref, FetchRefspec: ref, Depth: sp.Depth, Image: render(sp.Image, rc), Env: jobEnv, Steps: steps,
 		CPUs: sp.CPUs, Memory: sp.Memory, Timeout: sp.Timeout, Labels: sp.Runner, Context: rc, Shell: sp.Shell, Executor: sp.Executor,
-		Notices: notices, Services: svcs, ForkPR: r.HeadRepoID != "" && r.HeadRepoID != repo.ID, Secrets: secretStrings(secVals), Artifacts: arts, Caches: caches,
+		Notices: notices, Services: svcs, ForkPR: r.HeadRepoID != "" && r.HeadRepoID != repo.ID, Secrets: secretStrings(secVals), Artifacts: arts, Caches: caches, Reports: reportSpecs(sp),
 	}, nil
 }
 

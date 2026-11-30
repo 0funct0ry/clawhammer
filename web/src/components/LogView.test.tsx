@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { LogView } from "./LogView";
 import type { LogEntry, StepInfo } from "../lib/logRows";
 
@@ -74,4 +75,31 @@ it("shows truncated and expired notices", () => {
   render(<LogView lines={[]} steps={[]} complete truncated expired />);
   expect(screen.getByText(/truncated/)).toBeInTheDocument();
   expect(screen.getByText(/Logs expired/)).toBeInTheDocument();
+});
+
+describe("failure ranges (M15)", () => {
+  const mk = (n: number): LogEntry => ({ n, step: 0, ts: "2026-01-01T00:00:00Z", stream: "stdout", text: `line ${n}` });
+  const lines = Array.from({ length: 30 }, (_, i) => mk(i + 1));
+  const steps = [{ idx: 0, name: "test", status: "completed", conclusion: "failure" }];
+  it("n and p walk the finding ranges, wrap, and show the position", async () => {
+    window.history.replaceState(null, "", "/");
+    render(<LogView lines={lines} steps={steps} complete failureRanges={[[3, 4], [10, 12], [20, 20]]} />);
+    expect(screen.getByLabelText("Failure position")).toHaveTextContent("3 failures");
+    await userEvent.keyboard("n");
+    expect(screen.getByLabelText("Failure position")).toHaveTextContent("1 / 3");
+    expect(window.location.hash).toBe("#L3-L4");
+    await userEvent.keyboard("n");
+    expect(window.location.hash).toBe("#L10-L12");
+    await userEvent.keyboard("nn");
+    expect(screen.getByLabelText("Failure position")).toHaveTextContent("1 / 3");
+    await userEvent.keyboard("p");
+    expect(screen.getByLabelText("Failure position")).toHaveTextContent("3 / 3");
+    expect(window.location.hash).toBe("#L20");
+  });
+  it("marks failure lines with a gutter marker", () => {
+    window.history.replaceState(null, "", "/");
+    const { container } = render(<LogView lines={lines} steps={steps} complete failureRanges={[[3, 4]]} />);
+    expect(container.querySelector("#L3")).toHaveAttribute("data-failure", "true");
+    expect(container.querySelector("#L5")).not.toHaveAttribute("data-failure");
+  });
 });
