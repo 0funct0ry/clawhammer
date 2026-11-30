@@ -42,6 +42,19 @@ func EnsureDataDir(dir string) error {
 	return err
 }
 
+// LoadMasterKey reads master.key and refuses a missing or wrong-length file (the server must not
+// start with a key that cannot decrypt Secrets).
+func LoadMasterKey(dir string) ([]byte, error) {
+	key, err := os.ReadFile(filepath.Join(dir, MasterKeyFile))
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", MasterKeyFile, err)
+	}
+	if len(key) != 32 {
+		return nil, fmt.Errorf("%s must be exactly 32 bytes, found %d", MasterKeyFile, len(key))
+	}
+	return key, nil
+}
+
 // Warnings returns the startup warnings from SPEC §4.4.
 func Warnings(cfg *config.Config) []string {
 	var w []string

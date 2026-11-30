@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ArtifactsPanel } from "../components/pipeline/ArtifactsPanel";
 import { ApprovalBanner } from "../components/pipeline/ApprovalBanner";
 import { JobGraph } from "../components/pipeline/JobGraph";
 import { PipelineSource } from "../components/pipeline/PipelineSource";
@@ -12,6 +13,7 @@ import { Card } from "../components/ui/Card";
 import { Tabs } from "../components/ui/Tabs";
 import { api } from "../lib/api";
 import { errorText } from "../lib/errorText";
+import type { ArtifactJson } from "../lib/artifacts";
 import { keyState, runGraph } from "../lib/runGraph";
 import { isLive, refLabel, type RunJson } from "../lib/runs";
 import { usePoll } from "../lib/usePoll";
@@ -26,6 +28,7 @@ export function RunPage({ owner, repo, n }: { owner: string; repo: string; n: st
   const url = `/repos/${owner}/${repo}/runs/${n}`;
   const [tick, setTick] = useState(0);
   const { data, error } = usePoll<RunJson>(`${url}?t=${tick}`, (r) => isLive(r.status));
+  const arts = usePoll<{ artifacts: ArtifactJson[] }>(`${url}/artifacts?t=${tick}`, () => !!data && isLive(data.status));
   const [tab, setTab] = useState("logs");
   const [key, setKey] = useState<string | null>(null);
   if (error && !data) return <p role="alert" className="p-4">Could not load this Run: {error}</p>;
@@ -51,12 +54,13 @@ export function RunPage({ owner, repo, n }: { owner: string; repo: string; n: st
       <RunnerBanner notice={data.status === "queued" ? data.runner_notice : undefined} />
       <ApprovalBanner approval={data.approval} canWrite={!!data.can_write} onApprove={approve} />
       {stuck.length > 0 && <p role="status" className="m-0 text-xs">{stuck[0].hint}</p>}
-      <RunStatCards run={data} />
+      <RunStatCards run={data} artifacts={arts.data?.artifacts.length} />
       {jobs.length > 0 && <JobGraph graph={graph} live={live} onSelectKey={(k) => { setKey(k); setTab("logs"); }} />}
-      <Tabs label="Run" value={tab} onChange={setTab} tabs={[{ id: "logs", label: "Logs" }, { id: "source", label: "Pipeline source" }]} />
+      <Tabs label="Run" value={tab} onChange={setTab} tabs={[{ id: "logs", label: "Logs" }, { id: "artifacts", label: "Artifacts" }, { id: "source", label: "Pipeline source" }]} />
       <Card className="overflow-hidden">
         {tab === "logs"
           ? <RunJobPanel key={selectedKey} owner={owner} repo={repo} n={data.number} instances={instances} />
+          : tab === "artifacts" ? <ArtifactsPanel artifacts={arts.data?.artifacts ?? []} />
           : data.source ? <PipelineSource source={data.source} format={data.pipeline_format ?? "yaml"} errors={[]} /> : <p className="m-0 p-3 text-[13px]">The Pipeline source was not recorded for this Run.</p>}
       </Card>
     </section>

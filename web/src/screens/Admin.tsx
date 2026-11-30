@@ -12,6 +12,7 @@ import { AdminRepos } from "./AdminRepos";
 import { AdminStorage } from "./AdminStorage";
 import { AdminTasks } from "./AdminTasks";
 import { AdminUsers } from "./AdminUsers";
+import { RunnersPanel } from "./RunnersPanel";
 import { NotFound } from "./NotFound";
 
 const GROUPS: SettingsGroup[] = [
@@ -25,7 +26,6 @@ const GROUPS: SettingsGroup[] = [
 const TITLES: Record<string, string> = { dashboard: "Dashboard", tasks: "Tasks and queues", users: "Users", invites: "Invites", organizations: "Organizations", repositories: "Repositories", storage: "Storage", runners: "Runners", mirrors: "Mirrors", configuration: "Configuration", "audit-log": "Audit log", "agent-policy": "Instance agent policy" };
 const LEGACY: Record<string, string> = { overview: "dashboard", settings: "configuration" };
 const EMPTY: Record<string, [string, string]> = {
-  runners: ["No Runners yet", "Runners that execute Pipeline Jobs are listed here once Pipelines are available."],
   mirrors: ["No Mirrors yet", "Push and pull Mirrors are listed here once Mirrors are available."],
   "agent-policy": ["No instance Autonomy Policy yet", "The instance-wide default policy for Agents arrives with Agent policy support."],
 };
@@ -50,6 +50,7 @@ export function Admin({ section = "dashboard" }: { section?: string }) {
         {section === "storage" && <AdminStorage />}
         {section === "configuration" && <AdminConfig />}
         {section === "audit-log" && <AdminAudit />}
+        {section === "runners" && <Box title="Runners"><RunnersPanel base="" /></Box>}
         {empty && <Box title={TITLES[section]!}><EmptyState title={empty[0]} hint={empty[1]} /></Box>}
       </SettingsLayout>
     </div>

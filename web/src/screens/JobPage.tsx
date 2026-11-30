@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CacheChips } from "../components/pipeline/CacheChips";
 import { LogView } from "../components/LogView";
 import { Link } from "../router/Link";
 import { isLive, stateLabel, type JobDetail } from "../lib/runs";
@@ -36,6 +37,7 @@ export function JobPage({ owner, repo, n, jobId }: { owner: string; repo: string
         )}
         <a href={`/api/v1/jobs/${jobId}/logs.txt?attempt=${attempt}`} className="text-sm" download>Download logs</a>
       </header>
+      {data.cache_results && data.cache_results.length > 0 && <div className="pb-2"><CacheChips results={data.cache_results} /></div>}
       <LogView lines={lines} steps={job.steps ?? []} complete={!live} streaming={live} truncated={data.log_truncated} expired={data.logs_expired} />
     </section>
   );

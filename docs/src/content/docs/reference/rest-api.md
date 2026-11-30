@@ -71,6 +71,43 @@ Commit list and commit detail documents carry the rolled-up `status` (`success`,
 | `GET /jobs/{id}/logs` | JSON page (`after`, `limit`, `attempt`) or, with `follow=1`, a Server-Sent Events stream (`Last-Event-ID` resumes). |
 | `GET /jobs/{id}/logs.txt` | Plain text; `ansi=1` keeps colours. |
 | `GET /repos/{o}/{r}/pulls/{n}/checks` | The newest Run of each Pipeline on the head commit plus the state of every required check. |
-| `GET /runners` | Site administrators: the registered Runners and their status. |
+| `GET /repos/{o}/{r}/runs/{n}/artifacts` | The Run's Artifacts (`name`, `job_key`, `size`, `file_count`, `sha256`, `status`, `expires_at`). Readable like the Run. |
+| `GET /artifacts/{id}/download` | Streams the `tar.zst` (or `302` to a presigned URL with `storage.s3.redirect_downloads`). Needs a signed-in User or token with read access; anything else, and private Repositories, is `404`; expired is `410`. |
+| `GET /repos/{o}/{r}/pipelines/{stem}/schedules` | The registered schedule entries with `next_at`, `last_fired_at` and `last_run_number`. |
+| `POST /repos/{o}/{r}/pipelines/{stem}/schedules/{index}/run` | *Run now*: fires the entry immediately as a `schedule` Run started by you; write access; does not change `next_at`. `404` for an unknown entry. |
+| `POST /repos/{o}/{r}/pipelines/{stem}/hooks[?ref=]` | The webhook trigger. No session or token: authenticated by `X-Clawhammer-Signature: sha256=<hmac>` (alias `X-Hub-Signature-256`). `202 {run:{number,url}}`, `401`, `404`, `413`, `429`; `X-Clawhammer-Delivery` makes it idempotent. |
 
 Pull request documents carry `pull.check_state` (the rolled-up status of the head commit), commit documents in a pull request and branch rows carry `status`, and merge box requirements may carry a `link` to the Job.
+
+## Secrets, Variables, caches
+
+| Endpoint | Description |
+| --- | --- |
+| `GET …/secrets`, `PUT …/secrets/{name}` (`{value}`), `DELETE …/secrets/{name}` | Under `/repos/{o}/{r}` (admin), `/orgs/{org}` (owner) and `/user`. Listing returns names, `scope`, `inherited`, `overrides` and `updated_at`, **never values**. `PUT` is `204`, or `200 {"warnings":["too_short_to_mask"]}` for values shorter than 4 bytes. Name rules and limits give `422`. Token scope `secrets:write`. |
+| `GET …/variables`, `GET …/variables/{name}`, `PUT …/variables/{name}`, `DELETE …/variables/{name}` | The same scopes; values are returned; reading needs read access (Organization members for Organization Variables); writing needs the admin rights above and `pipelines:write`. A Repository listing includes inherited Owner entries. |
+| `GET /repos/{o}/{r}/caches`, `DELETE /repos/{o}/{r}/caches[/{id}]` | Cache entries with `used_bytes` and `quota_bytes`; delete one or all. Admin. |
+| `GET /jobs/{id}` | Also returns `cache_results` (`key`, `matched_key`, `result`: hit, partial, miss, error, skipped). |
+
+## Runners
+
+Management (browser session or token):
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /runners`, `/orgs/{org}/runners`, `/user/runners`, `/repos/{o}/{r}/runners` | Runners at that scope (site administrators, Organization owners, you, Repository admins) with their registration tokens. A Repository list also contains the inherited owner and site Runners, marked `inherited`. |
+| `POST` the same paths `+ /registration_tokens` | Creates a single-use token; `201 {token, id, expires_at, command}`. The plaintext is returned only here. |
+| `DELETE /runners/registration_tokens/{id}` | Revokes a token. |
+| `PATCH /runners/{id}` `{disabled}` | Disables or enables a Runner. |
+| `DELETE /runners/{id}` | Removes a Runner: its token stops working and its running Jobs are requeued. The embedded Runner cannot be removed. |
+
+The Runner protocol lives under `/api/v1/runner`. Every request carries `X-Clawhammer-Protocol: 1` (otherwise `426 runner.protocol_unsupported`) and, except `register`, `Authorization: Bearer cwr_…`. A Job's endpoints answer `404` to any Runner that did not claim it.
+
+| Endpoint | Description |
+| --- | --- |
+| `POST /runner/register` | `{token, name, labels, version, os, arch, max_concurrency, allow_shell, executor, protocol}` → `{runner_id, runner_token, server_protocol}`. Consumes the registration token. |
+| `POST /runner/claim?wait=N` | Long poll (at most 30 s). The body `{status, status_detail, labels, version}` refreshes the Runner's state. `200` with a Job payload (including rendered Secrets, services, Artifact and cache plans) or `204`. `?idle=1` only reports state. |
+| `POST /runner/jobs/{id}/start`, `…/heartbeat`, `…/complete` | Job lifecycle; the heartbeat answers `{cancel}`. |
+| `POST /runner/jobs/{id}/logs?attempt=` | NDJSON of log lines, at most 64 KiB; the server masks Secrets. |
+| `POST /runner/jobs/{id}/steps/{idx}` | A Step state change. |
+| `PUT\|GET\|DELETE /runner/jobs/{id}/blob?key=` | Artifact and cache objects, streamed through the server. Only the Job's own Artifact keys and its Repository's cache keys are allowed. |
+| `POST /runner/jobs/{id}/artifacts`, `…/cache/commit`, `…/cache/results` | Registers an uploaded Artifact or cache and records cache outcomes. |

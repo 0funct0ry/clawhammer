@@ -294,6 +294,42 @@ type ExecSpec struct {
 	Shell    string     `json:"shell,omitempty"`
 	Workdir  string     `json:"workdir,omitempty"`
 	Notices  []string   `json:"notices,omitempty"`
+	// Artifacts and Cache are the Job's declarations; names and keys are rendered at claim time.
+	ServiceDecls []ServiceDecl  `json:"service_decls,omitempty"`
+	Artifacts    []ArtifactDecl `json:"artifacts,omitempty"`
+	Cache        []CacheDecl    `json:"cache,omitempty"`
+}
+
+// ServiceDecl is a `services:` entry; image and env values are rendered at claim time.
+type ServiceDecl struct {
+	Name        string      `json:"name"`
+	Image       string      `json:"image"`
+	Env         []KV        `json:"env,omitempty"`
+	Ports       []int       `json:"ports,omitempty"`
+	Command     []string    `json:"command,omitempty"`
+	Healthcheck *HealthDecl `json:"healthcheck,omitempty"`
+}
+
+// HealthDecl is a service healthcheck declaration.
+type HealthDecl struct {
+	Command  []string `json:"command"`
+	Interval string   `json:"interval,omitempty"`
+	Retries  int      `json:"retries,omitempty"`
+}
+
+// ArtifactDecl is an `artifacts:` entry.
+type ArtifactDecl struct {
+	Name   string   `json:"name"`
+	Paths  []string `json:"paths"`
+	When   string   `json:"when,omitempty"`
+	Expire string   `json:"expire,omitempty"`
+}
+
+// CacheDecl is a `cache:` entry.
+type CacheDecl struct {
+	Key         string   `json:"key"`
+	Paths       []string `json:"paths"`
+	RestoreKeys []string `json:"restore_keys,omitempty"`
 }
 
 func kvs(m model.OrderedMap[model.Expr]) []KV {
@@ -325,10 +361,23 @@ func execSpec(p *model.Pipeline, j model.Job, jp plan.JobPlan) ExecSpec {
 		s := StepSpec{Name: stepName(st), Run: string(st.Run), Env: kvs(st.Env), Workdir: st.Workdir, Timeout: st.Timeout.Src, When: string(st.When), ContinueOnError: st.ContinueOnError}
 		sp.Steps = append(sp.Steps, s)
 	}
+	for _, sv := range j.Services {
+		d := ServiceDecl{Name: sv.Key, Image: string(sv.Value.Image), Env: kvs(sv.Value.Env), Ports: sv.Value.Ports, Command: sv.Value.Command}
+		if h := sv.Value.Healthcheck; h != nil {
+			d.Healthcheck = &HealthDecl{Command: h.Command, Interval: h.Interval.Src, Retries: h.Retries}
+		}
+		sp.ServiceDecls = append(sp.ServiceDecls, d)
+	}
+	for _, a := range j.Artifacts {
+		sp.Artifacts = append(sp.Artifacts, ArtifactDecl{Name: string(a.Name), Paths: a.Paths, When: a.When, Expire: a.Expire.Src})
+	}
+	for _, c := range j.Cache {
+		sp.Cache = append(sp.Cache, CacheDecl{Key: string(c.Key), Paths: c.Paths, RestoreKeys: c.RestoreKeys})
+	}
 	for _, k := range []struct {
 		name string
 		used bool
-	}{{"services", len(j.Services) > 0}, {"cache", len(j.Cache) > 0}, {"artifacts", len(j.Artifacts) > 0}, {"reports", len(j.Reports) > 0}} {
+	}{{"reports", len(j.Reports) > 0}} {
 		if k.used {
 			sp.Notices = append(sp.Notices, k.name+" is not supported yet and was ignored (arrives in a later release)")
 		}

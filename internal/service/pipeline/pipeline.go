@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/0funct0ry/clawhammer/internal/pipeline/cron"
 	"log/slog"
 	"path"
 	"sort"
@@ -272,6 +273,9 @@ func (s *Service) index(ctx context.Context, r *domain.Repo, sha string, rs []*v
 		if err := q.HidePipelinesExcept(ctx, r.ID, keep, now); err != nil {
 			return err
 		}
+		if err := syncSchedules(ctx, q, r, rs, now); err != nil {
+			return err
+		}
 		return q.SetPipelineIndex(ctx, r.ID, sha, now)
 	})
 }
@@ -415,3 +419,54 @@ func (s *Service) Backfill(ctx context.Context) (int, error) {
 }
 
 var _ = parse.Format
+
+// MaxSchedules is the number of schedule entries registered per Repository (more are not registered).
+const MaxSchedules = 50
+
+// syncSchedules registers the `on.schedule` entries of the valid Pipelines of the default branch.
+// Rows of invalid Pipelines are kept (they simply fire nothing); rows of Pipelines that no longer
+// exist and of removed entries are deleted; an entry whose cron, timezone and branch are
+// unchanged keeps its next_at.
+func syncSchedules(ctx context.Context, q *store.Q, r *domain.Repo, rs []*validate.Result, now time.Time) error {
+	var present, valid []string
+	var want []*store.ScheduleRow
+	count := 0
+	for _, res := range rs {
+		present = append(present, res.Stem)
+		if !res.OK || res.Pipeline == nil {
+			continue
+		}
+		valid = append(valid, res.Stem)
+		if res.Pipeline.On == nil {
+			continue
+		}
+		for i, sc := range res.Pipeline.On.Schedule {
+			count++
+			if count > MaxSchedules {
+				continue // reported by the trigger.schedule.limit warning
+			}
+			spec, err := cron.Parse(sc.Cron)
+			if err != nil {
+				continue
+			}
+			loc, err := cron.Location(sc.Timezone)
+			if err != nil {
+				continue
+			}
+			tz := sc.Timezone
+			if tz == "" {
+				tz = "UTC"
+			}
+			next := spec.Next(now.In(loc)).UTC()
+			row := &store.ScheduleRow{Stem: res.Stem, EntryIndex: i, Cron: sc.Cron, Timezone: tz, Branch: sc.Branch}
+			if !next.IsZero() {
+				row.NextAt = &next
+			}
+			want = append(want, row)
+		}
+	}
+	if err := q.DeleteSchedulesExcept(ctx, r.ID, present); err != nil {
+		return err
+	}
+	return q.SyncSchedules(ctx, r.ID, valid, want)
+}

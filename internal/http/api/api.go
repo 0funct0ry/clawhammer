@@ -7,13 +7,17 @@ import (
 	"errors"
 	"github.com/0funct0ry/clawhammer/internal/http/sse"
 	"github.com/0funct0ry/clawhammer/internal/logs"
+	"github.com/0funct0ry/clawhammer/internal/secret"
 	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	runsvc "github.com/0funct0ry/clawhammer/internal/service/run"
+	"github.com/0funct0ry/clawhammer/internal/service/runners"
+	"github.com/0funct0ry/clawhammer/internal/service/secrets"
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync"
 
 	"github.com/gin-gonic/gin"
 
@@ -46,23 +50,38 @@ type Deps struct {
 	Pipelines       *pipelinesvc.Service
 	Runs            *runsvc.Service
 	// Backend is the in-process Runner protocol server (set when the embedded Runner is built).
-	Backend     *runsvc.Backend
-	Logs        *logs.Hub
-	SSE         *sse.Limiter
-	Orgs        *org.Service
-	Issues      *issue.Service
-	Explore     *explore.Service
-	Pulls       *pull.Service
-	Reviews     *review.Service
-	Protect     *protect.Service
-	Branches    *branch.Service
-	Activity    *activity.Service
-	Sigs        *signature.Service
-	Browse      *browse.Service
-	WebEdit     *webedit.Service
-	Tokens      *token.Service
-	SSHKeys     *sshkey.Service
-	Maintenance *maintenance.Service
+	Backend *runsvc.Backend
+	// SecretBox encrypts Secrets; Masker hides their values in logs (M14).
+	SecretBox *secret.Box
+	Masker    *secret.Masker
+	Secrets   *secrets.Service
+	// Starter creates Runs for schedule and webhook triggers; Scheduler fires schedule entries.
+	// MaxHookBody caps webhook trigger bodies (pipelines.max_hook_body).
+	MaxHookBody int64
+	hookLimit   *tokenBuckets
+	hookOnce    sync.Once
+	// RunnerSvc manages standalone Runners and their tokens.
+	RunnerSvc *runners.Service
+	Starter   *runsvc.Starter
+	Scheduler *runsvc.Scheduler
+	// RedirectDownloads answers Artifact downloads with a 302 to a presigned URL (storage.s3.redirect_downloads).
+	RedirectDownloads bool
+	Logs              *logs.Hub
+	SSE               *sse.Limiter
+	Orgs              *org.Service
+	Issues            *issue.Service
+	Explore           *explore.Service
+	Pulls             *pull.Service
+	Reviews           *review.Service
+	Protect           *protect.Service
+	Branches          *branch.Service
+	Activity          *activity.Service
+	Sigs              *signature.Service
+	Browse            *browse.Service
+	WebEdit           *webedit.Service
+	Tokens            *token.Service
+	SSHKeys           *sshkey.Service
+	Maintenance       *maintenance.Service
 	// Config is the effective configuration with secrets removed, shown read-only in site administration.
 	Config any
 	// SSH describes the built-in SSH server; nil when it is disabled.
@@ -183,6 +202,10 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/pipelines", d.listPipelines)
 	rb.GET("/runs", d.listRuns)
 	rb.GET("/runs/:n", d.getRun)
+	rb.GET("/runs/:n/artifacts", d.listArtifacts)
+	rb.GET("/pipelines/:stem/schedules", d.listSchedules)
+	g.POST("/repos/:owner/:name/pipelines/:stem/hooks", d.webhookTrigger)
+	d.mountRunnerProtocol(g)
 	g.GET("/jobs/:id", d.optionalAuth(), d.getJob)
 	g.GET("/jobs/:id/logs", d.optionalAuth(), d.jobLogs)
 	g.GET("/jobs/:id/logs.txt", d.optionalAuth(), d.jobLogsTxt)
@@ -225,6 +248,13 @@ func Register(r gin.IRouter, d *Deps) {
 	a.POST("/repos/:owner/:name/runs/:n/cancel", d.cancelRun)
 	a.POST("/repos/:owner/:name/runs/:n/rerun", d.rerunRun)
 	a.POST("/repos/:owner/:name/runs/:n/approve", d.approveRun)
+	d.mountSecrets(a)
+	d.mountRunners(a)
+	a.POST("/repos/:owner/:name/pipelines/:stem/schedules/:index/run", d.runSchedule)
+	a.GET("/artifacts/:id/download", d.downloadArtifact)
+	a.GET("/repos/:owner/:name/caches", d.listCaches)
+	a.DELETE("/repos/:owner/:name/caches", d.deleteAllCaches)
+	a.DELETE("/repos/:owner/:name/caches/:id", d.deleteCache)
 	a.GET("/user", d.currentUser)
 	a.GET("/feed", d.feed)
 	a.PATCH("/user", d.updateUser)
@@ -358,7 +388,6 @@ func Register(r gin.IRouter, d *Deps) {
 	a.POST("/repos/:owner/:name/deploy_keys", d.addDeployKey)
 	a.DELETE("/repos/:owner/:name/deploy_keys/:id", d.removeDeployKey)
 
-	a.GET("/runners", d.requireAdmin(), d.listRunners)
 	a.GET("/runs", d.listAllRuns)
 	adm := a.Group("/admin", d.requireAdmin())
 	adm.GET("/invites", d.listInvites)

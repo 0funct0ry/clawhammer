@@ -582,3 +582,8 @@ func (q *Q) RunsOnSHA(ctx context.Context, repoID, sha string) ([]*Run, error) {
 	}
 	return out, rs.Err()
 }
+
+// RunByTriggerEvent finds the Run created for a trigger event of one Pipeline (idempotent triggers).
+func (q *Q) RunByTriggerEvent(ctx context.Context, repoID, eventID, stem string) (*Run, error) {
+	return scanRun(q.row(ctx, `SELECT `+runCols+` FROM runs WHERE repo_id = ? AND trigger_event_id = ? AND pipeline_id = ?`, repoID, eventID, stem))
+}

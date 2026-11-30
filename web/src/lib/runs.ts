@@ -12,7 +12,7 @@ export interface RunJson {
 }
 /** GET /runs and GET /repos/{o}/{r}/runs. */
 export interface RunsPage { runs: RunJson[]; next?: string; runner_notice?: string; can_write?: boolean }
-export interface JobDetail { job: JobJson; run_number: number; attempt: number; log_lines: number; log_truncated: boolean; logs_expired: boolean }
+export interface JobDetail { job: JobJson; run_number: number; attempt: number; log_lines: number; log_truncated: boolean; logs_expired: boolean; cache_results?: import("./artifacts").CacheResultJson[] }
 
 /** One combined label for a Run or Job: its conclusion once completed, else its status. */
 export const stateLabel = (status: string, conclusion: string) => (status === "completed" && conclusion ? conclusion : status);

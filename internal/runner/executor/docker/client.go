@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/0funct0ry/clawhammer/internal/runner/ci"
 	"io"
 	"net"
 	"net/http"
@@ -344,6 +345,18 @@ type ContainerSpec struct {
 	Memory     int64  // bytes; swap is set equal (no swap)
 	NanoCPUs   int64
 	PidsLimit  int64
+	// Aliases are extra DNS names on Network (service containers are reachable by their name).
+	Aliases []string
+	// Health configures the container's native Docker healthcheck (nil keeps the image's own).
+	Health *Health
+}
+
+// Health is a native Docker healthcheck.
+type Health struct {
+	Test     []string // the command, without "CMD"
+	Interval time.Duration
+	Timeout  time.Duration
+	Retries  int
 }
 
 // ContainerCreate creates (does not start) a hardened container (M13 §7.4).
@@ -357,11 +370,19 @@ func (c *Client) ContainerCreate(ctx context.Context, s ContainerSpec) (string, 
 		"MemorySwap":      s.Memory,
 		"NanoCpus":        s.NanoCPUs,
 		"NetworkMode":     s.Network,
-		"Binds":           []string{s.Volume + ":/workspace"},
 		"PublishAllPorts": false,
+	}
+	if s.Volume != "" {
+		host["Binds"] = []string{s.Volume + ":/workspace"}
 	}
 	body := map[string]any{"Image": s.Image, "Cmd": s.Cmd, "Env": s.Env, "WorkingDir": s.WorkingDir, "Labels": s.Labels,
 		"HostConfig": host, "Tty": false, "OpenStdin": false}
+	if len(s.Aliases) > 0 {
+		body["NetworkingConfig"] = map[string]any{"EndpointsConfig": map[string]any{s.Network: map[string]any{"Aliases": s.Aliases}}}
+	}
+	if h := s.Health; h != nil {
+		body["Healthcheck"] = map[string]any{"Test": append([]string{"CMD"}, h.Test...), "Interval": int64(h.Interval), "Timeout": int64(h.Timeout), "Retries": h.Retries, "StartPeriod": 0}
+	}
 	var out struct{ Id string }
 	err := c.json(ctx, http.MethodPost, "/containers/create", url.Values{"name": {s.Name}}, body, &out)
 	return out.Id, err
@@ -471,6 +492,18 @@ func (c *Client) PutArchive(ctx context.Context, id, path string, tar io.Reader)
 	return res.Body.Close()
 }
 
+// GetArchive streams the tar of a container path (file or directory); ci.ErrNoPath if it does not exist.
+func (c *Client) GetArchive(ctx context.Context, id, path string) (io.ReadCloser, error) {
+	res, err := c.do(ctx, http.MethodGet, "/containers/"+id+"/archive", url.Values{"path": {path}}, nil, "")
+	if IsNotFound(err) {
+		return nil, ci.ErrNoPath
+	}
+	if err != nil {
+		return nil, err
+	}
+	return res.Body, nil
+}
+
 // ExecSpec describes one command.
 type ExecSpec struct {
 	Cmd        []string
@@ -535,4 +568,45 @@ func (c *Client) ContainerInspect(ctx context.Context, id string) (map[string]an
 	var out map[string]any
 	err := c.json(ctx, http.MethodGet, "/containers/"+id+"/json", nil, nil, &out)
 	return out, err
+}
+
+// ContainerState is the part of an inspect document the executor polls.
+type ContainerState struct {
+	Running  bool
+	Status   string // created|running|exited|...
+	ExitCode int
+	Health   string // "", starting, healthy or unhealthy ("" = no healthcheck)
+}
+
+// State inspects a container.
+func (c *Client) State(ctx context.Context, id string) (ContainerState, error) {
+	doc, err := c.ContainerInspect(ctx, id)
+	if err != nil {
+		return ContainerState{}, err
+	}
+	var st ContainerState
+	m, _ := doc["State"].(map[string]any)
+	st.Running, _ = m["Running"].(bool)
+	st.Status, _ = m["Status"].(string)
+	if f, ok := m["ExitCode"].(float64); ok {
+		st.ExitCode = int(f)
+	}
+	if h, ok := m["Health"].(map[string]any); ok {
+		st.Health, _ = h["Status"].(string)
+	}
+	return st, nil
+}
+
+// ContainerLogs returns the last tail lines of a (non-TTY) container's stdout and stderr, interleaved as logged.
+func (c *Client) ContainerLogs(ctx context.Context, id string, tail int) (string, error) {
+	res, err := c.do(ctx, http.MethodGet, "/containers/"+id+"/logs", url.Values{"stdout": {"1"}, "stderr": {"1"}, "tail": {fmt.Sprint(tail)}}, nil, "")
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	var buf strings.Builder
+	if err := Demux(res.Body, &buf, &buf); err != nil {
+		return buf.String(), err
+	}
+	return buf.String(), nil
 }

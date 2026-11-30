@@ -3,6 +3,7 @@ package api
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -63,8 +64,15 @@ func (d *Deps) getJob(c *gin.Context) {
 		has, _ := d.Store.Q().JobHasSegments(c.Request.Context(), j.ID)
 		expired = !has
 	}
+	var caches []any
+	if js, err := d.Store.Q().JobCacheResults(c.Request.Context(), j.ID); err == nil {
+		_ = json.Unmarshal([]byte(js), &caches)
+	}
+	if caches == nil {
+		caches = []any{}
+	}
 	respond(c, gin.H{"job": toJob(j, steps), "run_number": run.Number, "attempt": j.Attempt, "log_lines": j.LogLines,
-		"log_truncated": j.LogTruncated, "logs_expired": expired})
+		"log_truncated": j.LogTruncated, "logs_expired": expired, "cache_results": caches})
 }
 
 func attemptOf(c *gin.Context, j *store.Job) int {
@@ -201,7 +209,7 @@ func (d *Deps) jobLogsTxt(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	steps, _ := d.Store.Q().StepsOfJob(ctx, j.ID)
-	names := map[int]string{-1: "Set up job"}
+	names := map[int]string{-1: "Set up job", -2: "Service logs"}
 	for _, s := range steps {
 		names[s.Idx] = s.Name
 	}
@@ -209,7 +217,7 @@ func (d *Deps) jobLogsTxt(c *gin.Context) {
 	c.Status(http.StatusOK)
 	bw := bufio.NewWriter(c.Writer)
 	defer bw.Flush()
-	attempt, after, cur := attemptOf(c, j), 0, -2
+	attempt, after, cur := attemptOf(c, j), 0, -1<<31
 	keep := c.Query("ansi") == "1"
 	for {
 		ls, err := d.Logs.Read(ctx, j.ID, attempt, after, 1000)

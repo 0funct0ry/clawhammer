@@ -37,6 +37,8 @@ var Catalogue = []CodeInfo{
 	{"job.needs.cycle", "error", "Jobs", "`needs` forms a cycle."},
 	{"job.steps.empty", "error", "Jobs", "A Job has no Steps."},
 	{"job.executor.invalid", "error", "Jobs", "`executor` is not `container` or `shell`."},
+	{"trigger.schedule.limit", "warning", "Triggers", "More than 50 schedule entries in the Repository; the extra entries are not registered."},
+	{"job.services.shell_executor", "error", "Jobs", "A Job with `services` uses `executor: shell`; services need the container executor."},
 	{"job.runner.invalid", "error", "Jobs", "A Runner label is not valid."},
 	{"plan.too_many_jobs", "error", "Jobs", "The Pipeline expands to more than 256 Job instances."},
 	{"service.name.invalid", "error", "Jobs", "A service name is not valid."},

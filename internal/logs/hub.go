@@ -46,7 +46,7 @@ type sub struct {
 
 func (s *sub) close() { s.once.Do(func() { close(s.ch) }) }
 
-// Masker hides secret values before storage and SSE (a no-op until M14).
+// Masker hides secret values before storage and SSE (a no-op unless a secret masker is plugged in).
 type Masker interface {
 	Mask(jobID, text string) string
 }
@@ -259,6 +259,9 @@ func (h *Hub) End(jobID string, attempt int, status, conclusion string) {
 		delete(h.states, jobID)
 	}
 	h.mu.Unlock()
+	if u, ok := h.Masker.(interface{ Unregister(string) }); ok {
+		u.Unregister(jobID)
+	}
 }
 
 // Subscribe registers for live events of a running Job attempt. The channel closes on end,

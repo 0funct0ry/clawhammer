@@ -17,4 +17,9 @@ A User with write access releases it with **Approve and run** (on the Run page o
 
 ## What the Runner can do with a fork
 
-The checkout always reads the base Repository's `refs/pull/N/head`, never the fork. The job's clone token reads that one Repository only and is revoked when the Job ends. Secrets and Variables are not available yet; when they arrive, fork pull request Runs will not receive Secrets.
+The checkout always reads the base Repository's `refs/pull/N/head`, never the fork. The job's clone token reads that one Repository only and is revoked when the Job ends. 
+## Secrets
+
+A fork pull request Run receives **no Secrets** until a User with write access approves it: `secrets.*` renders empty and the log says *Secrets are withheld from this Run until it is approved*. Because an unapproved Run never starts a Job, this is enforced simply by the approval gate. **Approving a Run lets it read the Repository's Secrets**; the approval dialog says so. Review the changes first, and remember that a new commit needs a new approval. (Gitea and Forgejo never give Secrets to fork Runs; clawhammer does after approval.) Variables are not secret and are always available.
+
+The shell executor is never used for fork pull requests, even approved ones.

@@ -1,0 +1,70 @@
+---
+title: "Caching"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A `cache` keeps directories between Runs (dependencies, build output). It is restored before the first Step and saved after a **successful** Job.
+
+<Tabs syncKey="pipeline-format">
+  <TabItem label="YAML">
+```yaml title=".clawhammer/pipelines/test.yaml"
+version: 1
+jobs:
+  test:
+    image: golang:1.23
+    cache:
+      - key: go-${ hash_files('go.sum') }
+        paths: ["/go/pkg/mod", ".cache/go-build"]
+        restore_keys: ["go-"]
+    steps:
+      - run: go test ./...
+```
+  </TabItem>
+  <TabItem label="TOML">
+```toml title=".clawhammer/pipelines/test.toml"
+version = 1
+
+[jobs.test]
+image = "golang:1.23"
+
+[[jobs.test.cache]]
+key = "go-${ hash_files('go.sum') }"
+paths = ["/go/pkg/mod", ".cache/go-build"]
+restore_keys = ["go-"]
+
+[[jobs.test.steps]]
+run = "go test ./..."
+```
+  </TabItem>
+</Tabs>
+
+`key` is evaluated when the Job is claimed, and `hash_files()` reads the Repository tree at the Run's commit (at most 10 000 files and 64 MiB). Paths may be absolute (`/go/pkg/mod`) or relative to the workspace.
+
+## Lookup
+
+The exact `key` is tried first, then each `restore_keys` entry as a **prefix** (newest entry first). A match on the key is a **hit**, a match on a prefix is a **partial** hit (the new key is still saved). Entries also match the set of `paths`: change the paths and the old cache is not used.
+
+Caches are **scoped by ref**. A Run looks in its own scope, then (for pull requests) the base branch's, then the default branch's:
+
+| Run | Reads | Writes |
+|---|---|---|
+| push, tag, manual | its branch or tag, then the default branch | its branch or tag |
+| pull request | `pr:<number>`, the base branch, the default branch | `pr:<number>` only |
+
+So a pull request, including one from a fork, can benefit from the default branch's cache but can never poison it.
+
+A cache is saved only when the Job **succeeds** and no exact hit was restored. Failed, cancelled and timed-out Jobs save nothing. Cache problems never fail a Job; the Job page shows each cache as **hit**, **partial**, **miss** or **error**.
+
+## Limits
+
+| Setting | Default |
+|---|---|
+| key length / `restore_keys` | 512 bytes / 8 |
+| `pipelines.max_cache_bytes` (one entry) | 1 GiB |
+| `pipelines.cache_quota` (per Repository) | 2 GiB, least recently used evicted |
+| `pipelines.cache_retention` (unused entries) | 7 days |
+
+Repository admins manage caches under **Settings › Pipelines › Caches** (usage bar, delete one, delete all).
+
+With the shell executor, cache paths must lie inside the workspace; others are skipped with a notice.

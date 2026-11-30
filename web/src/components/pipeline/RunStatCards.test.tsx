@@ -16,3 +16,12 @@ it("shows a dash before the Run starts", () => {
   expect(screen.getByText("–")).toBeInTheDocument();
   expect(screen.getByText("0 of 0 passed")).toBeInTheDocument();
 });
+
+it("adds an Artifacts card once the count is known", () => {
+  const run = { id: "R", number: 1, pipeline: "ci", pipeline_name: "ci", title: "", trigger: "push", ref: "", sha: "", status: "completed", conclusion: "success", approval: "none", created_at: "" };
+  const { rerender } = render(<RunStatCards run={run} />);
+  expect(screen.queryByText("Artifacts")).toBeNull();
+  rerender(<RunStatCards run={run} artifacts={2} />);
+  expect(screen.getByText("Artifacts")).toBeInTheDocument();
+  expect(screen.getByText("2")).toBeInTheDocument();
+});

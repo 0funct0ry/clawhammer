@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Router } from "../router/Router";
 import { mockFetch } from "../test-utils/mockFetch";
@@ -47,6 +47,7 @@ it("shows the approval banner and approves", async () => {
   const calls = mockFetch({ ...routes(run({ status: "queued", conclusion: "", approval: "required", queued_reason: "waiting for approval", jobs: [job("J1", "build", "blocked", "")] })), "POST /api/v1/repos/o/r/runs/3/approve": { body: {} } });
   render(<Router><RunPage owner="o" repo="r" n="3" /></Router>);
   await userEvent.click(await screen.findByRole("button", { name: "Approve and run" }));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve and run" }));
   await waitFor(() => expect(calls.some((c) => c.key === "POST /api/v1/repos/o/r/runs/3/approve")).toBe(true));
   expect(screen.getByRole("button", { name: "Reject" })).toBeInTheDocument();
 });
@@ -68,4 +69,15 @@ it("hides actions from readers and reports a load failure", async () => {
   mockFetch({});
   render(<Router><RunPage owner="o" repo="r" n="3" /></Router>);
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this Run");
+});
+
+it("shows the Artifacts count and tab with a download link", async () => {
+  mockFetch({ ...routes(run()), "GET /api/v1/repos/o/r/runs/3/artifacts": { body: { artifacts: [
+    { id: "A1", name: "dist", job_id: "J1", job_key: "build", size: 2048, file_count: 3, sha256: "h", status: "available", created_at: "2026-01-01T00:00:00Z" },
+  ] } } });
+  render(<Router><RunPage owner="o" repo="r" n="3" /></Router>);
+  await screen.findByText("test log");
+  await userEvent.click(screen.getByRole("tab", { name: "Artifacts" }));
+  expect(await screen.findByRole("link", { name: "Download dist" })).toHaveAttribute("href", "/api/v1/artifacts/A1/download");
+  expect(screen.getByLabelText("Run summary")).toHaveTextContent("Artifacts1");
 });

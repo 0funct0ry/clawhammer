@@ -22,6 +22,25 @@ type fixture struct {
 	line, col             int // for the YAML fixture; 0 = not asserted
 }
 
+// manySchedules builds a Pipeline with 51 schedule entries (the 51st exceeds the registration limit).
+func manySchedules(toml bool) string {
+	var b strings.Builder
+	if toml {
+		b.WriteString("version = 1\n")
+		for i := 0; i < 51; i++ {
+			b.WriteString("[[on.schedule]]\ncron = '0 3 * * *'\n")
+		}
+		b.WriteString("[[jobs.a.steps]]\nrun = 'x'\n")
+		return b.String()
+	}
+	b.WriteString("version: 1\non:\n  schedule:\n")
+	for i := 0; i < 51; i++ {
+		b.WriteString("    - cron: '0 3 * * *'\n")
+	}
+	b.WriteString("jobs:\n  a:\n    steps:\n      - run: x\n")
+	return b.String()
+}
+
 var fixtures = []fixture{
 	{"parse.syntax", "version: 1\n\tbad: [\n", "version = [\n", "", 0, 0},
 	{"parse.encoding", "version: 1\x00\n", "version = 1\x00\n", "", 1, 1},
@@ -45,6 +64,8 @@ var fixtures = []fixture{
 	{"job.needs.self", vy("jobs:\n  a:\n    needs: [a]\n    steps:\n      - run: x\n"), vt("[jobs.a]\nneeds = ['a']\n[[jobs.a.steps]]\nrun = 'x'\n"), "/jobs/a/needs/0", 4, 13},
 	{"job.needs.cycle", vy("jobs:\n  a:\n    needs: [b]\n    steps:\n      - run: x\n  b:\n    needs: [a]\n    steps:\n      - run: x\n"), vt("[jobs.a]\nneeds = ['b']\n[[jobs.a.steps]]\nrun = 'x'\n[jobs.b]\nneeds = ['a']\n[[jobs.b.steps]]\nrun = 'x'\n"), "/jobs/a/needs/0", 4, 13},
 	{"job.steps.empty", vy("jobs:\n  a:\n    steps: []\n"), vt("[jobs.a]\nsteps = []\n"), "/jobs/a/steps", 0, 0},
+	{"trigger.schedule.limit", manySchedules(false), manySchedules(true), "/on/schedule/50", 0, 0},
+	{"job.services.shell_executor", vy("jobs:\n  a:\n    executor: shell\n    services:\n      db:\n        image: postgres:16\n    steps:\n      - run: x\n"), vt("[jobs.a]\nexecutor = 'shell'\n[jobs.a.services.db]\nimage = 'postgres:16'\n[[jobs.a.steps]]\nrun = 'x'\n"), "/jobs/a/services", 6, 7},
 	{"job.executor.invalid", vy("jobs:\n  a:\n    executor: vm\n    steps:\n      - run: x\n"), vt("[jobs.a]\nexecutor = 'vm'\n[[jobs.a.steps]]\nrun = 'x'\n"), "/jobs/a/executor", 4, 15},
 	{"job.runner.invalid", vy("jobs:\n  a:\n    runner: ['bad label']\n    steps:\n      - run: x\n"), vt("[jobs.a]\nrunner = ['bad label']\n[[jobs.a.steps]]\nrun = 'x'\n"), "/jobs/a/runner/0", 0, 0},
 	{"plan.too_many_jobs", manyJobs(), "", "/jobs", 0, 0},

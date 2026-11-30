@@ -177,3 +177,24 @@ func TestDataDirFromFileNoCircularity(t *testing.T) {
 		t.Fatal("config read from inside the data dir")
 	}
 }
+
+func TestS3StorageValidationAndEnv(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("CLAWHAMMER_SERVER__DATA_DIR", t.TempDir())
+	t.Setenv("CLAWHAMMER_STORAGE__KIND", "s3")
+	if _, err := Load("", nil); err == nil || !strings.Contains(err.Error(), "storage.s3.endpoint") {
+		t.Fatalf("s3 without settings must fail: %v", err)
+	}
+	t.Setenv("CLAWHAMMER_STORAGE__S3__ENDPOINT", "http://minio:9000")
+	t.Setenv("CLAWHAMMER_STORAGE__S3__BUCKET", "b")
+	t.Setenv("CLAWHAMMER_STORAGE__S3__ACCESS_KEY", "ak")
+	t.Setenv("CLAWHAMMER_STORAGE__S3__SECRET_KEY", "sk")
+	t.Setenv("CLAWHAMMER_STORAGE__S3__REDIRECT_DOWNLOADS", "true")
+	c, err := Load("", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Storage.S3.SecretKey != "sk" || !c.Storage.S3.RedirectDownloads || !c.Storage.S3.PathStyle {
+		t.Fatalf("%+v", c.Storage.S3)
+	}
+}

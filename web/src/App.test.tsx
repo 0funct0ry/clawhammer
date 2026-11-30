@@ -11,9 +11,9 @@ const pages: [string, string][] = [
   ["/", "Activity"], ["/setup", "Set up clawhammer"], ["/sign-in", "Sign in"],
   ["/issues", "Assigned to you"], ["/pulls", "Review requested"], ["/milestones", "Milestones"], ["/explore/repos", "Explore"], ["/explore/users", "Explore"], ["/new/repo", "Create a new Repository"], ["/new/org", "Create a new Organization"], ["/new/migrate", "Migrate a Repository"], ["/runs", "Could not load Runs"], [`${b}/runs`, "Could not load Runs"], [`${b}/runs/318`, "Could not load this Run"],
   [`${b}/releases`, "No Releases yet"], [`${b}/settings`, "Danger zone"], [`${b}/settings/deploy-keys`, "Deploy keys"],
-  [`${b}/settings/branches`, "Branch protection"], [`${b}/settings/secrets`, "No Secrets yet"], [`${b}/settings/mirrors`, "No Mirrors yet"],
+  [`${b}/settings/branches`, "Branch protection"], [`${b}/settings/secrets`, "Secrets are encrypted"], [`${b}/settings/mirrors`, "No Mirrors yet"],
   [`${b}/settings/webhooks`, "No Webhooks yet"], ["/admin", "Site administration"],
-  ["/admin/runners", "No Runners yet"], ["/admin/mirrors", "No Mirrors yet"],
+  ["/admin/runners", "New Runner"], ["/admin/mirrors", "No Mirrors yet"],
 ];
 const agentPages: [string, string][] = [
   [`${b}/settings/agents`, "No Autonomy Policy"], ["/agents", "No Agents yet"], ["/leases", "No Leases held"], [`${b}/leases`, "No Leases held"], ["/acme/-/agents/scout", "No such Agent"],

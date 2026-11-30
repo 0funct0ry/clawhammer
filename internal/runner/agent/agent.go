@@ -4,7 +4,10 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"github.com/0funct0ry/clawhammer/internal/runner/ci"
+	"github.com/0funct0ry/clawhammer/internal/runner/executor/shell"
 	"log/slog"
 	"os"
 	"runtime"
@@ -27,6 +30,8 @@ type Executor interface {
 
 // Config is the embedded Runner's configuration.
 type Config struct {
+	// Kind is "embedded" (default) or "standalone"; Name is the Runner's name in Runner listings.
+	Kind, Name  string
 	Enabled     bool
 	Concurrency int
 	Executor    string // docker (shell arrives in M14)
@@ -42,6 +47,11 @@ type Config struct {
 	Memory      int64
 	MaxCPUs     float64
 	MaxMemory   int64
+	// Storage receives Artifacts and caches (nil disables them).
+	Storage ci.Storage
+	// ServiceMemory caps each service container; ServiceWait caps readiness per service (zero = defaults).
+	ServiceMemory int64
+	ServiceWait   time.Duration
 }
 
 // Agent is the embedded Runner.
@@ -52,6 +62,9 @@ type Agent struct {
 	Log    *slog.Logger
 	// Connect finds and checks the container runtime; the default detects Docker or Podman.
 	Connect func(ctx context.Context) (ex Executor, arch string, err error)
+	// JobStorage, when set, provides each Job's Artifact and cache storage (the standalone Runner's
+	// HTTP storage); otherwise executors use Config.Storage.
+	JobStorage func(jobID string) ci.Storage
 	// Intervals (overridable in tests).
 	Heartbeat, Recheck, SweepEvery, ClaimWait time.Duration
 
@@ -101,8 +114,29 @@ func (a *Agent) defaultConnect(ctx context.Context) (Executor, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("No container runtime reachable at %s: %v", host, err)
 	}
-	return &docker.Executor{C: c, Cfg: docker.Config{InstanceID: a.Cfg.InstanceID, ServerURL: a.Cfg.ServerURL, TmpDir: a.Cfg.DataDir + "/runner/tmp",
-		DefaultCPUs: nz(a.Cfg.CPUs, 1), DefaultMem: nz64(a.Cfg.Memory, 768<<20), MaxCPUs: a.Cfg.MaxCPUs, MaxMem: a.Cfg.MaxMemory}}, arch, nil
+	dx := &docker.Executor{C: c, Cfg: docker.Config{InstanceID: a.Cfg.InstanceID, ServerURL: a.Cfg.ServerURL, TmpDir: a.Cfg.DataDir + "/runner/tmp",
+		DefaultCPUs: nz(a.Cfg.CPUs, 1), DefaultMem: nz64(a.Cfg.Memory, 768<<20), MaxCPUs: a.Cfg.MaxCPUs, MaxMem: a.Cfg.MaxMemory, Storage: a.Cfg.Storage, ServiceMemory: a.Cfg.ServiceMemory, ServiceWait: a.Cfg.ServiceWait}}
+	if !a.Cfg.AllowShell {
+		return dx, arch, nil
+	}
+	sx, err := a.newShell()
+	if err != nil {
+		return nil, "", err
+	}
+	return router{container: dx, shell: sx}, arch, nil
+}
+
+func (a *Agent) newShell() (*shell.Executor, error) {
+	return shell.New(shell.Config{AllowShell: a.Cfg.AllowShell, WorkDir: a.Cfg.DataDir + "/runner/work", ServerURL: a.Cfg.ServerURL, Storage: a.Cfg.Storage})
+}
+
+// shellConnect builds the shell-only executor: nothing to detect, so the Runner is online at once.
+func (a *Agent) shellConnect(context.Context) (Executor, string, error) {
+	sx, err := a.newShell()
+	if err != nil {
+		return nil, "", err
+	}
+	return sx, runtime.GOARCH, nil
 }
 
 func nz(v, d float64) float64 {
@@ -123,12 +157,28 @@ func (a *Agent) register(ctx context.Context, status, detail, arch string) error
 	if arch != "" {
 		labels = appendUnique(labels, arch)
 	}
-	id, err := a.Server.Register(ctx, proto.RunnerInfo{Name: "embedded", Kind: "embedded", Executor: "docker", Labels: labels, Version: a.Cfg.Version,
+	exec := a.Cfg.Executor
+	if exec == "" {
+		exec = "docker"
+	}
+	kind, name := a.Cfg.Kind, a.Cfg.Name
+	if kind == "" {
+		kind = "embedded"
+	}
+	if name == "" {
+		name = kind
+	}
+	id, err := a.Server.Register(ctx, proto.RunnerInfo{Name: name, Kind: kind, Executor: exec, Labels: labels, Version: a.Cfg.Version,
 		OS: runtime.GOOS, Arch: arch, MaxConcurrency: a.Cfg.Concurrency, AllowShell: a.Cfg.AllowShell, Status: status, StatusDetail: detail})
 	if err == nil {
 		a.mu.Lock()
 		a.id, a.status, a.detail = id, status, detail
 		a.mu.Unlock()
+		// A remote Runner reports its state with its polls; while it cannot poll (no container
+		// runtime) it reports on its own.
+		if rep, ok := a.Server.(interface{ ReportStatus(context.Context) error }); ok {
+			_ = rep.ReportStatus(ctx)
+		}
 	}
 	return err
 }
@@ -152,13 +202,16 @@ func (a *Agent) Start(ctx context.Context) {
 		_ = a.register(ctx, store.RunnerDisabled, "the embedded Runner is disabled (runner.embedded.enabled = false)", "")
 		return
 	}
-	if a.Cfg.Executor != "" && a.Cfg.Executor != "docker" {
-		_ = a.register(ctx, store.RunnerUnavailable, fmt.Sprintf("the %s executor is not available yet (arrives in a later release)", a.Cfg.Executor), "")
+	if a.Cfg.Executor == "shell" && !a.Cfg.AllowShell {
+		_ = a.register(ctx, store.RunnerUnavailable, shell.ErrNotAllowed.Error(), "")
 		return
 	}
 	connect := a.Connect
 	if connect == nil {
 		connect = a.defaultConnect
+		if a.Cfg.Executor == "shell" {
+			connect = a.shellConnect
+		}
 	}
 	a.wg.Add(1)
 	go func() {
@@ -218,16 +271,20 @@ func (a *Agent) check(ctx context.Context, connect func(context.Context) (Execut
 
 func (a *Agent) sweep(ctx context.Context) {
 	ex, _ := a.current()
-	if ex == nil || a.Store == nil {
-		return
-	}
-	jobs, err := a.Store.Q().ActiveJobs(ctx)
-	if err != nil {
+	if ex == nil {
 		return
 	}
 	live := map[string]bool{}
-	for _, j := range jobs {
-		live[j.ID] = true
+	if a.Store != nil {
+		jobs, err := a.Store.Q().ActiveJobs(ctx)
+		if err != nil {
+			return
+		}
+		for _, j := range jobs {
+			live[j.ID] = true
+		}
+	} else { // a remote Runner knows only the Jobs it is running itself
+		a.active.Range(func(k, _ any) bool { live[k.(string)] = true; return true })
 	}
 	if n, err := ex.Sweep(ctx, func(id string) bool { return live[id] }); err == nil && n > 0 {
 		a.logger().Info("removed stale container objects", "count", n)
@@ -271,6 +328,23 @@ type sink struct {
 func (s sink) Line(step int, stream, text string) {
 	_ = s.a.Server.AppendLogs(context.Background(), s.p.JobID, s.p.Attempt, []proto.LogLine{{Step: step, Stream: stream, Text: text}})
 }
+func (s sink) Artifact(a proto.ArtifactReport) error {
+	return s.a.Server.ReportArtifact(context.Background(), s.p.JobID, a)
+}
+func (s sink) CacheCommit(c proto.CacheCommit) error {
+	return s.a.Server.CommitCache(context.Background(), s.p.JobID, c)
+}
+func (s sink) CacheResults(rs []proto.CacheResult) {
+	_ = s.a.Server.SetCacheResults(context.Background(), s.p.JobID, rs)
+}
+
+// Storage implements ci.StorageProvider: the Job's own storage on a remote Runner.
+func (s sink) Storage() ci.Storage {
+	if s.a.JobStorage == nil {
+		return nil
+	}
+	return s.a.JobStorage(s.p.JobID)
+}
 func (s sink) Step(u proto.StepUpdate) { _ = s.a.Server.StepUpdate(context.Background(), s.p.JobID, u) }
 
 func (a *Agent) runJob(ctx context.Context, p *proto.JobPayload) {
@@ -302,7 +376,11 @@ func (a *Agent) runJob(ctx context.Context, p *proto.JobPayload) {
 				cancel() // server shutdown: stop containers, then requeue
 				return
 			case <-t.C:
-				if c, err := a.Server.Heartbeat(bg, p.JobID); err == nil && c {
+				c, err := a.Server.Heartbeat(bg, p.JobID)
+				var gone interface{ Gone() bool }
+				if (err == nil && c) || (errors.As(err, &gone) && gone.Gone()) {
+					// cancelled by a user, or the server no longer recognises this Runner or Job
+					// (removed, or its Job requeued): stop working on it.
 					userCancel.Store(true)
 					cancel()
 				}

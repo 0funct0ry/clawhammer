@@ -11,3 +11,6 @@ declare module "node:fs" {
 declare module "node:os" { export function tmpdir(): string }
 declare module "node:path" { export function join(...p: string[]): string }
 declare const process: { env: Record<string, string | undefined>; argv: string[]; exit(code: number): never };
+declare module "node:crypto" {
+  export function createHmac(alg: string, key: string): { update(data: string): { digest(enc: "hex"): string } };
+}

@@ -27,3 +27,28 @@ All Run commands take `-R owner/name` and need a login.
 | `run cancel N` | Cancels a Run (or rejects one that waits for approval). |
 | `run rerun N [-Z]` | Re-runs a completed Run as a new Run; `--failed` re-runs only the failed Jobs. |
 | `run approve N` | Approves a fork pull request Run. |
+| `run artifacts list N` | Lists a Run's Artifacts. |
+| `run artifacts download N [-n NAME] [-O DIR]` | Downloads and extracts Artifacts into `DIR/<name>/` (default `.`); extraction refuses paths that would leave the directory. |
+
+## `clawhammer secret` and `clawhammer var`
+
+Scope is `-R owner/name` (a Repository) or `-o owner` (an Organization, or your own account). Both need a login.
+
+| Command | Description |
+| --- | --- |
+| `secret set NAME [-F file]` | Creates or overwrites a Secret. The value comes from `--file` or from **stdin** when it is piped; there is deliberately no value flag, so it never reaches shell history or the process list, and an interactive terminal is refused (the value would be echoed). |
+| `secret list` | Lists names; values are never shown. |
+| `secret delete NAME` | Deletes a Secret. |
+| `var set NAME -x VALUE` | Creates or overwrites a Variable. |
+| `var get NAME`, `var list`, `var delete NAME` | Reads, lists and deletes Variables. |
+
+## `clawhammer runner`
+
+| Command | Description |
+| --- | --- |
+| `runner register -u URL -T TOKEN [-n NAME] [-l LABEL]…` | Registers this machine with a registration token and writes `runner.toml` (mode 0600). Refuses to overwrite one. Starts nothing. |
+| `runner start [-N n] [-l LABEL]… [-c runner.toml]` | Claims and runs Jobs. `--config` here is the path of `runner.toml`. SIGINT/SIGTERM stop claiming and cancel running Jobs; a second signal exits at once. `allow_shell` is read only from the file. |
+| `runner list [-o owner \| -R owner/name]` | Lists Runners (site-wide for site administrators when no scope is given). |
+| `runner remove ID` | Removes a Runner. |
+
+See [Runners](/pipelines/runners/).

@@ -7,6 +7,7 @@ import { PipelineErrors } from "../components/pipeline/PipelineErrors";
 import { PipelineHeader } from "../components/pipeline/PipelineHeader";
 import { PipelineSidebar } from "../components/pipeline/PipelineSidebar";
 import { PipelineSource } from "../components/pipeline/PipelineSource";
+import { ScheduleList } from "../components/pipeline/ScheduleList";
 import { TriggerList } from "../components/pipeline/TriggerList";
 import { Tabs } from "../components/Tabs";
 import { encodePath, repoApi, type RefDoc } from "../lib/browse";
@@ -60,6 +61,7 @@ export function PipelinePage({ owner, repo, stem }: { owner: string; repo: strin
                 {active === "triggers" && (
                   <>
                     <TriggerList model={det.model} />
+                    {det.model?.on?.schedule?.length ? <ScheduleList owner={owner} repo={repo} stem={stem} /> : null}
                     {det.valid && <EventSimulator owner={owner} repo={repo} stem={stem} defaultRef={defBranch || "main"} onPlan={setPlan} />}
                   </>
                 )}

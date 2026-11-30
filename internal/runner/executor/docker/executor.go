@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/0funct0ry/clawhammer/internal/runner/ci"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/0funct0ry/clawhammer/internal/gitengine/client"
@@ -35,12 +37,28 @@ type Config struct {
 	DefaultMem  int64
 	MaxCPUs     float64 // 0 = no clamp
 	MaxMem      int64
+	// Storage receives Artifacts and caches (nil disables both with a log line).
+	Storage ci.Storage
+	// ServiceMemory caps each service container (default 512 MiB); ServiceWait is the readiness cap
+	// per service (default 120 s) and ServicePoll the inspect interval (default 500 ms).
+	ServiceMemory int64
+	ServiceWait   time.Duration
+	ServicePoll   time.Duration
+	// ServiceSettle is how long a service without a healthcheck must stay running (default 1 s).
+	ServiceSettle time.Duration
 }
 
 // Sink receives log lines and Step state changes.
 type Sink interface {
 	Line(step int, stream, text string)
 	Step(u proto.StepUpdate)
+}
+
+// CISink is implemented by sinks that can report Artifacts and caches to the server.
+type CISink interface {
+	Artifact(a proto.ArtifactReport) error
+	CacheCommit(c proto.CacheCommit) error
+	CacheResults(rs []proto.CacheResult)
 }
 
 // Executor runs Jobs in containers.
@@ -70,6 +88,9 @@ func (e *Executor) Run(ctx context.Context, p *proto.JobPayload, sink Sink) (res
 	name, vol := "cwh-job-"+p.JobID, "cwh-vol-"+p.JobID
 	lab := e.labels(p.JobID)
 	var netID, ctrID string
+	var svcs []svcRef
+	var svcMu sync.Mutex
+	dumped := false
 	started := false
 	tmp := filepath.Join(e.Cfg.TmpDir, p.JobID+"-"+fmt.Sprint(p.Attempt))
 	defer func() {
@@ -81,11 +102,31 @@ func (e *Executor) Run(ctx context.Context, p *proto.JobPayload, sink Sink) (res
 			}
 			_ = e.C.ContainerRemove(cctx, ctrID)
 		}
+		svcMu.Lock()
+		for _, sv := range svcs {
+			_ = e.C.ContainerStop(cctx, sv.id, 2*time.Second)
+			_ = e.C.ContainerRemove(cctx, sv.id)
+		}
+		svcMu.Unlock()
 		if netID != "" {
 			_ = e.C.NetworkRemove(cctx, netID)
 		}
 		_ = e.C.VolumeRemove(cctx, vol)
 		_ = os.RemoveAll(tmp)
+	}()
+	var cacheRes []proto.CacheResult
+	// Registered after the cleanup defer, so it runs first: the container still exists.
+	defer func() {
+		if res.Conclusion != "success" && len(svcs) > 0 && !dumped {
+			e.dumpServiceLogs(&svcs, &svcMu, sink)
+		}
+		if started && ctrID != "" {
+			e.finishCI(p, ctrID, res, cacheRes, sink, say)
+		} else if len(cacheRes) > 0 {
+			if cs, ok := sink.(CISink); ok {
+				cs.CacheResults(cacheRes)
+			}
+		}
 	}()
 	cancelled := func() proto.Result { return proto.Result{Conclusion: "cancelled", Reason: "cancelled"} }
 
@@ -137,6 +178,15 @@ func (e *Executor) Run(ctx context.Context, p *proto.JobPayload, sink Sink) (res
 		}
 		return infra("creating container: " + err.Error())
 	}
+	if len(p.Services) > 0 {
+		if r, bad := e.startServices(ctx, p, name, lab, say, sink, &svcMu, &svcs); bad {
+			dumped = true
+			if ctx.Err() != nil {
+				return cancelled()
+			}
+			return r
+		}
+	}
 	say("checking out %s", short(p.SHA))
 	co := e.Checkout
 	if co == nil {
@@ -158,6 +208,7 @@ func (e *Executor) Run(ctx context.Context, p *proto.JobPayload, sink Sink) (res
 		return infra("uploading the checkout: " + err.Error())
 	}
 	_ = os.RemoveAll(tmp)
+	cacheRes = e.restoreCaches(ctx, ci.StorageFor(sink, e.Cfg.Storage), ctrID, p, say)
 	if err := e.C.ContainerStart(ctx, ctrID); err != nil {
 		if ctx.Err() != nil {
 			return cancelled()
@@ -243,6 +294,12 @@ func (e *Executor) pull(ctx context.Context, image string, say func(string, ...a
 }
 
 func (e *Executor) baseEnv(p *proto.JobPayload) []string {
+	return BaseEnv(p, e.Cfg.ServerURL, "/workspace")
+}
+
+// BaseEnv is the CI and CLAWHAMMER_* environment every Step gets; workspace is the Job's working
+// directory as the Step sees it (shared with the shell executor).
+func BaseEnv(p *proto.JobPayload, serverURL, workspace string) []string {
 	g, _ := p.Context["git"].(map[string]any)
 	s := func(k string) string { v, _ := g[k].(string); return v }
 	refName := s("branch")
@@ -251,7 +308,12 @@ func (e *Executor) baseEnv(p *proto.JobPayload) []string {
 	}
 	return []string{"CI=true", "CLAWHAMMER=true", "CLAWHAMMER_RUN_ID=" + p.RunID, fmt.Sprintf("CLAWHAMMER_RUN_NUMBER=%d", p.RunNumber), "CLAWHAMMER_JOB=" + p.JobKey,
 		"CLAWHAMMER_SHA=" + p.SHA, "CLAWHAMMER_REF=" + p.Ref, "CLAWHAMMER_REF_NAME=" + refName, "CLAWHAMMER_REPOSITORY=" + p.RepoOwner + "/" + p.RepoName,
-		"CLAWHAMMER_EVENT=" + s("event"), "CLAWHAMMER_ACTOR=" + s("actor"), "CLAWHAMMER_WORKSPACE=/workspace", "CLAWHAMMER_SERVER_URL=" + e.Cfg.ServerURL}
+		"CLAWHAMMER_EVENT=" + s("event"), "CLAWHAMMER_ACTOR=" + s("actor"), "CLAWHAMMER_WORKSPACE=" + workspace, "CLAWHAMMER_SERVER_URL=" + serverURL}
+}
+
+// StepWanted evaluates a Step's `when` (shared with the shell executor).
+func StepWanted(when string, ctx map[string]any, failed bool) bool {
+	return stepWanted(when, ctx, failed)
 }
 
 // stepWanted evaluates a Step's `when`; without one the Step runs only while nothing failed.

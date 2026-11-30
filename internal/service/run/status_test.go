@@ -1,6 +1,7 @@
 package run
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -74,5 +75,46 @@ func TestStuckReason(t *testing.T) {
 	}
 	if RunnerNotice([]*store.RunnerRow{{Kind: "embedded", Status: store.RunnerOnline}}) != "" {
 		t.Fatal("no notice while online")
+	}
+}
+
+func TestStuckReasonNamesTheMissingScope(t *testing.T) {
+	now := time.Now()
+	q := now.Add(-time.Minute)
+	j := &store.Job{Status: store.JobQueued, QueuedAt: &q, Spec: `{"runner":["linux"]}`}
+	mk := func(scope, id string) *store.RunnerRow {
+		return &store.RunnerRow{Status: store.RunnerOnline, Kind: "standalone", Labels: []string{"linux"}, Scope: scope, ScopeID: id, LastSeenAt: &now}
+	}
+	if got := StuckReasonFor(j, []*store.RunnerRow{mk("repo", "other-repo"), mk("owner", "other-owner")}, "r1", "o1", now); !strings.Contains(got, "registered for this Repository, its Owner or the whole site") {
+		t.Fatalf("%q", got)
+	}
+	if got := StuckReasonFor(j, []*store.RunnerRow{mk("owner", "o1")}, "r1", "o1", now); got != "" {
+		t.Fatalf("an in-scope Runner can take it: %q", got)
+	}
+	// an in-scope Runner that lacks the label still gets the label message
+	j.Spec = `{"runner":["gpu"]}`
+	if got := StuckReasonFor(j, []*store.RunnerRow{mk("site", "")}, "r1", "o1", now); got != "No Runner with labels [gpu]" {
+		t.Fatalf("%q", got)
+	}
+	// a standalone Runner that stopped polling is offline, not usable
+	old := now.Add(-5 * time.Minute)
+	stale := mk("site", "")
+	stale.LastSeenAt = &old
+	if got := StuckReasonFor(j, []*store.RunnerRow{stale}, "r1", "o1", now); got != "No Runner is online to take this Job" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestStuckReasonBlamesLabelsWhenTheExecutorIsAvailable(t *testing.T) {
+	now := time.Now()
+	q := now.Add(-time.Minute)
+	j := &store.Job{Status: store.JobQueued, QueuedAt: &q, Spec: `{"runner":["mine"],"executor":"shell"}`}
+	shellRunner := &store.RunnerRow{Status: store.RunnerOnline, Kind: "embedded", Executor: "shell", AllowShell: true, Labels: []string{"linux"}}
+	if got := StuckReasonFor(j, []*store.RunnerRow{shellRunner}, "", "", now); got != "No Runner with labels [mine]" {
+		t.Fatalf("%q", got)
+	}
+	dockerOnly := &store.RunnerRow{Status: store.RunnerOnline, Kind: "embedded", Executor: "docker", Labels: []string{"mine"}}
+	if got := StuckReasonFor(j, []*store.RunnerRow{dockerOnly}, "", "", now); got != "No Runner supports executor shell" {
+		t.Fatalf("%q", got)
 	}
 }

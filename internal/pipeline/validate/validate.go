@@ -53,6 +53,7 @@ func Files(files []File) []*Result {
 		out[i] = one(f)
 	}
 	setRules(out)
+	scheduleLimit(out)
 	for _, r := range out {
 		finish(r)
 	}
@@ -154,6 +155,25 @@ func setRules(rs []*Result) {
 	}
 }
 
+// MaxScheduleEntries is how many `on.schedule` entries one Repository registers; the rest are ignored.
+const MaxScheduleEntries = 50
+
+// scheduleLimit warns about schedule entries beyond the per-Repository limit (they are not registered).
+func scheduleLimit(rs []*Result) {
+	n := 0
+	for _, r := range rs {
+		if r.Pipeline == nil || len(r.Errors) > 0 || r.Pipeline.On == nil {
+			continue
+		}
+		for i := range r.Pipeline.On.Schedule {
+			if n++; n > MaxScheduleEntries {
+				add(r, parse.SevWarning, "trigger.schedule.limit", fmt.Sprintf("/on/schedule/%d", i), false,
+					fmt.Sprintf("This Repository registers at most %d schedule entries; this one will not fire.", MaxScheduleEntries), "Remove unused entries or combine schedules.")
+			}
+		}
+	}
+}
+
 func addTop(r *Result, code, msg, hint string) {
 	r.Errors = append(r.Errors, parse.Diag{File: r.Path, Severity: parse.SevError, Code: code, Line: 1, Col: 1, Message: msg, Hint: hint})
 }
@@ -219,6 +239,9 @@ func semantic(r *Result) {
 			for _, e := range sv.Value.Env {
 				envName(r, sp+"/env/"+esc(e.Key), e.Key)
 			}
+		}
+		if j.Executor == "shell" && len(j.Services) > 0 {
+			add(r, parse.SevError, "job.services.shell_executor", jp+"/services", false, "`services` need the container executor, but this Job uses `executor: shell`.", "Remove `services`, or drop `executor: shell` to run the Job in a container.")
 		}
 		if j.Retry < 0 || j.Retry > 3 {
 			add(r, parse.SevError, "retry.range", jp+"/retry", false, "`retry` must be between 0 and 3.", "")

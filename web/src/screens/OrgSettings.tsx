@@ -1,3 +1,5 @@
+import { RunnersPanel } from "./RunnersPanel";
+import { CiEntriesPanel } from "./CiEntriesPanel";
 import { useRef, useState } from "react";
 import { Avatar } from "../components/ui/Avatar";
 import { Box } from "../components/Box";
@@ -23,15 +25,13 @@ import { OrgLabelsPanel } from "./OrgLabelsPanel";
 
 const GROUPS: SettingsGroup[] = [
   { items: [{ id: "organization", label: "Organization" }, { id: "labels", label: "Labels" }, { id: "webhooks", label: "Webhooks" }] },
-  { heading: "Pipelines", items: [{ id: "secrets", label: "Secrets" }, { id: "runners", label: "Runners" }] },
+  { heading: "Pipelines", items: [{ id: "secrets", label: "Secrets" }, { id: "variables", label: "Variables" }, { id: "runners", label: "Runners" }] },
   { heading: "Security", items: [{ id: "audit-log", label: "Audit log" }] },
   { heading: "Agents", items: [{ id: "policy", label: "Default Autonomy Policy", agentOnly: true }] },
 ];
-const TITLES: Record<string, string> = { organization: "Organization", labels: "Labels", webhooks: "Webhooks", secrets: "Secrets", runners: "Runners", "audit-log": "Audit log", policy: "Default Autonomy Policy" };
+const TITLES: Record<string, string> = { organization: "Organization", labels: "Labels", webhooks: "Webhooks", secrets: "Secrets", variables: "Variables", runners: "Runners", "audit-log": "Audit log", policy: "Default Autonomy Policy" };
 const EMPTY: Record<string, [string, string]> = {
   webhooks: ["No Webhooks yet", "Organization Webhooks fire for every Repository once Webhooks are available."],
-  secrets: ["No Secrets yet", "Organization Secrets are shared with Pipelines once they are available."],
-  runners: ["No Runners yet", "Runners appear here once Pipelines are available."],
   policy: ["No Autonomy Policy yet", "The default policy for the Organization's Agents arrives with Agent policy support."],
 };
 
@@ -86,6 +86,8 @@ export function OrgSettings({ org, section = "organization" }: { org: string; se
         </>}
         {section === "audit-log" && <AdminAudit path={`/orgs/${o.slug}/audit-log`} />}
         {section === "labels" && <Box title="Organization labels"><OrgLabelsPanel org={o.slug} /></Box>}
+        {(section === "secrets" || section === "variables") && <Box title={TITLES[section]!}><CiEntriesPanel base={`/orgs/${o.slug}`} kind={section} /></Box>}
+        {section === "runners" && <Box title="Runners"><RunnersPanel base={`/orgs/${o.slug}`} /></Box>}
         {empty && <Box title={TITLES[section]!}><EmptyState title={empty[0]} hint={empty[1]} /></Box>}
       </SettingsLayout>
     </div>

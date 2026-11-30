@@ -18,6 +18,9 @@ import { useNavigate } from "../router/hooks";
 import { RepoFeaturesForm } from "./RepoFeaturesForm";
 import { RepoPullSettingsForm } from "./RepoPullSettingsForm";
 import { CollaboratorsPanel } from "./CollaboratorsPanel";
+import { RunnersPanel } from "./RunnersPanel";
+import { CachesPanel } from "./CachesPanel";
+import { CiEntriesPanel } from "./CiEntriesPanel";
 import { DeployKeysPanel } from "./DeployKeysPanel";
 import { ProtectionPanel } from "./ProtectionPanel";
 import { NotFound } from "./NotFound";
@@ -29,7 +32,7 @@ const GROUPS: SettingsGroup[] = [
   { items: [{ id: "repository", label: "Repository" }, { id: "collaborators", label: "Collaborators" }] },
   { heading: "Code", items: [{ id: "branches", label: "Branches" }, { id: "tags", label: "Tags" }, { id: "deploy-keys", label: "Deploy keys" }] },
   { heading: "Integrations", items: [{ id: "webhooks", label: "Webhooks" }, { id: "mirrors", label: "Mirrors" }] },
-  { heading: "Pipelines", items: [{ id: "secrets", label: "Secrets" }, { id: "variables", label: "Variables" }, { id: "runners", label: "Runners" }] },
+  { heading: "Pipelines", items: [{ id: "secrets", label: "Secrets" }, { id: "variables", label: "Variables" }, { id: "caches", label: "Caches" }, { id: "runners", label: "Runners" }] },
   { heading: "Agents", items: [{ id: "agents", label: "Autonomy Policy", agentOnly: true }] },
 ];
 const LEGACY: Record<string, string> = { general: "repository", access: "collaborators", protection: "branches", pipelines: "secrets" };
@@ -37,7 +40,7 @@ const TITLES: Record<string, [string, string]> = {
   repository: ["Repository", "Name, description and danger zone."], collaborators: ["Collaborators", "Teams and people with access."],
   branches: ["Branches", "Protection rules for branches."], tags: ["Tags", "Protection rules for tags."], "deploy-keys": ["Deploy keys", "SSH keys for one Repository."],
   webhooks: ["Webhooks", "Send an HTTP request when an Event happens."], mirrors: ["Mirrors", "Keep another remote in sync."],
-  secrets: ["Secrets", "Passed to this Repository's Pipelines."], variables: ["Variables", "Plain values for Pipelines."], runners: ["Runners", "Runners that can pick up this Repository's Jobs."],
+  secrets: ["Secrets", "Passed to this Repository's Pipelines."], variables: ["Variables", "Plain values for Pipelines."], caches: ["Caches", "Saved files that speed up this Repository's Jobs."], runners: ["Runners", "Runners that can pick up this Repository's Jobs."],
   agents: ["Autonomy Policy", "What Agents may do here."],
 };
 
@@ -98,8 +101,9 @@ export function RepoSettings({ owner, repo, section = "repository" }: { owner: s
         {section === "deploy-keys" && <Box title="Deploy keys"><DeployKeysPanel owner={owner} repo={repo} /></Box>}
         {section === "webhooks" && <Box title="Webhooks"><EmptyState title="No Webhooks yet" hint="A Webhook sends an HTTP request to another service when an Event happens in this Repository." /></Box>}
         {section === "mirrors" && <Box title="Mirrors"><EmptyState title="No Mirrors yet" hint="Add a push or pull Mirror to keep another remote in sync." /></Box>}
-        {(section === "secrets" || section === "variables") && <Box title={title}><EmptyState title={`No ${title} yet`} hint={`${title} are passed to this Repository's Pipelines. They can be added once Pipelines are available.`} /></Box>}
-        {section === "runners" && <Box title="Runners"><EmptyState title="No Runners yet" hint="Runners appear here once Pipelines are available." /></Box>}
+        {(section === "secrets" || section === "variables") && <Box title={title}><CiEntriesPanel base={enc} kind={section} ownerSettingsHref={info.data?.repo.owner_kind === "org" ? `/${owner}/-/settings/${section}` : `/settings/${section}`} /></Box>}
+        {section === "caches" && <Box title="Caches"><CachesPanel owner={owner} repo={repo} /></Box>}
+        {section === "runners" && <Box title="Runners"><RunnersPanel base={enc} /></Box>}
       </SettingsLayout>
       <VisibilityDialog open={visOpen} owner={owner} repo={repo} current={visibility} onClose={() => setVisOpen(false)} onChanged={setVis} />
       <TransferRepoDialog open={moveOpen} owner={owner} repo={repo} onClose={() => setMoveOpen(false)} />

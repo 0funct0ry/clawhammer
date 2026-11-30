@@ -126,3 +126,36 @@ func TestRealStepTimeoutAndCancelCleanUp(t *testing.T) {
 		}
 	}
 }
+
+func TestRealServiceWithHealthcheckIsReachableByName(t *testing.T) {
+	e, c := realExec(t)
+	e.Cfg.ServiceWait = 60 * time.Second
+	p := realPayload("realsvc1", proto.StepSpec{Name: "reach", Run: "ping -c 1 -W 2 db && echo reached-db"})
+	// becomes healthy only after 2 s, proving the Job waits for the healthcheck
+	p.Services = []proto.ServiceSpec{{Name: "db", Image: "alpine:3.20", Command: []string{"sh", "-c", "sleep 2; touch /ready; sleep 300"},
+		Healthcheck: &proto.HealthSpec{Command: []string{"test", "-f", "/ready"}, Interval: "1s", Retries: 20}}}
+	sk := &sink{}
+	start := time.Now()
+	res := e.Run(context.Background(), p, sk)
+	if res.Conclusion != "success" || !sk.has("reached-db") {
+		t.Fatalf("%+v %v", res, sk.lines)
+	}
+	if time.Since(start) < 2*time.Second {
+		t.Fatal("the Job must wait for the healthcheck")
+	}
+	objs, _ := c.ContainerList(context.Background(), LabelJob+"=realsvc1")
+	if len(objs) != 0 {
+		t.Fatalf("service containers must be removed: %v", objs)
+	}
+}
+
+func TestRealFailingServiceFailsTheJobWithItsLogs(t *testing.T) {
+	e, _ := realExec(t)
+	p := realPayload("realsvc2", proto.StepSpec{Name: "never", Run: "echo no"})
+	p.Services = []proto.ServiceSpec{{Name: "bad", Image: "alpine:3.20", Command: []string{"sh", "-c", "echo database exploded; exit 1"}}}
+	sk := &sink{}
+	res := e.Run(context.Background(), p, sk)
+	if res.Conclusion != "failure" || res.Infrastructure || !strings.Contains(res.Reason, `service "bad"`) {
+		t.Fatalf("%+v", res)
+	}
+}

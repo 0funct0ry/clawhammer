@@ -34,13 +34,18 @@ max_sse = 200                             # concurrent Server-Sent Events stream
 [runner.embedded]
 enabled     = true
 concurrency = 1                           # Jobs at a time
-executor    = "docker"                    # Docker or Podman (the shell executor arrives later)
+executor    = "docker"                    # "docker" (Docker or Podman) or "shell" (needs allow_shell)
+allow_shell = false                       # let Jobs with `executor: shell` run on this host, without a Sandbox
 docker_host = ""                          # empty: $DOCKER_HOST, then the well-known sockets
 labels      = ["linux", "embedded"]       # plus the architecture reported by the daemon
 cpus        = 1                           # default limits per Job
 memory      = "768MiB"
 max_cpus    = 0                           # optional ceilings for Job `resources`
 max_memory  = ""
+service_memory = "512MiB"                 # limit per service container
+
+[runner]
+registration_ttl = "24h"                  # lifetime of a standalone Runner registration token
 
 [pipelines]
 default_image     = "alpine:3.20"
@@ -50,12 +55,24 @@ max_log_bytes     = "64MiB"
 max_file_bytes    = "256KiB"
 max_queued_runs   = 100                   # unfinished Runs per Repository; more are created cancelled
 max_refs_per_push = 3                     # refs of one push that start Runs
+artifact_retention = "14d"
+max_artifact_bytes = "1GiB"               # one Artifact (compressed)
+artifact_quota     = "2GiB"               # per Repository, unexpired Artifacts
+max_cache_bytes    = "1GiB"
+cache_quota        = "2GiB"               # per Repository, least recently used evicted
+cache_retention    = "7d"                 # unused cache entries
+service_wait       = "120s"               # readiness wait per service
+max_hook_body      = "1MiB"               # webhook trigger body
+
+[storage]
+kind = "fs"                               # "fs" (<data>/blobs) or "s3"; see Operations › Storage
+[storage.s3]                              # endpoint, bucket, region, access_key, secret_key, path_style, prefix, redirect_downloads
 
 [log]
 level  = "info"                           # debug | info | warn | error
 format = "text"                           # text | json
 ```
 
-The remaining sections of the reference (`[git]`, `[storage]`, `[agents]`, `[mcp]`, `[metrics]`) are accepted and validated now; each takes effect in the milestone that introduces its feature.
+The remaining sections of the reference (`[git]`, `[agents]`, `[mcp]`, `[metrics]`) are accepted and validated now; each takes effect in the milestone that introduces its feature.
 
 Binding to a non-loopback address with `auth.registration = "open"`, or without an `https://` `server.url`, prints a warning at start.

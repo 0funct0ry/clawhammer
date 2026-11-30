@@ -247,7 +247,7 @@ func (d *Deps) getRun(c *gin.Context) {
 			return
 		}
 		jj := toJob(j, steps)
-		jj.Hint = runsvc.StuckReason(j, rs, now)
+		jj.Hint = runsvc.StuckReasonFor(j, rs, r.ID, r.OwnerID, now)
 		out.Jobs = append(out.Jobs, jj)
 	}
 	var sn struct {

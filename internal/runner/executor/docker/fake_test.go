@@ -1,12 +1,16 @@
 package docker
 
 import (
+	"archive/tar"
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -20,6 +24,14 @@ type fakeDaemon struct {
 	created    map[string]any
 	archive    []byte
 	archivePth string
+	puts       []archivePut                // every PUT /archive in order
+	tree       map[string]string           // absolute path -> content served by GET /archive
+	creates    []map[string]any            // every container create body, with its "name" query added
+	svcState   map[string][]map[string]any // service name -> successive State documents (last one repeats)
+	svcPolls   map[string]int
+	svcLogs    map[string]string // service name -> log text served by GET /logs
+	stopped    []string
+	removed    []string
 	apiVersion string
 	osType     string
 	pullErr    string
@@ -112,9 +124,37 @@ func (f *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/containers/create":
 		var b map[string]any
 		json.NewDecoder(r.Body).Decode(&b)
-		f.created = b
+		name := r.URL.Query().Get("name")
+		b["name"] = name
+		f.creates = append(f.creates, b)
+		id := "ctr1"
+		if strings.HasPrefix(name, "cwh-svc-") {
+			id = "svc:" + name[strings.LastIndex(name, "-")+1:]
+		} else {
+			f.created = b
+		}
 		w.WriteHeader(201)
-		js(map[string]string{"Id": "ctr1"})
+		js(map[string]string{"Id": id})
+	case strings.HasPrefix(p, "/containers/svc:") && strings.HasSuffix(p, "/json"):
+		name := strings.TrimSuffix(strings.TrimPrefix(p, "/containers/svc:"), "/json")
+		st := f.svcState[name]
+		if len(st) == 0 {
+			st = []map[string]any{{"Running": true, "Status": "running"}}
+		}
+		i := f.svcPolls[name]
+		if i >= len(st) {
+			i = len(st) - 1
+		}
+		if f.svcPolls == nil {
+			f.svcPolls = map[string]int{}
+		}
+		f.svcPolls[name]++
+		js(map[string]any{"State": st[i]})
+	case strings.HasPrefix(p, "/containers/svc:") && strings.HasSuffix(p, "/logs"):
+		name := strings.TrimSuffix(strings.TrimPrefix(p, "/containers/svc:"), "/logs")
+		w.Header().Set("Content-Type", "application/vnd.docker.raw-stream")
+		w.WriteHeader(200)
+		frame(w, 1, f.svcLogs[name])
 	case strings.HasSuffix(p, "/start") && strings.HasPrefix(p, "/containers/"):
 		if f.startFail != "" {
 			w.WriteHeader(400)
@@ -123,10 +163,14 @@ func (f *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(204)
 	case strings.HasSuffix(p, "/stop") || strings.HasSuffix(p, "/kill"):
+		f.stopped = append(f.stopped, p)
 		w.WriteHeader(204)
+	case strings.HasPrefix(p, "/containers/") && strings.HasSuffix(p, "/archive") && r.Method == "GET":
+		f.serveArchive(w, r.URL.Query().Get("path"))
 	case strings.HasPrefix(p, "/containers/") && strings.HasSuffix(p, "/archive"):
 		f.archive, _ = io.ReadAll(r.Body)
 		f.archivePth = r.URL.Query().Get("path")
+		f.puts = append(f.puts, archivePut{f.archivePth, f.archive})
 		w.WriteHeader(200)
 	case strings.HasSuffix(p, "/exec") && r.Method == "POST":
 		var b map[string]any
@@ -157,6 +201,7 @@ func (f *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/volumes" && r.Method == "GET":
 		js(map[string]any{"Volumes": f.objects["volumes"]})
 	case r.Method == "DELETE":
+		f.removed = append(f.removed, p)
 		if strings.Contains(p, "gone") {
 			w.WriteHeader(404)
 			js(map[string]string{"message": "no such object"})
@@ -167,4 +212,39 @@ func (f *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
 		js(map[string]string{"message": "unhandled " + p})
 	}
+}
+
+type archivePut struct {
+	path string
+	data []byte
+}
+
+// serveArchive answers GET /containers/{id}/archive like dockerd: a tar whose names are relative to the parent of path.
+func (f *fakeDaemon) serveArchive(w http.ResponseWriter, p string) {
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	found := false
+	var names []string
+	for n := range f.tree {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if n != p && !strings.HasPrefix(n, p+"/") {
+			continue
+		}
+		found = true
+		rel := path.Join(path.Base(p), strings.TrimPrefix(strings.TrimPrefix(n, p), "/"))
+		c := f.tree[n]
+		_ = tw.WriteHeader(&tar.Header{Name: rel, Typeflag: tar.TypeReg, Size: int64(len(c)), Mode: 0o644})
+		_, _ = tw.Write([]byte(c))
+	}
+	if !found {
+		w.WriteHeader(404)
+		_, _ = io.WriteString(w, `{"message":"no such file"}`)
+		return
+	}
+	_ = tw.Close()
+	w.WriteHeader(200)
+	_, _ = w.Write(buf.Bytes())
 }

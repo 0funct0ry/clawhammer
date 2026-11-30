@@ -38,3 +38,11 @@ describe("line hashes", () => {
     expect(formatLineHash([10, 20])).toBe("#L10-L20");
   });
 });
+
+it("puts the synthetic Service logs section (step -2) after the Steps and names it", () => {
+  const rows = buildRows(
+    [{ n: 1, step: -2, ts: "", stream: "stdout", text: "[db] FATAL" }, { n: 2, step: 0, ts: "", stream: "stdout", text: "go test" }, { n: 3, step: -1, ts: "", stream: "stdout", text: "pull" }],
+    [{ idx: 0, name: "test", status: "completed", conclusion: "failure" }], new Set());
+  const heads = rows.filter((r) => r.kind === "head").map((r) => (r.kind === "head" ? r.name : ""));
+  expect(heads).toEqual(["Set up job", "test", "Service logs"]);
+});

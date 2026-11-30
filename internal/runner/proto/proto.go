@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// Version is the Runner protocol version; the HTTP adapters answer 426 to any other.
+const Version = 1
+
 // Server is what a Runner calls on the scheduler.
 type Server interface {
 	Register(ctx context.Context, r RunnerInfo) (runnerID string, err error)
@@ -20,6 +23,79 @@ type Server interface {
 	AppendLogs(ctx context.Context, jobID string, attempt int, batch []LogLine) error
 	StepUpdate(ctx context.Context, jobID string, u StepUpdate) error
 	Complete(ctx context.Context, jobID string, res Result) error
+	// ReportArtifact registers an uploaded Artifact object (the Runner already stored it under the
+	// payload's BlobKey); the server verifies it and applies quotas.
+	ReportArtifact(ctx context.Context, jobID string, a ArtifactReport) error
+	// CommitCache registers a saved cache object; the server rejects duplicates and evicts by LRU.
+	CommitCache(ctx context.Context, jobID string, c CacheCommit) error
+	// SetCacheResults records the per-Job hit/partial/miss/error outcomes.
+	SetCacheResults(ctx context.Context, jobID string, rs []CacheResult) error
+}
+
+// ServiceSpec is one sidecar container of a Job; env is rendered at claim time.
+type ServiceSpec struct {
+	Name        string            `json:"name"`
+	Image       string            `json:"image"`
+	Env         map[string]string `json:"env,omitempty"`
+	Ports       []int             `json:"ports,omitempty"` // informational: never published to the host
+	Command     []string          `json:"command,omitempty"`
+	Healthcheck *HealthSpec       `json:"healthcheck,omitempty"`
+}
+
+// HealthSpec is a service healthcheck.
+type HealthSpec struct {
+	Command  []string `json:"command"`
+	Interval string   `json:"interval,omitempty"` // duration, default 5s
+	Retries  int      `json:"retries,omitempty"`  // default 10
+}
+
+// ArtifactSpec tells the Runner what to upload after the Job. BlobKey is chosen by the server;
+// MaxBytes caps the compressed size (0 = unlimited, -1 = quota exhausted, do not upload).
+type ArtifactSpec struct {
+	Name     string   `json:"name"`
+	Paths    []string `json:"paths"`
+	When     string   `json:"when"` // always|success|failure
+	BlobKey  string   `json:"blob_key"`
+	MaxBytes int64    `json:"max_bytes"`
+}
+
+// ArtifactReport is what the Runner sends after a successful upload.
+type ArtifactReport struct {
+	Name      string `json:"name"`
+	BlobKey   string `json:"blob_key"`
+	Size      int64  `json:"size"`
+	SHA256    string `json:"sha256"`
+	FileCount int    `json:"file_count"`
+}
+
+// CachePlan is one cache entry resolved by the server at claim time. RestoreKey (a blob key) is
+// set on a hit or partial hit; SaveKey is set when a save should follow a successful Job.
+type CachePlan struct {
+	Key        string   `json:"key"`
+	Version    string   `json:"version"`
+	Paths      []string `json:"paths"`
+	Result     string   `json:"result"` // hit|partial|miss
+	MatchedKey string   `json:"matched_key,omitempty"`
+	RestoreKey string   `json:"restore_key,omitempty"`
+	SaveKey    string   `json:"save_key,omitempty"`
+	MaxBytes   int64    `json:"max_bytes"`
+}
+
+// CacheCommit registers a saved cache object.
+type CacheCommit struct {
+	Key     string `json:"key"`
+	Version string `json:"version"`
+	BlobKey string `json:"blob_key"`
+	Size    int64  `json:"size"`
+	SHA256  string `json:"sha256"`
+}
+
+// CacheResult is the recorded outcome of one cache entry for a Job.
+type CacheResult struct {
+	Key        string `json:"key"`
+	MatchedKey string `json:"matched_key,omitempty"`
+	Result     string `json:"result"` // hit|partial|miss|error|skipped
+	SizeBytes  int64  `json:"size_bytes,omitempty"`
 }
 
 // RunnerInfo describes a Runner at registration.
@@ -77,8 +153,12 @@ type JobPayload struct {
 	Shell        string            `json:"shell,omitempty"`
 	Executor     string            `json:"executor,omitempty"`
 	Notices      []string          `json:"notices,omitempty"` // logged at the top of Set up job
-	Services     []any             `json:"services"`          // always empty in M13
-	Secrets      map[string]string `json:"secrets"`           // always empty in M13
+	Services     []ServiceSpec     `json:"services,omitempty"`
+	// ForkPR marks a Run from a fork pull request: the shell executor refuses it.
+	ForkPR    bool              `json:"fork_pr,omitempty"`
+	Artifacts []ArtifactSpec    `json:"artifacts,omitempty"`
+	Caches    []CachePlan       `json:"caches,omitempty"`
+	Secrets   map[string]string `json:"secrets"` // always empty in M13
 }
 
 // LogLine is one stored log line.

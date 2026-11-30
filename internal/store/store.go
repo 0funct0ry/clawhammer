@@ -58,6 +58,9 @@ func Open(ctx context.Context, rawURL string, maxOpen int) (*Store, error) {
 		for _, p := range []string{"busy_timeout(5000)", "journal_mode(WAL)", "foreign_keys(1)", "synchronous(NORMAL)"} {
 			q.Add("_pragma", p)
 		}
+		// Transactions begin IMMEDIATE: a deferred one that reads and then writes can fail with
+		// SQLITE_BUSY_SNAPSHOT, which the busy timeout cannot retry (concurrent Runners hit this).
+		q.Set("_txlock", "immediate")
 		db, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
 		if err != nil {
 			return nil, err

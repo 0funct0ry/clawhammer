@@ -4,6 +4,7 @@ package app
 import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/runner/agent"
+	"github.com/0funct0ry/clawhammer/internal/service/runners"
 	"net"
 	"net/url"
 
@@ -23,7 +24,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/0funct0ry/clawhammer/internal/blob"
 	"github.com/0funct0ry/clawhammer/internal/config"
 	"github.com/0funct0ry/clawhammer/internal/gitengine"
 	"github.com/0funct0ry/clawhammer/internal/http/api"
@@ -32,6 +32,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/http/web"
 	"github.com/0funct0ry/clawhammer/internal/logs"
 	"github.com/0funct0ry/clawhammer/internal/pipeline/model"
+	"github.com/0funct0ry/clawhammer/internal/secret"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/activity"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
@@ -48,6 +49,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/service/review"
 	runsvc "github.com/0funct0ry/clawhammer/internal/service/run"
+	"github.com/0funct0ry/clawhammer/internal/service/secrets"
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"github.com/0funct0ry/clawhammer/internal/service/sshkey"
 	"github.com/0funct0ry/clawhammer/internal/service/token"
@@ -83,9 +85,21 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	}
 	repos.Pipelines = pipelines
 	runs := runsvc.New(st)
-	hub := logs.NewHub(st, blob.NewLocal(filepath.Join(cfg.Server.DataDir, "blobs")))
+	blobs, err := NewBlobStore(cfg)
+	if err != nil {
+		panic(err) // endpoint syntax is validated by config.Load; this cannot happen with a loaded config
+	}
+	hub := logs.NewHub(st, blobs)
 	if n, err := config.ParseSize(cfg.Pipelines.MaxLogBytes); err == nil && n > 0 {
 		hub.MaxBytes = n
+	}
+	masker := secret.NewMasker()
+	hub.Masker = masker
+	var box *secret.Box
+	if key, err := LoadMasterKey(cfg.Server.DataDir); err == nil {
+		box, _ = secret.NewBox(key)
+	} else if log != nil {
+		log.Error("secrets unavailable", "err", err)
 	}
 	runs.Logs = hub
 	runs.ServerURL = cfg.Server.URL
@@ -96,10 +110,21 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	}
 	trig := &runsvc.Trigger{Runs: runs, Pipelines: pipelines, Engine: eng, Access: repos.Access, ServerURL: cfg.Server.URL, MaxRefsPerPush: cfg.Pipelines.MaxRefsPerPush, Lag: time.Second}
 	runs.Triggers = trig
+	starter := &runsvc.Starter{Runs: runs, Pipelines: pipelines, Engine: eng, ServerURL: cfg.Server.URL}
+	scheduler := &runsvc.Scheduler{Starter: starter, Store: st, Log: log}
 	if cfg.Pipelines.MaxQueuedRuns > 0 {
 		runs.MaxQueued = cfg.Pipelines.MaxQueuedRuns
 	}
+	hookMax, _ := config.ParseSize(cfg.Pipelines.MaxHookBody)
+	runnerSvc := runners.New(st)
+	runnerSvc.Release = runs.ReleaseRunner
+	if d, err := time.ParseDuration(cfg.Runner.RegistrationTTL); err == nil && d > 0 {
+		runnerSvc.TTL = d
+	}
 	return &api.Deps{
+		RunnerSvc:   runnerSvc,
+		MaxHookBody: hookMax, Starter: starter, Scheduler: scheduler,
+		SecretBox: box, Masker: masker, Secrets: secrets.New(st, box), RedirectDownloads: cfg.Storage.Kind == "s3" && cfg.Storage.S3.RedirectDownloads,
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
 		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
@@ -145,6 +170,9 @@ func NewLogger(cfg config.Log) *slog.Logger {
 // true, pending migrations are applied.
 func OpenStore(ctx context.Context, cfg *config.Config, migrate bool) (*store.Store, error) {
 	if err := EnsureDataDir(cfg.Server.DataDir); err != nil {
+		return nil, err
+	}
+	if _, err := LoadMasterKey(cfg.Server.DataDir); err != nil {
 		return nil, err
 	}
 	st, err := store.Open(ctx, cfg.Database.URL, cfg.Database.MaxOpen)
@@ -196,9 +224,11 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 	_ = deps.Runs.Reconcile(ctx)
 	deps.Runs.Start(ctx)
 	deps.Runs.Triggers.Start(ctx)
+	go deps.Scheduler.Start(ctx)
 	go deps.Logs.Run(ctx)
 	runner.Start(ctx)
 	go sweepLogs(ctx, deps.Logs, cfg.Pipelines.LogRetention)
+	go sweepCI(ctx, deps.Backend)
 	go func() {
 		if n, err := deps.Pipelines.Backfill(ctx); err != nil {
 			log.Warn("pipeline backfill stopped", "err", err)
@@ -311,6 +341,39 @@ func newWebEdit(cfg *config.Config, r *repo.Service, p *protect.Service) *webedi
 	return w
 }
 
+// ciLimits turns the pipelines.* artifact and cache keys into service limits (bad values keep the defaults).
+func ciLimits(cfg *config.Config) runsvc.CILimits {
+	l := runsvc.DefaultCILimits()
+	p := cfg.Pipelines
+	for dst, src := range map[*int64]string{&l.MaxArtifactBytes: p.MaxArtifactBytes, &l.ArtifactQuota: p.ArtifactQuota, &l.MaxCacheBytes: p.MaxCacheBytes, &l.CacheQuota: p.CacheQuota} {
+		if n, err := config.ParseSize(src); err == nil && n > 0 {
+			*dst = n
+		}
+	}
+	if d, err := model.ParseDuration(p.ArtifactRetention); err == nil && d.D > 0 {
+		l.ArtifactRetention = d.D
+	}
+	if d, err := model.ParseDuration(p.CacheRetention); err == nil && d.D > 0 {
+		l.CacheRetention = d.D
+	}
+	return l
+}
+
+// sweepCI removes expired Artifacts and stale cache entries once a day.
+func sweepCI(ctx context.Context, be *runsvc.Backend) {
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			_, _ = be.SweepArtifacts(ctx)
+			_, _ = be.SweepCaches(ctx)
+		}
+	}
+}
+
 // sweepLogs deletes log segments past pipelines.log_retention once a day.
 func sweepLogs(ctx context.Context, h *logs.Hub, retention string) {
 	d, err := model.ParseDuration(retention)
@@ -340,12 +403,22 @@ func newRunner(ctx context.Context, cfg *config.Config, info BuildInfo, st *stor
 	}
 	mem, _ := config.ParseSize(cfg.Runner.Embedded.Memory)
 	maxMem, _ := config.ParseSize(cfg.Runner.Embedded.MaxMemory)
-	be := &runsvc.Backend{Service: deps.Runs, CloneBase: loopbackURL(cfg.Server.Listen), ServerURL: cfg.Server.URL}
+	blobs, err := NewBlobStore(cfg)
+	if err != nil {
+		panic(err)
+	}
+	svcMem, _ := config.ParseSize(cfg.Runner.Embedded.ServiceMemory)
+	var svcWait time.Duration
+	if d, err := model.ParseDuration(cfg.Pipelines.ServiceWait); err == nil {
+		svcWait = d.D
+	}
+	be := &runsvc.Backend{Service: deps.Runs, CloneBase: loopbackURL(cfg.Server.Listen), ServerURL: cfg.Server.URL, Box: deps.SecretBox, Masker: deps.Masker,
+		Blobs: blobs, Engine: deps.Repos.Engine, Limits: ciLimits(cfg)}
 	deps.Backend = be
 	e := cfg.Runner.Embedded
 	return &agent.Agent{Server: be, Store: st, Log: log, Cfg: agent.Config{Enabled: e.Enabled, Concurrency: e.Concurrency, Executor: e.Executor, DockerHost: e.DockerHost,
 		AllowShell: e.AllowShell, Labels: e.Labels, Version: info.Version, DataDir: cfg.Server.DataDir, ServerURL: cfg.Server.URL, CloneBase: be.CloneBase,
-		InstanceID: id, CPUs: e.CPUs, Memory: mem, MaxCPUs: e.MaxCPUs, MaxMemory: maxMem}}
+		InstanceID: id, CPUs: e.CPUs, Memory: mem, MaxCPUs: e.MaxCPUs, MaxMemory: maxMem, Storage: blobs, ServiceMemory: svcMem, ServiceWait: svcWait}}
 }
 
 // loopbackURL turns the listen address into a URL the server can reach itself on, whatever

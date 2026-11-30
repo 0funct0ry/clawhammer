@@ -338,6 +338,13 @@ type ClaimOptions struct {
 	RunnerID   string
 	Labels     []string
 	AllowShell bool
+	// Scope and ScopeID restrict the Runner to the Repositories of one Owner or to one Repository
+	// (site or empty = every Repository). MaxConcurrency (> 0) caps claimed + running Jobs.
+	Scope, ScopeID string
+	MaxConcurrency int
+	// Executor is the Runner's executor: "docker" runs container Jobs (and shell Jobs when AllowShell);
+	// "shell" runs shell Jobs only. Empty means docker.
+	Executor string
 }
 
 // Claim hands the oldest eligible queued Job to a Runner; nil when none is eligible.
@@ -360,6 +367,12 @@ func (s *Service) Claim(ctx context.Context, o ClaimOptions) (*store.Job, *store
 	for _, l := range o.Labels {
 		have[l] = true
 	}
+	if o.MaxConcurrency > 0 {
+		if n, err := s.Store.Q().ActiveJobCountOfRunner(ctx, o.RunnerID); err != nil || n >= o.MaxConcurrency {
+			return nil, nil, err
+		}
+	}
+	owners := map[string]string{} // repo id -> owner id, for scope matching
 	for _, j := range cand {
 		r := runs[j.RunID]
 		if r == nil || r.Approval == store.ApprovalRequired || gatedBy(r, open) > 0 {
@@ -370,8 +383,18 @@ func (s *Service) Claim(ctx context.Context, o ClaimOptions) (*store.Job, *store
 		for _, l := range sp.Runner {
 			ok = ok && have[l]
 		}
-		if sp.Executor == "shell" && !o.AllowShell {
+		if !executorEligible(sp.Executor, o) {
 			ok = false
+		}
+		if ok && o.Scope != "" && o.Scope != "site" {
+			owner, seen := owners[r.RepoID]
+			if !seen {
+				if repo, err := s.Store.Q().RepoByID(ctx, r.RepoID); err == nil {
+					owner = repo.OwnerID
+				}
+				owners[r.RepoID] = owner
+			}
+			ok = scopeMatches(o.Scope, o.ScopeID, r.RepoID, owner)
 		}
 		if !ok {
 			continue
@@ -702,37 +725,61 @@ func (s *Service) Reconcile(ctx context.Context) error {
 const StuckAfter = 30 * time.Second
 
 // StuckReason explains why a queued Job is not being claimed once it has waited StuckAfter: no usable
-// Runner offers its labels or executor. It returns "" when some Runner could take it.
+// Runner offers its labels or executor. It returns "" when some Runner could take it. Scope is not considered.
 func StuckReason(j *store.Job, runners []*store.RunnerRow, now time.Time) string {
+	return StuckReasonFor(j, runners, "", "", now)
+}
+
+// StuckReasonFor is StuckReason for a Job of the Repository repoID owned by ownerID: a Runner whose
+// scope does not cover the Repository does not count, and the answer names the missing scope,
+// executor capability or labels. Empty ids skip the scope check.
+func StuckReasonFor(j *store.Job, runners []*store.RunnerRow, repoID, ownerID string, now time.Time) string {
 	if j.Status != store.JobQueued || j.QueuedAt == nil || now.Sub(*j.QueuedAt) < StuckAfter {
 		return ""
 	}
 	sp := specOf(j)
 	var usable []*store.RunnerRow
 	for _, r := range runners {
-		if r.Status == store.RunnerOnline {
+		if r.EffectiveStatus(now) == store.RunnerOnline {
 			usable = append(usable, r)
 		}
 	}
 	if len(usable) == 0 {
 		return "No Runner is online to take this Job"
 	}
-	shell := sp.Executor == "shell"
+	if repoID != "" {
+		var inScope []*store.RunnerRow
+		for _, r := range usable {
+			if scopeMatches(r.Scope, r.ScopeID, repoID, ownerID) {
+				inScope = append(inScope, r)
+			}
+		}
+		if len(inScope) == 0 {
+			return "No online Runner is registered for this Repository, its Owner or the whole site"
+		}
+		usable = inScope
+	}
+	executorOK := false // some usable Runner has the right executor, so labels are what is missing
 	for _, r := range usable {
 		have := map[string]bool{}
 		for _, l := range r.Labels {
 			have[l] = true
 		}
-		ok := !shell || r.AllowShell
+		eok := executorEligible(sp.Executor, ClaimOptions{AllowShell: r.AllowShell, Executor: r.Executor})
+		ok := eok
 		for _, l := range sp.Runner {
 			ok = ok && have[l]
 		}
 		if ok {
 			return ""
 		}
+		executorOK = executorOK || eok
 	}
-	if shell {
+	if sp.Executor == "shell" && !executorOK {
 		return "No Runner supports executor shell"
+	}
+	if sp.Executor != "shell" && !executorOK {
+		return "No Runner supports the container executor"
 	}
 	return "No Runner with labels [" + strings.Join(sp.Runner, ", ") + "]"
 }
@@ -745,4 +792,56 @@ func RunnerNotice(runners []*store.RunnerRow) string {
 		}
 	}
 	return ""
+}
+
+// executorEligible implements the capability model: a shell Job needs allow_shell, and a
+// container Job cannot run on a shell-only Runner.
+func executorEligible(jobExecutor string, o ClaimOptions) bool {
+	if jobExecutor == "shell" {
+		return o.AllowShell
+	}
+	return o.Executor != "shell"
+}
+
+// scopeMatches implements Runner scopes: a site Runner serves every Repository, an owner Runner
+// only the Repositories of that Owner, a repo Runner only that Repository.
+func scopeMatches(scope, scopeID, repoID, ownerID string) bool {
+	switch scope {
+	case "", "site":
+		return true
+	case "owner":
+		return scopeID != "" && scopeID == ownerID
+	case "repo":
+		return scopeID != "" && scopeID == repoID
+	}
+	return false
+}
+
+// ReleaseRunner ends every claimed or running Job of a Runner as an infrastructure failure, so the
+// normal retry rule requeues them (used when a Runner is removed).
+func (s *Service) ReleaseRunner(ctx context.Context, runnerID, reason string) error {
+	jobs, err := s.Store.Q().ActiveJobsOfRunner(ctx, runnerID)
+	if err != nil {
+		return err
+	}
+	for _, j := range jobs {
+		if _, err := s.withJob(ctx, j.ID, func(q *store.Q, r *store.Run, jj *store.Job, now time.Time) error {
+			if jj.RunnerID != runnerID {
+				return nil
+			}
+			if err := s.finishJob(ctx, q, r, jj, proto.Result{Conclusion: store.ConclFailure, Infrastructure: true, Reason: reason}, now); err != nil {
+				return err
+			}
+			jobs, err := q.JobsOfRun(ctx, r.ID)
+			if err != nil {
+				return err
+			}
+			_, err = s.finishIfDone(ctx, q, r, jobs, now)
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	s.Kick()
+	return nil
 }

@@ -87,3 +87,36 @@ run = "make build"
 - **manual.** Input types are `string`, `number`, `bool` and `choice` (which needs a non-empty `options`). A required input without a default must be supplied at dispatch.
 
 Use `clawhammer pipeline dryrun` or the Event simulator in the UI to check a trigger without pushing.
+
+## Schedules
+
+The entries of the **default branch's** Pipelines are registered whenever the Pipeline index is rebuilt (at most 50 entries per Repository; extras are not registered and `clawhammer pipeline validate` warns with `trigger.schedule.limit`). A scheduler checks every 30 seconds:
+
+- **Missed ticks are coalesced.** If the server was down for three days, one Run starts and the next fire time is the next regular one. Nothing is backfilled.
+- The Pipeline file is read at the **tip of the entry's `branch`** (default branch when omitted). A missing or invalid file is skipped and recorded in the audit log as `schedule.skipped`.
+- The Run has `trigger = schedule`, `git.actor = "schedule"` and `git.actor_kind = "system"`; `[skip ci]` markers are ignored. Archived Repositories, Repositories with Pipelines switched off and invalid Pipelines fire nothing.
+- Daylight-saving rules follow the entry's zone: a local time that does not exist that day is skipped, an ambiguous one fires once.
+
+The **Triggers** tab of the Pipeline page shows each entry with its next fire time (in the entry's zone and in yours), the last scheduled Run and a **Run now** button. *Run now* needs write access, starts the entry immediately as a `schedule` Run attributed to you (title *Scheduled run (manual)*), does not change the next fire time, and works even for a Pipeline with no `manual` trigger.
+
+## Webhook trigger
+
+A Pipeline with `webhook: { secret: NAME }` can be started by an HTTP request:
+
+```bash
+BODY='{"anything":"is fine"}'
+SIG="sha256=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | sed 's/^.* //')"
+curl -X POST "https://git.example.com/api/v1/repos/acme/api/pipelines/deploy/hooks?ref=main" \
+  -H "X-Clawhammer-Signature: $SIG" -H "X-Clawhammer-Delivery: $(uuidgen)" -d "$BODY"
+```
+
+`secret` names a [Secret](/pipelines/secrets-variables/) (Repository first, then its Owner). The signature is the HMAC-SHA256 of the **raw request body** with the Secret's value. GitHub-style senders work as they are: `X-Hub-Signature-256` is accepted too, so a GitHub webhook pointed at this URL with the same secret triggers the Pipeline.
+
+| Answer | Meaning |
+|---|---|
+| `202 {"run": {"number", "url"}}` | a Run was started |
+| `401` | missing or wrong signature |
+| `404` | unknown Repository, Pipeline without a `webhook` trigger, Secret not defined, `ref` not found, Pipelines off or Repository archived. These are deliberately **indistinguishable**; a missing Secret is logged on the server. On a *private* Repository a wrong signature is also a 404. |
+| `413` / `429` | body above 1 MiB (`pipelines.max_hook_body`) / more than 30 requests in a burst, then 1 per second, per Repository and Pipeline |
+
+`ref` (a branch or tag that must exist) defaults to the default branch; the Pipeline file is read at its tip and must be valid. Send a unique `X-Clawhammer-Delivery` to make retries safe: a repeated id returns the same Run instead of starting another. The request body is **not** available to the Pipeline in v1.0.

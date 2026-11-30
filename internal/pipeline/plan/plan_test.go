@@ -213,3 +213,13 @@ func TestInputCoercion(t *testing.T) {
 		t.Fatal(errs)
 	}
 }
+
+func TestSecretNames(t *testing.T) {
+	got := SecretNames("a ${ secrets.TOKEN } b ${ format('{0}', secrets['KEY']) } ${ vars.X } ${ secrets.TOKEN }")
+	if len(got) != 2 || got[0] != "TOKEN" || got[1] != "KEY" {
+		t.Fatalf("%v", got)
+	}
+	if SecretNames("no templates") != nil {
+		t.Fatal("none expected")
+	}
+}

@@ -1,0 +1,65 @@
+---
+title: "Services"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A **service** is a sidecar container (a database, a cache) that runs next to a Job and is reachable by its **name**.
+
+<Tabs syncKey="pipeline-format">
+  <TabItem label="YAML">
+```yaml title=".clawhammer/pipelines/integration.yaml"
+version: 1
+jobs:
+  integration:
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ${ secrets.DB_PASSWORD }
+        healthcheck:
+          command: ["pg_isready", "-U", "postgres"]
+          interval: 2s
+          retries: 15
+    steps:
+      - run: psql -h db -U postgres -c 'select 1'
+```
+  </TabItem>
+  <TabItem label="TOML">
+```toml title=".clawhammer/pipelines/integration.toml"
+version = 1
+
+[jobs.integration.services.db]
+image = "postgres:16"
+
+[jobs.integration.services.db.env]
+POSTGRES_PASSWORD = "${ secrets.DB_PASSWORD }"
+
+[jobs.integration.services.db.healthcheck]
+command = ["pg_isready", "-U", "postgres"]
+interval = "2s"
+retries = 15
+
+[[jobs.integration.steps]]
+run = "psql -h db -U postgres -c 'select 1'"
+```
+  </TabItem>
+</Tabs>
+
+Service names use lowercase letters, digits, `_` and `-`. Keys: `image`, `env` (Secrets allowed), `command` (overrides the image's), `ports` and `healthcheck`.
+
+## Start-up and readiness
+
+Services start **concurrently** on the Job's private network, before the Job container starts, and the Job begins once every service is ready:
+
+- with a `healthcheck`, the Runner configures Docker's native healthcheck (`interval` defaults to 5 s, `retries` to 10) and waits for `healthy`;
+- without one, it waits for the image's own `HEALTHCHECK` if it has one;
+- otherwise it waits for the container to be running for one second.
+
+Each service gets at most 120 seconds (`pipelines.service_wait`). `ports` is informational: nothing is ever published to the host, and containers reach each other by name. There is no TCP probe; use a `healthcheck`.
+
+## When a service fails
+
+A service that fails its healthcheck, exits early, cannot be pulled or never becomes ready **fails the Job** (it is not an infrastructure retry). The last 100 log lines of every service appear in a **Service logs** section of the Job log, and the same section is added whenever a Job ends unsuccessfully.
+
+Services are hardened like Job containers (no extra privileges, a process limit) and limited to `runner.embedded.service_memory` (512 MiB). They need the container executor: a Job with `executor: shell` and `services` is rejected by `clawhammer pipeline validate` (`job.services.shell_executor`).

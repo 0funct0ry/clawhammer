@@ -56,6 +56,18 @@ Errors fail validation and turn the commit status red; warnings and notes do not
 | `job.needs.cycle` | error | `needs` forms a cycle. |
 | `job.steps.empty` | error | A Job has no Steps. |
 | `job.executor.invalid` | error | `executor` is not `container` or `shell`. |
+
+## Triggers
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `trigger.schedule.limit` | warning | More than 50 schedule entries in the Repository; the extra entries are not registered. |
+
+## Jobs
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `job.services.shell_executor` | error | A Job with `services` uses `executor: shell`; services need the container executor. |
 | `job.runner.invalid` | error | A Runner label is not valid. |
 | `plan.too_many_jobs` | error | The Pipeline expands to more than 256 Job instances. |
 | `service.name.invalid` | error | A service name is not valid. |

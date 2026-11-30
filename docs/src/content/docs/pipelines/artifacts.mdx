@@ -1,0 +1,80 @@
+---
+title: "Artifacts"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+An **Artifact** is a set of files a Job keeps after it finishes. Declare them with `artifacts`; the Runner uploads each one after the last Step, while the Job's container (or work directory) still exists.
+
+<Tabs syncKey="pipeline-format">
+  <TabItem label="YAML">
+```yaml title=".clawhammer/pipelines/build.yaml"
+version: 1
+jobs:
+  build:
+    steps:
+      - run: make dist
+    artifacts:
+      - name: dist
+        paths: ["dist/**"]
+        expire: 30d
+      - name: test-output
+        paths: ["reports/*.xml"]
+        when: always
+```
+  </TabItem>
+  <TabItem label="TOML">
+```toml title=".clawhammer/pipelines/build.toml"
+version = 1
+
+[[jobs.build.steps]]
+run = "make dist"
+
+[[jobs.build.artifacts]]
+name = "dist"
+paths = ["dist/**"]
+expire = "30d"
+
+[[jobs.build.artifacts]]
+name = "test-output"
+paths = ["reports/*.xml"]
+when = "always"
+```
+  </TabItem>
+</Tabs>
+
+| Key | Meaning |
+|---|---|
+| `name` | The Artifact's name (expressions allowed). Names sanitised to `A-Za-z0-9._-` form the storage key. |
+| `paths` | Globs relative to the workspace (`*` within a directory, `**` across directories). The container executor also accepts absolute paths. |
+| `when` | `success` (default), `failure` or `always`. A cancelled Job uploads only `always` Artifacts. A Job that **timed out** uploads none: its container is gone. |
+| `expire` | Retention. Default is `pipelines.artifact_retention` (14 days). |
+
+No `tar` binary is needed in the image: the Runner reads files through the container API and filters them itself. Files are stored as `tar.zst`; symlinks are kept as symlinks.
+
+## What never fails a Job
+
+An upload problem never changes the Job's result. The log explains it: `artifact "x": no files matched`, `quota exceeded`, or `not accepted`.
+
+## Limits
+
+| Setting | Default |
+|---|---|
+| `pipelines.max_artifact_bytes` (one Artifact, compressed) | 1 GiB |
+| `pipelines.artifact_quota` (per Repository, unexpired) | 2 GiB |
+| `pipelines.artifact_retention` | 14 days |
+
+A daily task deletes expired Artifacts; the Run page then shows **Expired**.
+
+## Downloading
+
+On the Run page, the **Artifacts** tab lists every Artifact with Download links. Downloading needs a **signed-in** account (or token) with read access, even on a public Repository. With the CLI:
+
+```bash
+clawhammer run artifacts list 318 -R acme/api
+clawhammer run artifacts download 318 -R acme/api --name dist --output ./out   # extracts into ./out/dist/
+```
+
+Extraction refuses absolute paths, `..`, symlinks that point outside the output directory and writes through existing symlinks.
+
+There is no step that downloads an Artifact into a *later* Job in v1.0 (Gitea has `download-artifact`). Use a cache, or publish the files elsewhere.
