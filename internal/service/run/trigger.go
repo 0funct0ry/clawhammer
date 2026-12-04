@@ -107,6 +107,12 @@ func (t *Trigger) handle(ctx context.Context, e outboxEvent) error {
 	if f, err := q.RepoFeaturesFor(ctx, r.ID); err != nil || !f.Pipelines {
 		return nil
 	}
+	if e.Type == "push" && e.ActorID == "" && r.IsMirror {
+		// A pull Mirror's pushes come from the system actor: Pipelines run only when opted in.
+		if m, err := q.PullMirrorOfRepo(ctx, r.ID); err != nil || m == nil || !m.TriggerPipelines {
+			return nil
+		}
+	}
 	cfg := plan.DefaultConfig()
 	cfg.RepoOwner, cfg.RepoName = r.Owner, r.Name
 	cfg.RepoURL = strings.TrimRight(t.ServerURL, "/") + "/" + r.Owner + "/" + r.Name

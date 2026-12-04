@@ -47,6 +47,12 @@ func invalid(code, msg string) error { return domain.Err(domain.ErrInvalid, code
 
 // PutSecret creates or overwrites a Secret; warnings carry "too_short_to_mask".
 func (s *Service) PutSecret(ctx context.Context, actorID string, sc Scope, name, value string) ([]string, error) {
+	return s.PutSecretPurpose(ctx, actorID, sc, name, value, "pipeline")
+}
+
+// PutSecretPurpose is PutSecret with an explicit purpose: "mirror" Secrets (M18 migration and
+// Mirror credentials) are hidden from Pipelines and never listed.
+func (s *Service) PutSecretPurpose(ctx context.Context, actorID string, sc Scope, name, value, purpose string) ([]string, error) {
 	if s.Box == nil {
 		return nil, domain.Err(domain.ErrConflict, "secret.unavailable", "secrets are unavailable: master.key could not be loaded")
 	}
@@ -75,7 +81,7 @@ func (s *Service) PutSecret(ctx context.Context, actorID string, sc Scope, name,
 		if err != nil {
 			return err
 		}
-		if err := q.PutSecret(ctx, &store.SecretRow{ScopeKind: sc.Kind, ScopeID: sc.ID, Name: name, Ciphertext: ct, Nonce: nonce, KeyVersion: ver, UpdatedBy: actorID}, now); err != nil {
+		if err := q.PutSecret(ctx, &store.SecretRow{ScopeKind: sc.Kind, ScopeID: sc.ID, Name: name, Ciphertext: ct, Nonce: nonce, KeyVersion: ver, Purpose: purpose, UpdatedBy: actorID}, now); err != nil {
 			return err
 		}
 		return q.WriteAudit(ctx, store.AuditEntry{ActorID: actorID, Action: "secret.set", Subject: sc.Label + ":" + name, OrgID: sc.OrgID}, now)
@@ -232,4 +238,32 @@ func (s *Service) Reveal(ctx context.Context, repoID, ownerID, name string) (val
 	}
 	v, err := s.Box.Open(row.ScopeKind, row.ScopeID, row.Name, row.Ciphertext, row.Nonce, row.KeyVersion)
 	return v, err == nil
+}
+
+// RevealPurpose decrypts one Secret of the given purpose for server-side use (migration and Mirror
+// transports). Values never leave the process through any API.
+func (s *Service) RevealPurpose(ctx context.Context, sc Scope, name, purpose string) (string, bool) {
+	if s.Box == nil {
+		return "", false
+	}
+	row, err := s.Store.Q().GetSecret(ctx, sc.Kind, sc.ID, name)
+	if err != nil || row.Purpose != purpose {
+		return "", false
+	}
+	v, err := s.Box.Open(row.ScopeKind, row.ScopeID, row.Name, row.Ciphertext, row.Nonce, row.KeyVersion)
+	return v, err == nil
+}
+
+// DeleteSecretPurpose removes a Secret of the given purpose; a missing one is domain.ErrNotFound.
+func (s *Service) DeleteSecretPurpose(ctx context.Context, actorID string, sc Scope, name, purpose string) error {
+	return s.Store.Tx(ctx, func(q *store.Q) error {
+		ok, err := q.DeleteSecretPurpose(ctx, sc.Kind, sc.ID, name, purpose)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.Err(domain.ErrNotFound, "secret.not_found", "secret not found")
+		}
+		return q.WriteAudit(ctx, store.AuditEntry{ActorID: actorID, Action: "secret.delete", Subject: sc.Label + ":" + name, OrgID: sc.OrgID}, s.Now())
+	})
 }

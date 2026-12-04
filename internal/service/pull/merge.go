@@ -142,6 +142,9 @@ func (s *Service) Merge(ctx context.Context, actor *store.UserRow, r *domain.Rep
 	if r.IsArchived {
 		return nil, denied("repo.archived", "this Repository is archived")
 	}
+	if err := r.ReadOnlyErr(); err != nil {
+		return nil, err
+	}
 	if err := s.readable(ctx, actor, r); err != nil {
 		return nil, err
 	}

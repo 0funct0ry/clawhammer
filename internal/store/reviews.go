@@ -244,11 +244,13 @@ func (q *Q) ListReviewRequests(ctx context.Context, issueID string) ([]domain.Re
 type ReviewSummary struct {
 	Reviewer domain.Person
 	State    string
+	// Imported marks a verdict copied from another host (M18): shown, but never counted by protection.
+	Imported bool
 }
 
 // ReviewStates returns the latest non-dismissed, submitted verdict per reviewer.
 func (q *Q) ReviewStates(ctx context.Context, issueID string) ([]ReviewSummary, error) {
-	rows, err := q.rows(ctx, `SELECT v.author_id, a.slug, a.kind, v.state FROM reviews v JOIN principals a ON a.id = v.author_id
+	rows, err := q.rows(ctx, `SELECT v.author_id, a.slug, a.kind, v.state, v.imported FROM reviews v JOIN principals a ON a.id = v.author_id
  WHERE v.issue_id = ? AND v.state IN ('commented', 'approved', 'changes_requested') ORDER BY v.submitted_at, v.id`, issueID)
 	if err != nil {
 		return nil, err
@@ -258,9 +260,11 @@ func (q *Q) ReviewStates(ctx context.Context, issueID string) ([]ReviewSummary, 
 	var order []string
 	for rows.Next() {
 		var s ReviewSummary
-		if err := rows.Scan(&s.Reviewer.ID, &s.Reviewer.Slug, &s.Reviewer.Kind, &s.State); err != nil {
+		var imp int
+		if err := rows.Scan(&s.Reviewer.ID, &s.Reviewer.Slug, &s.Reviewer.Kind, &s.State, &imp); err != nil {
 			return nil, err
 		}
+		s.Imported = imp != 0
 		prev, seen := latest[s.Reviewer.ID]
 		if !seen {
 			order = append(order, s.Reviewer.ID)

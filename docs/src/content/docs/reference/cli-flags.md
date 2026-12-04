@@ -32,8 +32,10 @@ title: CLI flags
 | `--data-dir` | `-d` | Data directory | server, migrate status, migrate up +3 |
 | `--database` | `-D` | Database URL | server, migrate status, migrate up +3 |
 | `--delete-branch` | `-d` | Delete the head branch after merge | pr merge |
+| `--delete-repo` | `-X` | Also delete the half-imported Repository | repo migrate cancel |
 | `--depth` | `-d` | Shallow clone depth | repo clone |
 | `--description` | `-d` | Description | repo create |
+| `--direction` | `-D` | Mirror direction: pull or push | repo mirror add |
 | `--disable` | `-D` | Disable the Webhook | webhook edit |
 | `--dismiss-stale` | `-X` | Dismiss approvals on new pushes | repo protect add |
 | `--draft` | `-D` | Draft | pr create, release create |
@@ -59,6 +61,8 @@ title: CLI flags
 | `--include-master-key` | `-k` | Include master.key in a dump | dump |
 | `--input` | `-i` | Input key=value (repeatable) | pipeline dryrun, run trigger |
 | `--internal` | `-I` | Internal visibility | repo create |
+| `--interval` | `-i` | Sync interval, for example 8h (0 = manual) | repo migrate, repo mirror add |
+| `--items` | `-I` | What to import (comma-separated: labels, milestones, issues, pulls, comments, reviews, releases) | repo migrate |
 | `--job` | `-J` | Job key | run logs, run failures |
 | `--jq` | `-q` | Filter JSON output with a jq expression | every client command |
 | `--json` | `-j` | JSON output | every client command |
@@ -72,7 +76,9 @@ title: CLI flags
 | `--listen` | `-l` | HTTP listen address | server |
 | `--log-format` | `-g` | Log format: text or json | server |
 | `--log-level` | `-e` | Log level | server |
+| `--map` | `-m` | Map a remote login to a local user, remote=local (repeatable) | repo migrate |
 | `--milestone` | `-m` | Milestone | issue create, issue list |
+| `--mirror` | `-M` | Keep the Repository as a pull Mirror after the import | repo migrate |
 | `--mode` | `-G` | Watch mode: participating, all, ignore or custom | repo watch |
 | `--model` | `-m` | Agent model | agent create |
 | `--name` | `-n` | Name | repo fork, run artifacts download, runner register |
@@ -90,7 +96,9 @@ title: CLI flags
 | `--pipeline` | `-P` | Pipeline name | run list |
 | `--pr` | `-P` | Pull Request number | trajectory upload |
 | `--prerelease` | `-p` | Mark as pre-release | release create |
+| `--preview` | `-w` | Show what would be imported without importing | repo migrate |
 | `--private` | `-p` | Private visibility | repo create |
+| `--prune` | `-P` | Delete remote refs the Repository no longer has | repo mirror add |
 | `--public` | `-P` | Public visibility | repo create |
 | `--purpose` | `-P` | Lease purpose | lease claim |
 | `--readme` | `-r` | Initialise with a README | repo create |
@@ -120,6 +128,7 @@ title: CLI flags
 | `--state` | `-s` | Filter by state | issue list, pr list |
 | `--status` | `-s` | Filter by status | run list |
 | `--strategy` | `-S` | Merge strategy: merge, squash, rebase, ff | pr merge |
+| `--sync-on-push` | `-S` | Sync push Mirrors shortly after every push | repo mirror add |
 | `--target` | `-T` | Target ref | release create |
 | `--template` | `-T` | Template | repo create, issue create |
 | `--title` | `-t` | Title | issue create, pr create, release create |
@@ -130,7 +139,7 @@ title: CLI flags
 | `--unlock` | `-u` | Unlock the conversation instead of locking it | issue lock |
 | `--unpin` | `-U` | Unpin instead of pinning | issue pin |
 | `--url` | `-u` | URL (public base URL, or server URL) | server, runner register |
-| `--username` | `-u` | User name | admin bootstrap, admin user create |
+| `--username` | `-u` | User name (or the username for a remote) | admin bootstrap, admin user create, repo migrate +1 |
 | `--value` | `-x` | Value | var set |
 | `--verbose` | `-V` | Verbose logging | every command |
 | `--version` | `-v` | Print version (root only) | root only |

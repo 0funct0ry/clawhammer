@@ -12,6 +12,8 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/secret"
 	"github.com/0funct0ry/clawhammer/internal/service/archive"
 	"github.com/0funct0ry/clawhammer/internal/service/eventstream"
+	"github.com/0funct0ry/clawhammer/internal/service/migration"
+	"github.com/0funct0ry/clawhammer/internal/service/mirror"
 	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"github.com/0funct0ry/clawhammer/internal/service/release"
@@ -91,6 +93,8 @@ type Deps struct {
 	Browse            *browse.Service
 	Archives          *archive.Service
 	Releases          *release.Service
+	Migrations        *migration.Service // nil when migrations.enabled is false
+	Mirrors           *mirror.Service
 	WebEdit           *webedit.Service
 	Tokens            *token.Service
 	SSHKeys           *sshkey.Service
@@ -286,6 +290,8 @@ func Register(r gin.IRouter, d *Deps) {
 	a.POST("/repos/:owner/:name/runs/:n/release/retry", d.retryRunRelease)
 	g.POST("/repos/:owner/:name/releases/:tag/assets", d.requireAuth(), d.uploadReleaseAsset)
 	d.mountWebhooks(a)
+	d.mountMigrations(a)
+	d.mountMirrors(a)
 	d.mountNotifications(a)
 	d.mountRunners(a)
 	a.POST("/repos/:owner/:name/pipelines/:stem/schedules/:index/run", d.runSchedule)
@@ -437,6 +443,7 @@ func Register(r gin.IRouter, d *Deps) {
 	adm.POST("/users/:user/enable", d.enableUser)
 	adm.POST("/users/:user/promote", d.promoteUser)
 	adm.GET("/stats", d.adminStats)
+	adm.GET("/mirrors", d.adminMirrors)
 	adm.GET("/orgs", d.adminOrgs)
 	adm.GET("/repos", d.adminRepos)
 	adm.DELETE("/repos/:owner/:name", d.adminDeleteRepo)

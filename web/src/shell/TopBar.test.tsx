@@ -26,10 +26,10 @@ it("shows Agents when agent features are on", () => {
   expect(screen.getByRole("navigation", { name: "Primary" })).toHaveTextContent("Agents");
 });
 
-it("the + menu: New Repository and New Organization; no migration; Issue entry only inside a Repository", async () => {
+it("the + menu: New Repository, New Migration and New Organization; Issue entry only inside a Repository", async () => {
   mount();
   await userEvent.click(screen.getByRole("button", { name: "Create" }));
-  expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["New Repository", "New Organization"]);
+  expect(screen.getAllByRole("menuitem").map((e) => e.textContent)).toEqual(["New Repository", "New Migration", "New Organization"]);
   await userEvent.click(screen.getByRole("menuitem", { name: "New Organization" }));
   expect(window.location.pathname).toBe("/new/org");
 });

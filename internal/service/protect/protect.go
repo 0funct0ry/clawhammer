@@ -316,7 +316,7 @@ func (s *Service) MergeRequirements(ctx context.Context, actorID string, r *doma
 		}
 		approvals, humans, blocked := 0, 0, 0
 		for _, st := range states {
-			if st.Reviewer.ID == i.Author.ID {
+			if st.Reviewer.ID == i.Author.ID || st.Imported { // imported verdicts are history, not approvals here
 				continue
 			}
 			switch st.State {

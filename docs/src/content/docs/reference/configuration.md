@@ -49,6 +49,18 @@ allow_private      = false                # let Webhooks target loopback/private
 max_concurrency    = 4                    # deliveries in flight at once (one per Webhook)
 delivery_retention = "30d"                # delivery log retention
 
+[migrations]
+enabled        = true                     # allow migrations from GitHub, Gitea, Forgejo and plain Git
+max_concurrent = 1                        # migrations running at once
+max_per_user   = 3                        # queued or running migrations per User
+max_duration   = "24h"                    # a migration running longer is abandoned
+allow_private  = false                    # let migrations AND Mirrors reach loopback/private addresses (config file only; logs a warning)
+
+[mirrors]
+max_concurrent = 2                        # Mirror syncs at once (one per remote host)
+max_fetch_size = "2GiB"                   # a pull sync or migration larger than this fails
+min_interval   = "600s"                   # shortest allowed sync interval
+
 [notifications]
 done_retention = "90d"                    # delete notifications marked done after this long
 

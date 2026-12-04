@@ -216,6 +216,18 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `merge.not_fast_forward` | 409 | the base branch has commits the head lacks; fast-forward is not possible |
 | `merge.nothing_to_merge` | 409 | the base branch already contains these changes |
 
+## `migration.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `migration.active` | 409 | cancel the migration first |
+| `migration.disabled` | 404 | migrations.enabled is false on this server |
+| `migration.item` | — | plain Git migrates code only |
+| `migration.not_active` | 409 | the migration is not queued or running |
+| `migration.not_failed` | 409 | only a failed migration can be retried |
+| `migration.not_found` | 404 | migration not found |
+| `migration.too_large` | — | the source is larger than mirrors.max_fetch_size |
+
 ## `milestone.*`
 
 | Code | HTTP | Message |
@@ -224,6 +236,27 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `milestone.not_found` | 404 | milestone not found |
 | `milestone.state` | 422 | state must be open or closed |
 | `milestone.title` | 422 | a title of 1 to 100 characters is required |
+
+## `mirror.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `mirror.admin_required` | 403 | you need admin access to this Repository to manage Mirrors |
+| `mirror.confirm_required` | — | a push Mirror writes to the remote and may delete refs there: confirm it |
+| `mirror.direction` | — | direction must be pull or push |
+| `mirror.disabled` | 409 | the Mirror is disabled |
+| `mirror.exists` | 409 | the Repository already has a pull Mirror |
+| `mirror.interval_too_short` | — | the interval must be at least 10 minutes |
+| `mirror.metadata_unavailable` | 409 | metadata sync needs a pull Mirror of a GitHub, Gitea or Forgejo Repository |
+| `mirror.not_found` | 404 | mirror not found |
+| `mirror.not_pull` | 409 | only a pull Mirror can be converted |
+| `mirror.not_ssh` | 409 | only an SSH push Mirror has a host key |
+| `mirror.push_to_source` | — | a push Mirror cannot target the pull Mirror's own source |
+| `mirror.repo_not_empty` | 409 | a pull Mirror needs an empty Repository (no commits, Issues or Pull Requests) |
+| `mirror.self_target` | — | a Mirror cannot target its own Repository |
+| `mirror.ssh_unavailable` | — | pull Mirrors use an https:// URL; ssh:// is for push Mirrors |
+| `mirror.too_many` | 409 | a Repository may have at most 5 push Mirrors |
+| `mirror.trigger_invalid` | — | only a pull Mirror can trigger Pipelines |
 
 ## `notification.*`
 
@@ -373,6 +406,13 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `release.title_too_long` | 422 | title is limited to 255 bytes |
 | `release.too_many_uploads` | — | too many concurrent uploads |
 
+## `remote.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `remote.not_found` | 404 | the source Repository was not found (or the token cannot see it) |
+| `remote.url.ssh` | 422 | migration needs an HTTPS URL; use a Mirror for SSH remotes |
+
 ## `repo.*`
 
 | Code | HTTP | Message |
@@ -386,6 +426,8 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `repo.invalid_name` | — | Repository names use letters, digits, '.', '-' and '_' (up to 100 chars), cannot start with '.' or end in .git |
 | `repo.invalid_topic` | 422 | topics are up to 35 characters without spaces or slashes |
 | `repo.license` | 422 | unknown license template |
+| `repo.migrating` | — | this Repository is still being migrated |
+| `repo.mirror_readonly` | — | this Repository is a Mirror and is read-only; convert it to a regular Repository to push |
 | `repo.not_a_file` | 422 | that path is a directory |
 | `repo.not_found` | 404 | no such repository |
 | `repo.not_template` | 422 | that Repository is not a template |

@@ -134,11 +134,19 @@ func (s *Service) Effective(ctx context.Context, sub Subject, r *domain.Repo, ac
 	if sub.User != nil && sub.User.DisabledAt != nil {
 		return Decision{Rule: "access.disabled"}
 	}
+	if r.MigrationState != "" && r.MigrationState != "none" && !s.migrationVisible(ctx, sub.User, r) {
+		return Decision{Rule: "access.not_found"} // a Repository being migrated is private to the requester and site admins
+	}
 	if sub.Token != nil && (!sub.Token.HasScope(scope) || !sub.Token.AllowsRepo(r.ID)) {
 		return Decision{Rule: "access.token_scope"}
 	}
 	if min >= RoleWrite && r.IsArchived && action == Write {
 		return Decision{Rule: "access.archived"}
+	}
+	if action == Write {
+		if err := r.ReadOnlyErr(); err != nil {
+			return Decision{Rule: err.(*domain.Error).Rule}
+		}
 	}
 	if s.RoleOf(ctx, sub.User, r) < min {
 		return Decision{Rule: "access.role"}
@@ -164,4 +172,17 @@ func (s *Service) CanCreate(ctx context.Context, user *store.UserRow, org *domai
 		return false
 	}
 	return role == domain.OrgOwner || org.MemberCreate
+}
+
+// migrationVisible reports whether u may see a Repository that a migration still owns: the user who
+// requested it or a site admin.
+func (s *Service) migrationVisible(ctx context.Context, u *store.UserRow, r *domain.Repo) bool {
+	if u == nil {
+		return false
+	}
+	if u.IsSiteAdmin {
+		return true
+	}
+	m, err := s.Store.Q().MigrationOfRepo(ctx, r.ID)
+	return err == nil && m.RequestedBy == u.ID
 }

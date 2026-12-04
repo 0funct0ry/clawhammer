@@ -12,7 +12,6 @@ import { NewIssue } from "./screens/NewIssue";
 import { RepoLabels } from "./screens/RepoLabels";
 import { RepoMilestones } from "./screens/RepoMilestones";
 import { GlobalMilestones } from "./screens/GlobalMilestones";
-import { NewMigrate } from "./screens/NewMigrate";
 import { NewOrg } from "./screens/NewOrg";
 import { NewRepo } from "./screens/NewRepo";
 import { GlobalPulls } from "./screens/GlobalPulls";
@@ -58,6 +57,10 @@ const ComponentGallery = lazy(() => import("./gallery/ComponentGallery").then((m
 export interface Route { pattern: string; bare?: boolean; render: (p: Params) => ReactNode }
 const o = (p: Params) => ({ owner: p.owner, repo: p.repo });
 
+const NewMigrate = lazy(() => import("./screens/NewMigrate").then((m) => ({ default: m.NewMigrate })));
+const MigrationProgress = lazy(() => import("./screens/MigrationProgress").then((m) => ({ default: m.MigrationProgress })));
+const MigrationsList = lazy(() => import("./screens/MigrationsList").then((m) => ({ default: m.MigrationsList })));
+
 /** Route table (SPEC §19.3), matched top to bottom. `bare` routes render without the app shell. Global /issues and /pulls search every Repository you can read; /runs and /leases are empty states until their back ends exist. */
 export const routes: Route[] = [
   { pattern: "/setup", bare: true, render: () => <Setup /> },
@@ -77,7 +80,9 @@ export const routes: Route[] = [
   { pattern: "/explore/orgs", render: () => <Explore kind="orgs" /> },
   { pattern: "/new/repo", render: () => <NewRepo /> },
   { pattern: "/new/org", render: () => <NewOrg /> },
-  { pattern: "/new/migrate", render: () => <NewMigrate /> },
+  { pattern: "/new/migrate", render: () => <Suspense fallback={null}><NewMigrate /></Suspense> },
+  { pattern: "/migrations", render: () => <Suspense fallback={null}><MigrationsList /></Suspense> },
+  { pattern: "/migrations/:id", render: (p) => <Suspense fallback={null}><MigrationProgress id={p.id} /></Suspense> },
   { pattern: "/runs", render: () => <Suspense fallback={null}><RunList /></Suspense> },
   { pattern: "/agents", render: () => <AgentsList /> },
   { pattern: "/leases", render: () => <Leases /> },

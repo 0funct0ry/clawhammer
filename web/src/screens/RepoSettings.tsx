@@ -1,9 +1,9 @@
+const MirrorsPanel = lazy(() => import("./MirrorsPanel").then((m) => ({ default: m.MirrorsPanel })));
 const WebhooksPanel = lazy(() => import("./WebhooksPanel").then((m) => ({ default: m.WebhooksPanel })));
 import { lazy, Suspense, useState } from "react";
 import { Box } from "../components/Box";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
-import { EmptyState } from "../components/EmptyState";
 import { toast } from "../components/toastBus";
 import { DangerZone } from "../components/ui/DangerZone";
 import { FormRow } from "../components/ui/FormRow";
@@ -101,7 +101,7 @@ export function RepoSettings({ owner, repo, section = "repository" }: { owner: s
         {section === "tags" && <Box title="Tag protection"><ProtectionPanel owner={owner} repo={repo} kind="tag" /></Box>}
         {section === "deploy-keys" && <Box title="Deploy keys"><DeployKeysPanel owner={owner} repo={repo} /></Box>}
         {section === "webhooks" && <Box title="Webhooks"><Suspense fallback={null}><WebhooksPanel base={enc} /></Suspense></Box>}
-        {section === "mirrors" && <Box title="Mirrors"><EmptyState title="No Mirrors yet" hint="Add a push or pull Mirror to keep another remote in sync." /></Box>}
+        {section === "mirrors" && <Box title="Mirrors"><Suspense fallback={null}><MirrorsPanel base={enc} /></Suspense></Box>}
         {(section === "secrets" || section === "variables") && <Box title={title}><CiEntriesPanel base={enc} kind={section} ownerSettingsHref={info.data?.repo.owner_kind === "org" ? `/${owner}/-/settings/${section}` : `/settings/${section}`} /></Box>}
         {section === "caches" && <Box title="Caches"><CachesPanel owner={owner} repo={repo} /></Box>}
         {section === "runners" && <Box title="Runners"><RunnersPanel base={enc} /></Box>}

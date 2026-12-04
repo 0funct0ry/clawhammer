@@ -243,6 +243,9 @@ func (b *Backend) resolveSecrets(ctx context.Context, repo *domain.Repo, r *stor
 	if r.Approval == store.ApprovalRequired {
 		return vals, []string{"Secrets are withheld from this Run until it is approved"}
 	}
+	if r.Trigger == "push" && r.TriggerActorID == "" && repo.IsMirror {
+		return vals, []string{"Secrets are not available to Runs triggered by a Mirror"}
+	}
 	if b.Box == nil {
 		return vals, []string{"secrets are not available: no master key is configured"}
 	}

@@ -69,6 +69,13 @@ func TestReviewsLifecycle(t *testing.T) {
 		if st, _ = q.ReviewStates(ctx, pr.ID); len(st) != 0 {
 			t.Fatalf("dismissed review must not count: %+v", st)
 		}
+		// an imported approval is listed but flagged, so protection never counts it
+		if err := q.ImportReview(ctx, domain.NewID(), pr.ID, uid, domain.ReviewApproved, "", "h0", now, Provenance{Author: "octocat", Provider: "github"}); err != nil {
+			t.Fatal(err)
+		}
+		if st, _ = q.ReviewStates(ctx, pr.ID); len(st) != 1 || !st[0].Imported || st[0].State != domain.ReviewApproved {
+			t.Fatalf("%+v", st)
+		}
 		if ok, err := q.RequestReview(ctx, pr.ID, uid, "codeowners", "", now); err != nil || !ok {
 			t.Fatal(ok, err)
 		}

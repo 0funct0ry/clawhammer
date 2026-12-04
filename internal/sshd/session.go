@@ -71,10 +71,12 @@ func fail(ch ssh.Channel, format string, a ...any) uint32 {
 }
 
 var (
-	errNotFound = errors.New("Repository not found.")
-	errArchived = errors.New("this Repository is archived and read-only")
-	errNoWrite  = errors.New("you do not have write access to this Repository")
-	errKeyRO    = errors.New("this deploy key is read-only")
+	errNotFound  = errors.New("Repository not found.")
+	errArchived  = errors.New("this Repository is archived and read-only")
+	errMirror    = errors.New("repo.mirror_readonly: this Repository is a Mirror and is read-only")
+	errMigrating = errors.New("repo.migrating: this Repository is still being migrated")
+	errNoWrite   = errors.New("you do not have write access to this Repository")
+	errKeyRO     = errors.New("this deploy key is read-only")
 )
 
 // run executes one exec request and returns the exit status.
@@ -153,6 +155,10 @@ func (s *Server) authorize(ctx context.Context, id *sshkey.Identity, r *domain.R
 		return nil
 	case d.Rule == "access.archived":
 		return errArchived
+	case d.Rule == "repo.mirror_readonly":
+		return errMirror
+	case d.Rule == "repo.migrating":
+		return errMigrating
 	case d.Rule == "access.deploy_key_read_only":
 		return errKeyRO
 	}

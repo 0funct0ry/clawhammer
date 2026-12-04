@@ -99,6 +99,17 @@ func (q *Q) DeleteSecret(ctx context.Context, kind, scopeID, name string) (bool,
 	return n > 0, nil
 }
 
+// DeleteSecretPurpose removes a Secret of the given purpose ("mirror" for migration and Mirror
+// credentials, which the Secrets UI and API never touch) and reports whether it existed.
+func (q *Q) DeleteSecretPurpose(ctx context.Context, kind, scopeID, name, purpose string) (bool, error) {
+	res, err := q.exec(ctx, `DELETE FROM secrets WHERE scope_kind=? AND scope_id=? AND name=? AND purpose=?`, kind, scopeID, name, purpose)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
 // CountSecrets counts a scope's pipeline Secrets.
 func (q *Q) CountSecrets(ctx context.Context, kind, scopeID string) (n int, err error) {
 	err = q.row(ctx, `SELECT COUNT(*) FROM secrets WHERE scope_kind=? AND scope_id=? AND purpose='pipeline'`, kind, scopeID).Scan(&n)

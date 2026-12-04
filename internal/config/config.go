@@ -34,6 +34,8 @@ type Config struct {
 	Archives      Archives      `mapstructure:"archives"`
 	Events        Events        `mapstructure:"events"`
 	Webhooks      Webhooks      `mapstructure:"webhooks"`
+	Migrations    Migrations    `mapstructure:"migrations"`
+	Mirrors       Mirrors       `mapstructure:"mirrors"`
 	Notifications Notifications `mapstructure:"notifications"`
 	Agents        Agents        `mapstructure:"agents"`
 	MCP           MCP           `mapstructure:"mcp"`
@@ -168,6 +170,23 @@ type Webhooks struct {
 	AllowPrivate      bool   `mapstructure:"allow_private"`
 	MaxConcurrency    int    `mapstructure:"max_concurrency"`
 	DeliveryRetention string `mapstructure:"delivery_retention"`
+}
+
+// Migrations holds migration settings (M18). AllowPrivate is config-file only and also lifts the
+// private-address refusal for Mirrors.
+type Migrations struct {
+	Enabled       bool   `mapstructure:"enabled"`
+	MaxConcurrent int    `mapstructure:"max_concurrent"`
+	MaxPerUser    int    `mapstructure:"max_per_user"`
+	MaxDuration   string `mapstructure:"max_duration"`
+	AllowPrivate  bool   `mapstructure:"allow_private"`
+}
+
+// Mirrors holds Mirror settings (M18).
+type Mirrors struct {
+	MaxConcurrent int    `mapstructure:"max_concurrent"`
+	MaxFetchSize  string `mapstructure:"max_fetch_size"`
+	MinInterval   string `mapstructure:"min_interval"`
 }
 
 // Notifications holds inbox settings (M16).
@@ -314,6 +333,14 @@ var defaults = map[string]any{
 	"webhooks.max_concurrency":        4,
 	"webhooks.delivery_retention":     "30d",
 	"notifications.done_retention":    "90d",
+	"migrations.enabled":              true,
+	"migrations.max_concurrent":       1,
+	"migrations.max_per_user":         3,
+	"migrations.max_duration":         "24h",
+	"migrations.allow_private":        false,
+	"mirrors.max_concurrent":          2,
+	"mirrors.max_fetch_size":          "2GiB",
+	"mirrors.min_interval":            "600s",
 	"pipelines.artifact_retention":    "14d",
 	"pipelines.max_artifact_bytes":    "1GiB",
 	"pipelines.artifact_quota":        "2GiB",

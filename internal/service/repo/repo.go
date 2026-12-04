@@ -358,9 +358,28 @@ func (s *Service) index(ctx context.Context, r *domain.Repo, tips []string) erro
 	})
 }
 
+// IndexTips fills commit_index for every commit reachable from tips (used by migration and Mirrors,
+// which write refs without a push).
+func (s *Service) IndexTips(ctx context.Context, r *domain.Repo, tips []string) error {
+	return s.index(ctx, r, tips)
+}
+
 // PushAccepted runs after refs moved (SPEC §7.4 step 7): update pushed_at and
 // size, fill commit_index and emit one `push` Event per ref into the outbox.
 func (s *Service) PushAccepted(ctx context.Context, r *domain.Repo, actorID string, cmds []gitengine.Command) {
+	s.RecordRefs(ctx, r, actorID, cmds)
+	s.closeIssues(ctx, r, actorID, cmds)
+	if s.Pulls != nil {
+		s.Pulls.RefsMoved(ctx, r, actorID, cmds)
+	}
+	s.PipelineRefsMoved(ctx, r, cmds)
+}
+
+// RecordRefs is the bookkeeping of moved refs without any follow-up work: it fills commit_index,
+// updates pushed_at and size, and emits one `push` Event per ref (plus tag.created|deleted). Mirror
+// syncs use it directly (an empty actorID is the system actor); PushAccepted adds Issue closing,
+// Pull Request updates and Pipelines on top.
+func (s *Service) RecordRefs(ctx context.Context, r *domain.Repo, actorID string, cmds []gitengine.Command) {
 	var tips []string
 	for _, c := range cmds {
 		if !c.IsDelete() {
@@ -400,11 +419,6 @@ func (s *Service) PushAccepted(ctx context.Context, r *domain.Repo, actorID stri
 	if err != nil && s.Log != nil {
 		s.Log.Error("post-push bookkeeping failed", "repo", r.ID, "err", err)
 	}
-	s.closeIssues(ctx, r, actorID, cmds)
-	if s.Pulls != nil {
-		s.Pulls.RefsMoved(ctx, r, actorID, cmds)
-	}
-	s.PipelineRefsMoved(ctx, r, cmds)
 }
 
 // PipelineRefsMoved tells the Pipeline service that refs moved without going through PushAccepted.

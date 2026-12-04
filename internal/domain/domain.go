@@ -63,6 +63,8 @@ var ReservedSlugs = map[string]bool{
 	"settings": true, "explore": true, "new": true, "assets": true, "healthz": true,
 	"readyz": true, "metrics": true, "-": true, ".well-known": true, "docs": true,
 	"runners": true, "agents": true,
+	// M18: the unmapped-author placeholder, the Mirror system actor and the /migrations route.
+	"ghost": true, "mirror": true, "migrations": true,
 	// Used by the web UI as top-level routes.
 	"sign-in": true, "register": true, "issues": true, "pulls": true, "runs": true, "leases": true,
 }

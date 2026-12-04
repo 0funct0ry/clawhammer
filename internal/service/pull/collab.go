@@ -17,6 +17,9 @@ func (s *Service) SetAutoMerge(ctx context.Context, actor *store.UserRow, r *dom
 	if r.IsArchived {
 		return nil, denied("repo.archived", "this Repository is archived")
 	}
+	if err := r.ReadOnlyErr(); err != nil {
+		return nil, err
+	}
 	if !s.Access.Can(ctx, actor, r, access.Write) {
 		return nil, denied("pull.merge_denied", "you need write access to merge")
 	}

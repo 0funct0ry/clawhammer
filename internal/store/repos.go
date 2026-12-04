@@ -11,24 +11,24 @@ import (
 )
 
 const repoSelect = `SELECT r.id, r.owner_kind, r.owner_id, COALESCE(p.slug, o.slug), r.name, r.description, r.visibility, r.default_branch,
- r.is_archived, r.is_template, r.size_bytes, r.pushed_at, r.created_at, r.forked_from_id, r.template_from_id, r.archived_at
+ r.is_archived, r.is_template, r.size_bytes, r.pushed_at, r.created_at, r.forked_from_id, r.template_from_id, r.archived_at, r.is_mirror, r.migration_state
  FROM repos r LEFT JOIN principals p ON r.owner_kind = 'user' AND p.id = r.owner_id
  LEFT JOIN orgs o ON r.owner_kind = 'org' AND o.id = r.owner_id`
 
 func scanRepo(r interface{ Scan(...any) error }) (*domain.Repo, error) {
 	var x domain.Repo
-	var arch, tmpl int
+	var arch, tmpl, mirror int
 	var pushed, archivedAt NullTime
 	var created Time
 	var forked, tmplFrom sql.NullString
 	if err := r.Scan(&x.ID, &x.OwnerKind, &x.OwnerID, &x.Owner, &x.Name, &x.Description, &x.Visibility, &x.DefaultBranch,
-		&arch, &tmpl, &x.SizeBytes, &pushed, &created, &forked, &tmplFrom, &archivedAt); err != nil {
+		&arch, &tmpl, &x.SizeBytes, &pushed, &created, &forked, &tmplFrom, &archivedAt, &mirror, &x.MigrationState); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, domain.Err(domain.ErrNotFound, "repo.not_found", "repository not found")
 		}
 		return nil, err
 	}
-	x.IsArchived, x.IsTemplate = arch == 1, tmpl == 1
+	x.IsArchived, x.IsTemplate, x.IsMirror = arch == 1, tmpl == 1, mirror == 1
 	x.PushedAt, x.CreatedAt = pushed.T, created.T
 	x.ForkedFromID, x.TemplateFromID, x.ArchivedAt = forked.String, tmplFrom.String, archivedAt.T
 	x.Empty = x.PushedAt == nil

@@ -23,6 +23,8 @@ An Issue, Pull Request, Run or Repository appears **once** in your inbox. New ac
 | `approval_requested` | A Run waits for approval (fork Pull Requests) and you can approve it. |
 | `transfer_requested` | Someone offered you a Repository. |
 | `webhook_disabled` | A Webhook you manage was disabled after 50 consecutive failed deliveries. |
+| `mirror_failed` | A Mirror of a Repository you administer failed three syncs in a row. |
+| `migration` | A migration you started completed or failed. |
 
 You get the strongest reason that applies. **Muting** an Issue or Pull Request (Notifications › Unsubscribe in its sidebar) silences it completely, even mentions.
 

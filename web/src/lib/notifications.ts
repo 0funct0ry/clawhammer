@@ -13,7 +13,7 @@ export interface Notification {
 export const REASON_LABELS: Record<string, string> = {
   mention: "You were mentioned", review_requested: "Review requested", assigned: "Assigned to you", author: "Activity on your Issue or Pull Request",
   participating: "Conversations you are in", subscribed: "Repositories you watch", check_failed: "Checks failed on your Pull Request",
-  approval_requested: "Run waiting for your approval", transfer_requested: "Repository transfer requested", webhook_disabled: "Webhook disabled",
+  approval_requested: "Run waiting for your approval", transfer_requested: "Repository transfer requested", webhook_disabled: "Webhook disabled", mirror_failed: "Mirror failed", migration: "Migration finished",
 };
 
 /** The signed-in User's unread count, refreshed by Events while the stream is live and every 30 s otherwise. */

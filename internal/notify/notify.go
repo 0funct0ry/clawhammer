@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
@@ -27,10 +28,12 @@ const (
 	ApprovalRequested = "approval_requested"
 	TransferRequested = "transfer_requested"
 	WebhookDisabled   = "webhook_disabled"
+	MirrorFailed      = "mirror_failed"
+	Migration         = "migration"
 )
 
 // Reasons lists every reason for the settings matrix.
-var Reasons = []string{Mention, ReviewRequested, Assigned, Author, Participating, Subscribed, CheckFailed, ApprovalRequested, TransferRequested, WebhookDisabled}
+var Reasons = []string{Mention, ReviewRequested, Assigned, Author, Participating, Subscribed, CheckFailed, ApprovalRequested, TransferRequested, WebhookDisabled, MirrorFailed, Migration}
 
 var rank = map[string]int{Mention: 0, ReviewRequested: 1, Assigned: 2, Author: 3, Participating: 4, Subscribed: 5}
 
@@ -423,6 +426,61 @@ func (s *Service) WebhookDisabled(ctx context.Context, h *store.Webhook) {
 		_, _ = q.UpsertNotification(ctx, &store.Notification{ID: domain.NewID(), PrincipalID: id, RepoID: repoID, SubjectKind: "repo", SubjectID: "webhook:" + h.ID,
 			SubjectRef: name, Reason: WebhookDisabled, Title: title, URL: url, EventID: "webhook-disabled:" + h.ID + ":" + s.now().Format(time.RFC3339), CreatedAt: s.now()})
 	}
+}
+
+// MirrorFailed notifies the people who administer a Repository that a Mirror has failed
+// repeatedly (its third consecutive failure).
+func (s *Service) MirrorFailed(ctx context.Context, m *store.MirrorRow, r *domain.Repo) {
+	q := s.Store.Q()
+	set := map[string]bool{}
+	if r.OwnerKind == domain.OwnerOrg {
+		ms, _ := q.ListOrgMembers(ctx, r.OwnerID)
+		for _, om := range ms {
+			if om.Role == domain.OrgOwner {
+				set[om.UserID] = true
+			}
+		}
+	} else {
+		set[r.OwnerID] = true
+	}
+	if gs, err := q.ListGrants(ctx, r.ID); err == nil {
+		for _, g := range gs {
+			if g.SubjectKind == "principal" && g.Role == domain.RoleAdmin {
+				set[g.SubjectID] = true
+			}
+		}
+	}
+	title := "The " + m.Direction + " Mirror of " + r.Owner + "/" + r.Name + " failed " + strconv.Itoa(m.ConsecutiveFailures) + " times in a row: " + m.LastError
+	for id := range set {
+		if on, isSet := prefsOn(ctx, q, id, MirrorFailed); isSet && !on {
+			continue
+		}
+		_, _ = q.UpsertNotification(ctx, &store.Notification{ID: domain.NewID(), PrincipalID: id, RepoID: r.ID, SubjectKind: "repo", SubjectID: "mirror:" + m.ID,
+			SubjectRef: r.Owner + "/" + r.Name, Reason: MirrorFailed, Title: title, URL: "/" + r.Owner + "/" + r.Name + "/settings/mirrors",
+			EventID: "mirror-failed:" + m.ID + ":" + s.now().Format(time.RFC3339), CreatedAt: s.now()})
+	}
+}
+
+// MigrationFinished notifies the requester that a migration completed or failed.
+func (s *Service) MigrationFinished(ctx context.Context, m *store.MigrationRow) {
+	q := s.Store.Q()
+	if on, set := prefsOn(ctx, q, m.RequestedBy, Migration); set && !on {
+		return
+	}
+	r, err := q.RepoByID(ctx, m.RepoID)
+	if err != nil {
+		return
+	}
+	ref := r.Owner + "/" + r.Name
+	title := "Migration of " + ref + " completed"
+	if m.WarningCount > 0 {
+		title += " with " + strconv.Itoa(m.WarningCount) + " warnings"
+	}
+	if m.Status == store.MigFailed {
+		title = "Migration of " + ref + " failed: " + m.Error
+	}
+	_, _ = q.UpsertNotification(ctx, &store.Notification{ID: domain.NewID(), PrincipalID: m.RequestedBy, RepoID: r.ID, SubjectKind: "repo", SubjectID: "migration:" + m.ID,
+		SubjectRef: ref, Reason: Migration, Title: title, URL: "/migrations/" + m.ID, EventID: "migration:" + m.ID + ":" + m.Status, CreatedAt: s.now()})
 }
 
 func prefsOn(ctx context.Context, q *store.Q, pid, reason string) (on, set bool) {

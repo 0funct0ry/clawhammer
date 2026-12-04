@@ -103,6 +103,8 @@ func (s *Service) write(ctx context.Context, actor *store.UserRow, r *domain.Rep
 	switch d.Rule {
 	case "access.archived":
 		return domain.Err(domain.ErrDenied, "access.archived", "this Repository is archived and read-only")
+	case "repo.mirror_readonly", "repo.migrating":
+		return r.ReadOnlyErr()
 	default:
 		return domain.Err(domain.ErrDenied, "edit.write_required", "you need write access to edit files here; fork the Repository to propose a change")
 	}

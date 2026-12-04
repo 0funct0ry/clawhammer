@@ -37,6 +37,9 @@ func (s *Service) writer(ctx context.Context, actor *store.UserRow, r *domain.Re
 	if r.IsArchived {
 		return domain.Err(domain.ErrDenied, "repo.archived", "this Repository is archived")
 	}
+	if err := r.ReadOnlyErr(); err != nil {
+		return err
+	}
 	if !s.Repos.Can(ctx, actor, r, repo.Write) {
 		return domain.Err(domain.ErrDenied, "repo.write_required", "you need write access to this Repository")
 	}

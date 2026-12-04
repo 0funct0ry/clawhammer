@@ -77,3 +77,28 @@ func putSecret(t *testing.T, e *env, be *Backend, name, val string) {
 		t.Fatal(err)
 	}
 }
+
+func TestMirrorTriggeredRunGetsNoSecrets(t *testing.T) {
+	e := newEnv(t)
+	be := &Backend{Service: e.s, Box: testBox(t), Masker: secret.NewMasker(), ServerURL: "http://x", CloneBase: "http://x"}
+	putSecret(t, e, be, "TOKEN", "repo-token-value")
+	if err := e.s.Store.Q().SetRepoIsMirror(e.ctx, e.repo.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	run := e.create("", false, jp("a"))
+	run.Trigger, run.TriggerActorID = "push", ""
+	jobs, _ := e.s.Store.Q().JobsOfRun(e.ctx, run.ID)
+	j := jobs[0]
+	b, _ := json.Marshal(ExecSpec{Steps: []StepSpec{{Run: "deploy ${ secrets.TOKEN }"}}})
+	j.Spec = string(b)
+	p, err := be.payload(e.ctx, j, run, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(p.Steps[0].Run, "repo-token-value") || len(p.Secrets) != 0 {
+		t.Fatalf("secrets leaked to a Mirror-triggered Run: %q", p.Steps[0].Run)
+	}
+	if !strings.Contains(strings.Join(p.Notices, "|"), "Mirror") {
+		t.Fatalf("notices %v", p.Notices)
+	}
+}

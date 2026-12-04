@@ -21,16 +21,20 @@ const (
 
 // Repo is a Repository row joined with its Owner's slug.
 type Repo struct {
-	ID             string     `json:"id"`
-	OwnerKind      string     `json:"owner_kind"`
-	OwnerID        string     `json:"owner_id"`
-	Owner          string     `json:"owner"`
-	Name           string     `json:"name"`
-	Description    string     `json:"description"`
-	Visibility     string     `json:"visibility"`
-	DefaultBranch  string     `json:"default_branch"`
-	IsArchived     bool       `json:"is_archived"`
-	IsTemplate     bool       `json:"is_template"`
+	ID            string `json:"id"`
+	OwnerKind     string `json:"owner_kind"`
+	OwnerID       string `json:"owner_id"`
+	Owner         string `json:"owner"`
+	Name          string `json:"name"`
+	Description   string `json:"description"`
+	Visibility    string `json:"visibility"`
+	DefaultBranch string `json:"default_branch"`
+	IsArchived    bool   `json:"is_archived"`
+	IsTemplate    bool   `json:"is_template"`
+	// IsMirror is set while the Repository has a pull Mirror (read-only, M18); MigrationState is
+	// none|migrating|failed while a migration owns the Repository.
+	IsMirror       bool       `json:"is_mirror"`
+	MigrationState string     `json:"migration_state,omitempty"`
 	ForkedFromID   string     `json:"forked_from_id,omitempty"`
 	TemplateFromID string     `json:"template_from_id,omitempty"`
 	ArchivedAt     *time.Time `json:"archived_at,omitempty"`
@@ -183,4 +187,16 @@ type Grant struct {
 	Slug        string `json:"slug"`
 	Name        string `json:"name"`
 	Role        string `json:"role"`
+}
+
+// ReadOnlyErr is the error that makes the Repository refuse writes: it is a pull Mirror
+// (`repo.mirror_readonly`) or a migration is still filling it (`repo.migrating`). nil otherwise.
+func (r *Repo) ReadOnlyErr() error {
+	switch {
+	case r.IsMirror:
+		return Err(ErrConflict, "repo.mirror_readonly", "this Repository is a Mirror and is read-only; convert it to a regular Repository to push")
+	case r.MigrationState != "" && r.MigrationState != "none":
+		return Err(ErrConflict, "repo.migrating", "this Repository is still being migrated")
+	}
+	return nil
 }

@@ -8,6 +8,7 @@ package release
 
 import (
 	"context"
+	"io"
 	"strings"
 	"time"
 
@@ -97,6 +98,9 @@ func (s *Service) writer(ctx context.Context, actor *store.UserRow, r *domain.Re
 	}
 	if r.IsArchived {
 		return domain.Err(domain.ErrConflict, "repo.archived", "this Repository is archived")
+	}
+	if err := r.ReadOnlyErr(); err != nil {
+		return err
 	}
 	if !s.Repos.Can(ctx, actor, r, repo.Write) {
 		return domain.Err(domain.ErrDenied, "repo.write_required", "you need write access to this Repository")
@@ -568,4 +572,47 @@ func (s *Service) view(ctx context.Context, r *domain.Repo, x *store.ReleaseRow)
 		}
 	}
 	return v
+}
+
+// Import stores a Release read from another host (M18): original timestamps and notes, created_via
+// "migration", the author's provenance. It is silent: no tag is created, no Event, no archive build.
+// A Release whose tag is not in the imported history becomes a draft. The returned bool says whether a
+// new row was made (false: the tag already had a Release, which is left untouched).
+func (s *Service) Import(ctx context.Context, r *domain.Repo, in store.ImportedRelease) (string, bool, error) {
+	in.Tag = strings.TrimSpace(in.Tag)
+	if !ValidTag(in.Tag) {
+		return "", false, domain.Err(domain.ErrInvalid, "release.tag_invalid", "invalid tag name")
+	}
+	if len(in.Notes) > MaxNotes {
+		in.Notes = in.Notes[:MaxNotes]
+	}
+	if len(in.Title) > MaxTitle {
+		in.Title = in.Title[:MaxTitle]
+	}
+	if in.Title == "" {
+		in.Title = in.Tag
+	}
+	in.TargetSHA, _ = s.tagSHA(r, in.Tag)
+	var id string
+	created := true
+	err := s.Store.Tx(ctx, func(q *store.Q) error {
+		var err error
+		id, err = q.ImportRelease(ctx, r.ID, in)
+		return err
+	})
+	if store.IsUniqueViolation(err) {
+		x, gerr := s.Store.Q().ReleaseByTag(ctx, r.ID, in.Tag)
+		if gerr != nil {
+			return "", false, gerr
+		}
+		return x.ID, false, nil
+	}
+	return id, created, err
+}
+
+// ImportAsset stores one asset of an imported Release, streaming it into the blob store; an
+// existing asset of that name is replaced so a retry never duplicates.
+func (s *Service) ImportAsset(ctx context.Context, r *domain.Repo, tag, name, contentType string, size int64, body io.Reader, uploaderID string) error {
+	_, err := s.upload(ctx, uploaderID, r, tag, UploadInput{Name: name, ContentType: contentType, Body: body, Declared: size, Replace: true})
+	return err
 }

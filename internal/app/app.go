@@ -5,6 +5,8 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/runner/agent"
 	"github.com/0funct0ry/clawhammer/internal/service/archive"
+	"github.com/0funct0ry/clawhammer/internal/service/migration"
+	"github.com/0funct0ry/clawhammer/internal/service/mirror"
 	"github.com/0funct0ry/clawhammer/internal/service/release"
 	"github.com/0funct0ry/clawhammer/internal/service/runners"
 	"net"
@@ -143,6 +145,35 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		Events: evs, Bus: eb, Version: info.Version, Log: log, MaxConc: cfg.Webhooks.MaxConcurrency}
 	nt := &notify.Service{Store: st, Access: repos.Access, Bus: eb, Log: log}
 	hooks.OnDisabled = nt.WebhookDisabled
+	secSvc := secrets.New(st, box)
+	maxFetch, _ := config.ParseSize(cfg.Mirrors.MaxFetchSize)
+	minInterval, err := time.ParseDuration(cfg.Mirrors.MinInterval)
+	if err != nil || minInterval <= 0 {
+		minInterval = 10 * time.Minute
+	}
+	mirrors := mirror.New(st, repos.Access, eng, secSvc, repos, mirror.Config{MaxConcurrent: cfg.Mirrors.MaxConcurrent, MaxFetchSize: maxFetch,
+		MinInterval: minInterval, AllowPrivate: cfg.Migrations.AllowPrivate, SelfURL: cfg.Server.URL}, log)
+	mirrors.OnFailed = nt.MirrorFailed
+	if cfg.Migrations.AllowPrivate && log != nil {
+		log.Warn("migrations.allow_private is on: Mirrors and migrations may reach private network addresses")
+	}
+	var migs *migration.Service
+	if cfg.Migrations.Enabled {
+		maxDur, err := time.ParseDuration(cfg.Migrations.MaxDuration)
+		if err != nil || maxDur <= 0 {
+			maxDur = 24 * time.Hour
+		}
+		migs = migration.New(st, repos.Access, eng, secSvc, repos, migration.Config{Enabled: true, MaxConcurrent: cfg.Migrations.MaxConcurrent,
+			MaxPerUser: cfg.Migrations.MaxPerUser, MaxDuration: maxDur, MaxFetchSize: maxFetch, AllowPrivate: cfg.Migrations.AllowPrivate}, log)
+		migs.OnFinish = nt.MigrationFinished
+		migs.AfterImport = func(ctx context.Context, m *store.MigrationRow, r *domain.Repo) error {
+			if !m.AsMirror {
+				return nil
+			}
+			tok, _ := secSvc.RevealPurpose(ctx, secrets.Scope{Kind: store.ScopeRepo, ID: r.ID, Label: r.Owner + "/" + r.Name}, m.CredentialSecretID, "mirror")
+			return mirrors.Adopt(ctx, m.RequestedBy, m.SourceURL, m.Provider, m.Username, tok, m.MirrorInterval, r)
+		}
+	}
 	arch := archive.New(eng, st, blobs)
 	if n, err := config.ParseSize(cfg.Archives.MaxSize); err == nil && n > 0 {
 		arch.MaxSize = n
@@ -153,6 +184,9 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	}
 	rels := release.New(repos, protection, blobs)
 	relSvc = rels
+	if migs != nil {
+		migs.Releases = rels
+	}
 	rels.BaseURL = cfg.Server.URL
 	if n, err := config.ParseSize(cfg.Releases.MaxAssetSize); err == nil && n > 0 {
 		rels.MaxAssetSize = n
@@ -171,12 +205,12 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		}()
 	}
 	return &api.Deps{
-		Archives: arch, Releases: rels,
+		Archives: arch, Releases: rels, Migrations: migs, Mirrors: mirrors,
 		Webhooks:    hooks,
 		Notify:      nt,
 		RunnerSvc:   runnerSvc,
 		MaxHookBody: hookMax, Starter: starter, Scheduler: scheduler,
-		SecretBox: box, Masker: masker, Secrets: secrets.New(st, box), RedirectDownloads: cfg.Storage.Kind == "s3" && cfg.Storage.S3.RedirectDownloads,
+		SecretBox: box, Masker: masker, Secrets: secSvc, RedirectDownloads: cfg.Storage.Kind == "s3" && cfg.Storage.S3.RedirectDownloads,
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
 		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
@@ -284,6 +318,11 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 	go sweepCI(ctx, deps.Backend)
 	go sweepArchives(ctx, deps.Archives)
 	go sweepReleaseUploads(ctx, deps.Releases)
+	go deps.Mirrors.Run(ctx, deps.Bus)
+	if deps.Migrations != nil {
+		go deps.Migrations.Run(ctx)
+		go sweepMigrationCredentials(ctx, deps.Migrations)
+	}
 	go deps.Releases.Reconcile(ctx)
 	st.SetEventHook(deps.Bus.Kick)
 	go func() { _ = deps.Bus.Run(ctx) }()
@@ -447,6 +486,20 @@ func sweepArchives(ctx context.Context, a *archive.Service) {
 			return
 		case <-t.C:
 			_, _ = a.Sweep(ctx)
+		}
+	}
+}
+
+// sweepMigrationCredentials deletes credentials of migrations that ended more than seven days ago.
+func sweepMigrationCredentials(ctx context.Context, s *migration.Service) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		s.SweepCredentials(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
 		}
 	}
 }

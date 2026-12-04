@@ -147,6 +147,10 @@ func (h *Handler) authorize(c *gin.Context, write bool) (*domain.Repo, *store.Us
 			h.refuse(c, http.StatusForbidden, "this token needs the "+scope+" scope for this Repository")
 		case "access.archived":
 			h.refuse(c, http.StatusForbidden, "this Repository is archived and read-only")
+		case "repo.mirror_readonly":
+			h.refuse(c, http.StatusForbidden, "repo.mirror_readonly: this Repository is a Mirror and is read-only")
+		case "repo.migrating":
+			h.refuse(c, http.StatusForbidden, "repo.migrating: this Repository is still being migrated")
 		default:
 			h.refuse(c, http.StatusForbidden, "you do not have write access to this Repository")
 		}

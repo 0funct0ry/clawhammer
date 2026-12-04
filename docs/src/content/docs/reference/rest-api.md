@@ -35,6 +35,7 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | `GET /admin/invites` | List invites |  |  |
 | `POST /admin/invites` | Create invite |  |  |
 | `DELETE /admin/invites/{id}` | Revoke invite |  |  |
+| `GET /admin/mirrors` | List all Mirrors |  |  |
 | `GET /admin/orgs` | Admin orgs |  |  |
 | `GET /admin/repos` | Admin repos |  |  |
 | `GET /admin/repos-deleted` | Admin deleted repos |  |  |
@@ -275,6 +276,19 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | `GET /meta` | Meta |  |  |
 | `GET /openapi.json` | OpenAPI document |  |  |
 
+## migrations
+
+| Endpoint | Description | Scopes | Rules |
+| --- | --- | --- | --- |
+| `GET /migrations` | List migrations |  |  |
+| `POST /migrations` | Start a migration |  |  |
+| `POST /migrations/preview` | Preview a migration |  |  |
+| `DELETE /migrations/{id}` | Delete a migration record |  |  |
+| `GET /migrations/{id}` | Get a migration |  |  |
+| `POST /migrations/{id}/cancel` | Cancel a migration |  |  |
+| `POST /migrations/{id}/retry` | Retry a migration |  |  |
+| `GET /repos/{owner}/{name}/migration` | Repository migration |  |  |
+
 ## milestones
 
 | Endpoint | Description | Scopes | Rules |
@@ -283,6 +297,19 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | `POST /repos/{owner}/{name}/milestones` | Create milestone |  |  |
 | `DELETE /repos/{owner}/{name}/milestones/{title}` | Delete milestone |  |  |
 | `PATCH /repos/{owner}/{name}/milestones/{title}` | Update milestone |  |  |
+
+## mirrors
+
+| Endpoint | Description | Scopes | Rules |
+| --- | --- | --- | --- |
+| `GET /repos/{owner}/{name}/mirrors` | List Mirrors |  |  |
+| `POST /repos/{owner}/{name}/mirrors` | Create a Mirror |  |  |
+| `DELETE /repos/{owner}/{name}/mirrors/{id}` | Delete a Mirror |  |  |
+| `GET /repos/{owner}/{name}/mirrors/{id}` | Get a Mirror |  |  |
+| `PATCH /repos/{owner}/{name}/mirrors/{id}` | Update a Mirror |  |  |
+| `POST /repos/{owner}/{name}/mirrors/{id}/convert` | Convert a pull Mirror |  |  |
+| `POST /repos/{owner}/{name}/mirrors/{id}/retrust` | Re-trust an SSH host key |  |  |
+| `POST /repos/{owner}/{name}/mirrors/{id}/sync` | Sync a Mirror now |  |  |
 
 ## orgs
 

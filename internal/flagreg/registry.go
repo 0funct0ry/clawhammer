@@ -10,6 +10,15 @@ type Row struct {
 
 // rows is the authoritative registry. Add new rows following SPEC §18.1 rule 7.
 var rows = []Row{
+	{"delete-repo", "X", "Also delete the half-imported Repository", "repo migrate cancel"},
+	{"direction", "D", "Mirror direction: pull or push", "repo mirror add"},
+	{"interval", "i", "Sync interval, for example 8h (0 = manual)", "repo migrate, repo mirror add"},
+	{"items", "I", "What to import (comma-separated: labels, milestones, issues, pulls, comments, reviews, releases)", "repo migrate"},
+	{"map", "m", "Map a remote login to a local user, remote=local (repeatable)", "repo migrate"},
+	{"mirror", "M", "Keep the Repository as a pull Mirror after the import", "repo migrate"},
+	{"preview", "w", "Show what would be imported without importing", "repo migrate"},
+	{"prune", "P", "Delete remote refs the Repository no longer has", "repo mirror add"},
+	{"sync-on-push", "S", "Sync push Mirrors shortly after every push", "repo mirror add"},
 	{"action", "A", "Action to explain", "agent policy explain"},
 	{"admin", "a", "Make the User a site admin", "admin user create"},
 	{"agent", "a", "Agent", "agent policy explain"},
@@ -134,7 +143,7 @@ var rows = []Row{
 	{"unlock", "u", "Unlock the conversation instead of locking it", "issue lock"},
 	{"unpin", "U", "Unpin instead of pinning", "issue pin"},
 	{"url", "u", "URL (public base URL, or server URL)", "server, runner register"},
-	{"username", "u", "User name", "admin bootstrap, admin user create"},
+	{"username", "u", "User name (or the username for a remote)", "admin bootstrap, admin user create, repo migrate +1"},
 	{"value", "x", "Value", "var set"},
 	{"verbose", "V", "Verbose logging", "every command"},
 	{"version", "v", "Print version (root only)", "root only"},
