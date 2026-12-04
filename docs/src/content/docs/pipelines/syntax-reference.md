@@ -160,7 +160,7 @@ Release attaches artifacts to a Release.
 
 | Key | Type | Required | Description |
 |---|---|---|---|
-| `assets` | list of string |  | Assets are globs of artifact files attached to the Release. |
+| `assets` | list of string |  | Assets are globs "<artifact>/<path>" of files attached to the Release: the first segment matches Artifact names of the Run, the rest matches file paths inside the Artifact. |
 | `draft` | boolean |  | Draft creates the Release as a draft. |
 
 ## Report

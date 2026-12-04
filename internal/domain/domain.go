@@ -19,6 +19,9 @@ var (
 	ErrConflict = errors.New("conflict")
 	ErrInvalid  = errors.New("invalid")
 	ErrDenied   = errors.New("denied")
+	// ErrTooLarge maps to 413 and ErrUnavailable to 503 (with Retry-After: 5).
+	ErrTooLarge    = errors.New("too large")
+	ErrUnavailable = errors.New("unavailable")
 )
 
 // Error is a typed error carrying a stable rule code and a human message.

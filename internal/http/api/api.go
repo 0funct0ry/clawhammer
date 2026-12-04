@@ -10,9 +10,11 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/logs"
 	"github.com/0funct0ry/clawhammer/internal/notify"
 	"github.com/0funct0ry/clawhammer/internal/secret"
+	"github.com/0funct0ry/clawhammer/internal/service/archive"
 	"github.com/0funct0ry/clawhammer/internal/service/eventstream"
 	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
+	"github.com/0funct0ry/clawhammer/internal/service/release"
 	runsvc "github.com/0funct0ry/clawhammer/internal/service/run"
 	"github.com/0funct0ry/clawhammer/internal/service/runners"
 	"github.com/0funct0ry/clawhammer/internal/service/secrets"
@@ -87,6 +89,8 @@ type Deps struct {
 	Activity          *activity.Service
 	Sigs              *signature.Service
 	Browse            *browse.Service
+	Archives          *archive.Service
+	Releases          *release.Service
 	WebEdit           *webedit.Service
 	Tokens            *token.Service
 	SSHKeys           *sshkey.Service
@@ -147,7 +151,11 @@ func (d *Deps) fail(c *gin.Context, err error) {
 		status := map[error]int{
 			domain.ErrNotFound: http.StatusNotFound, domain.ErrConflict: http.StatusConflict,
 			domain.ErrInvalid: http.StatusUnprocessableEntity, domain.ErrDenied: http.StatusForbidden,
+			domain.ErrTooLarge: http.StatusRequestEntityTooLarge, domain.ErrUnavailable: http.StatusServiceUnavailable,
 		}[de.Kind]
+		if de.Kind == domain.ErrUnavailable {
+			c.Header("Retry-After", "5")
+		}
 		if de.Rule == "auth.invalid_credentials" {
 			status = http.StatusUnauthorized
 		}
@@ -213,6 +221,7 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/runs/:n", d.getRun)
 	rb.GET("/runs/:n/artifacts", d.listArtifacts)
 	rb.GET("/runs/:n/failures", d.runFailures)
+	rb.GET("/runs/:n/release", d.runRelease)
 	rb.GET("/jobs/:id/failures", d.jobFailures)
 	rb.GET("/pipelines/:stem/schedules", d.listSchedules)
 	g.POST("/repos/:owner/:name/pipelines/:stem/hooks", d.webhookTrigger)
@@ -225,7 +234,9 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/pipelines/:stem", d.getPipeline)
 	rb.GET("/compare/*range", d.browseCompare)
 	rb.GET("/refs/:kind", d.browseRefs)
-	rb.GET("/archive/*ref", d.browseArchive)
+	rb.GET("/archive/*ref", d.archiveDownload)
+	rb.HEAD("/archive/*ref", d.archiveDownload)
+	d.mountReleasesRead(rb)
 	rb.GET("/languages", d.repoLanguages)
 	rb.GET("/activity", d.repoActivity)
 	rb.GET("/branches/trash", d.trashedBranches)
@@ -253,6 +264,14 @@ func Register(r gin.IRouter, d *Deps) {
 	g.GET("/explore/users", d.optionalAuth(), d.exploreUsers)
 	g.GET("/explore/orgs", d.optionalAuth(), d.exploreOrgs)
 	r.GET("/:owner/:repo/raw/*rest", d.requireSetup(), d.optionalAuth(), d.raw)
+	r.GET("/:owner/:repo/archive/*ref", d.requireSetup(), d.optionalAuth(), d.archiveDownload)
+	r.HEAD("/:owner/:repo/archive/*ref", d.requireSetup(), d.optionalAuth(), d.archiveDownload)
+	for _, m := range []string{http.MethodGet, http.MethodHead} {
+		r.Handle(m, "/:owner/:repo/releases/download/*rest", d.requireSetup(), d.optionalAuth(), d.downloadByTag)
+		r.Handle(m, "/:owner/:repo/releases/latest/download/:asset", d.requireSetup(), d.optionalAuth(), d.downloadLatest)
+	}
+	r.GET("/:owner/:repo/releases/latest", d.requireSetup(), d.optionalAuth(), d.latestRedirect)
+	r.GET("/:owner/:repo/releases.atom", d.requireSetup(), d.optionalAuth(), d.releasesAtom)
 
 	a := g.Group("", d.requireAuth(), d.idempotency())
 	a.POST("/auth/sign-out", d.signOut)
@@ -263,6 +282,9 @@ func Register(r gin.IRouter, d *Deps) {
 	a.POST("/repos/:owner/:name/runs/:n/rerun", d.rerunRun)
 	a.POST("/repos/:owner/:name/runs/:n/approve", d.approveRun)
 	d.mountSecrets(a)
+	d.mountReleasesWrite(a)
+	a.POST("/repos/:owner/:name/runs/:n/release/retry", d.retryRunRelease)
+	g.POST("/repos/:owner/:name/releases/:tag/assets", d.requireAuth(), d.uploadReleaseAsset)
 	d.mountWebhooks(a)
 	d.mountNotifications(a)
 	d.mountRunners(a)

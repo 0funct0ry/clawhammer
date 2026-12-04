@@ -30,6 +30,8 @@ type Config struct {
 	Auth          Auth          `mapstructure:"auth"`
 	Runner        Runner        `mapstructure:"runner"`
 	Pipelines     Pipelines     `mapstructure:"pipelines"`
+	Releases      Releases      `mapstructure:"releases"`
+	Archives      Archives      `mapstructure:"archives"`
 	Events        Events        `mapstructure:"events"`
 	Webhooks      Webhooks      `mapstructure:"webhooks"`
 	Notifications Notifications `mapstructure:"notifications"`
@@ -197,6 +199,20 @@ type Pipelines struct {
 	MaxRefsPerPush int `mapstructure:"max_refs_per_push"`
 }
 
+// Releases holds Release limits (M17).
+type Releases struct {
+	// MaxAssetSize caps one uploaded asset; MaxAssetsPerRelease caps assets per Release.
+	MaxAssetSize        string `mapstructure:"max_asset_size"`
+	MaxAssetsPerRelease int    `mapstructure:"max_assets_per_release"`
+}
+
+// Archives holds source archive limits (M17).
+type Archives struct {
+	MaxSize        string `mapstructure:"max_size"`
+	MaxConcurrent  int    `mapstructure:"max_concurrent"`
+	CacheRetention string `mapstructure:"cache_retention"`
+}
+
 // Agents holds the agent feature switch and defaults (used from M20).
 type Agents struct {
 	Enabled            bool   `mapstructure:"enabled"`
@@ -239,87 +255,92 @@ var flagKeys = map[string]string{
 
 // defaults is the full reference key set with its default values.
 var defaults = map[string]any{
-	"http.max_sse":                   200,
-	"server.url":                     "http://localhost:7420",
-	"server.listen":                  "127.0.0.1:7420",
-	"server.data_dir":                "~/.local/share/clawhammer",
-	"server.trusted_proxies":         []string{},
-	"server.tls_cert":                "",
-	"server.tls_key":                 "",
-	"ssh.enabled":                    true,
-	"ssh.listen":                     "127.0.0.1:2222",
-	"ssh.host_key":                   "",
-	"ssh.clone_host":                 "",
-	"git.max_push_size":              "1GiB",
-	"git.max_objects":                5000000,
-	"git.max_object_size":            "512MiB",
-	"git.max_delta_depth":            50,
-	"git.gc_interval":                "24h",
-	"git.prune_grace":                "336h",
-	"repo.retention_days":            7,
-	"web.max_edit_bytes":             "1MiB",
-	"web.max_upload_bytes":           "50MiB",
-	"web.max_upload_total_bytes":     "100MiB",
-	"database.url":                   "",
-	"database.max_open":              8,
-	"storage.kind":                   "fs",
-	"storage.path":                   "",
-	"storage.s3.endpoint":            "",
-	"storage.s3.bucket":              "",
-	"storage.s3.region":              "auto",
-	"storage.s3.access_key":          "",
-	"storage.s3.secret_key":          "",
-	"storage.s3.path_style":          true,
-	"storage.s3.prefix":              "",
-	"storage.s3.redirect_downloads":  false,
-	"auth.registration":              "invite",
-	"auth.session_ttl":               "720h",
-	"auth.password_min":              10,
-	"runner.registration_ttl":        "24h",
-	"runner.embedded.enabled":        true,
-	"runner.embedded.concurrency":    1,
-	"runner.embedded.executor":       "docker",
-	"runner.embedded.docker_host":    "",
-	"runner.embedded.allow_shell":    false,
-	"runner.embedded.labels":         []string{"linux", "embedded"},
-	"runner.embedded.cpus":           1.0,
-	"runner.embedded.memory":         "768MiB",
-	"runner.embedded.max_cpus":       0.0,
-	"runner.embedded.max_memory":     "",
-	"runner.embedded.service_memory": "512MiB",
-	"pipelines.service_wait":         "120s",
-	"pipelines.max_hook_body":        "1MiB",
-	"pipelines.default_image":        "alpine:3.20",
-	"pipelines.job_timeout":          "60m",
-	"pipelines.log_retention":        "30d",
-	"events.retention":               "7d",
-	"events.max_per_principal":       10,
-	"webhooks.allow_private":         false,
-	"webhooks.max_concurrency":       4,
-	"webhooks.delivery_retention":    "30d",
-	"notifications.done_retention":   "90d",
-	"pipelines.artifact_retention":   "14d",
-	"pipelines.max_artifact_bytes":   "1GiB",
-	"pipelines.artifact_quota":       "2GiB",
-	"pipelines.max_cache_bytes":      "1GiB",
-	"pipelines.cache_quota":          "2GiB",
-	"pipelines.cache_retention":      "7d",
-	"pipelines.max_log_bytes":        "64MiB",
-	"pipelines.max_file_bytes":       "256KiB",
-	"pipelines.max_queued_runs":      100,
-	"pipelines.max_refs_per_push":    3,
-	"agents.enabled":                 false,
-	"agents.default_tier":            "suggest",
-	"agents.default_lease_ttl":       "30m",
-	"agents.max_lease_ttl":           "4h",
-	"agents.trajectory_max_bytes":    "8MiB",
-	"mcp.enabled":                    true,
-	"mcp.path":                       "/mcp",
-	"metrics.enabled":                true,
-	"metrics.token":                  "",
-	"log.level":                      "info",
-	"log.format":                     "text",
-	"log.verbose":                    false,
+	"http.max_sse":                    200,
+	"server.url":                      "http://localhost:7420",
+	"server.listen":                   "127.0.0.1:7420",
+	"server.data_dir":                 "~/.local/share/clawhammer",
+	"server.trusted_proxies":          []string{},
+	"server.tls_cert":                 "",
+	"server.tls_key":                  "",
+	"ssh.enabled":                     true,
+	"ssh.listen":                      "127.0.0.1:2222",
+	"ssh.host_key":                    "",
+	"ssh.clone_host":                  "",
+	"git.max_push_size":               "1GiB",
+	"git.max_objects":                 5000000,
+	"git.max_object_size":             "512MiB",
+	"git.max_delta_depth":             50,
+	"git.gc_interval":                 "24h",
+	"git.prune_grace":                 "336h",
+	"repo.retention_days":             7,
+	"web.max_edit_bytes":              "1MiB",
+	"web.max_upload_bytes":            "50MiB",
+	"web.max_upload_total_bytes":      "100MiB",
+	"database.url":                    "",
+	"database.max_open":               8,
+	"storage.kind":                    "fs",
+	"storage.path":                    "",
+	"storage.s3.endpoint":             "",
+	"storage.s3.bucket":               "",
+	"storage.s3.region":               "auto",
+	"storage.s3.access_key":           "",
+	"storage.s3.secret_key":           "",
+	"storage.s3.path_style":           true,
+	"storage.s3.prefix":               "",
+	"storage.s3.redirect_downloads":   false,
+	"auth.registration":               "invite",
+	"auth.session_ttl":                "720h",
+	"auth.password_min":               10,
+	"runner.registration_ttl":         "24h",
+	"runner.embedded.enabled":         true,
+	"runner.embedded.concurrency":     1,
+	"runner.embedded.executor":        "docker",
+	"runner.embedded.docker_host":     "",
+	"runner.embedded.allow_shell":     false,
+	"runner.embedded.labels":          []string{"linux", "embedded"},
+	"runner.embedded.cpus":            1.0,
+	"runner.embedded.memory":          "768MiB",
+	"runner.embedded.max_cpus":        0.0,
+	"runner.embedded.max_memory":      "",
+	"runner.embedded.service_memory":  "512MiB",
+	"pipelines.service_wait":          "120s",
+	"pipelines.max_hook_body":         "1MiB",
+	"pipelines.default_image":         "alpine:3.20",
+	"pipelines.job_timeout":           "60m",
+	"pipelines.log_retention":         "30d",
+	"events.retention":                "7d",
+	"events.max_per_principal":        10,
+	"webhooks.allow_private":          false,
+	"webhooks.max_concurrency":        4,
+	"webhooks.delivery_retention":     "30d",
+	"notifications.done_retention":    "90d",
+	"pipelines.artifact_retention":    "14d",
+	"pipelines.max_artifact_bytes":    "1GiB",
+	"pipelines.artifact_quota":        "2GiB",
+	"releases.max_asset_size":         "2GiB",
+	"releases.max_assets_per_release": 100,
+	"archives.max_size":               "1GiB",
+	"archives.max_concurrent":         2,
+	"archives.cache_retention":        "30d",
+	"pipelines.max_cache_bytes":       "1GiB",
+	"pipelines.cache_quota":           "2GiB",
+	"pipelines.cache_retention":       "7d",
+	"pipelines.max_log_bytes":         "64MiB",
+	"pipelines.max_file_bytes":        "256KiB",
+	"pipelines.max_queued_runs":       100,
+	"pipelines.max_refs_per_push":     3,
+	"agents.enabled":                  false,
+	"agents.default_tier":             "suggest",
+	"agents.default_lease_ttl":        "30m",
+	"agents.max_lease_ttl":            "4h",
+	"agents.trajectory_max_bytes":     "8MiB",
+	"mcp.enabled":                     true,
+	"mcp.path":                        "/mcp",
+	"metrics.enabled":                 true,
+	"metrics.token":                   "",
+	"log.level":                       "info",
+	"log.format":                      "text",
+	"log.verbose":                     false,
 }
 
 // ExpandHome expands a leading "~/" to the user's home directory.
@@ -490,6 +511,14 @@ func (c *Config) validate() error {
 		if u, err := url.Parse(c.Storage.S3.Endpoint); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return fmt.Errorf("storage.s3.endpoint %q must be an http(s) URL", c.Storage.S3.Endpoint)
 		}
+	}
+	for _, kv := range [][2]string{{"releases.max_asset_size", c.Releases.MaxAssetSize}, {"archives.max_size", c.Archives.MaxSize}} {
+		if n, err := ParseSize(kv[1]); err != nil || n < 1 {
+			return fmt.Errorf("invalid %s %q", kv[0], kv[1])
+		}
+	}
+	if c.Releases.MaxAssetsPerRelease < 1 || c.Archives.MaxConcurrent < 1 {
+		return errors.New("releases.max_assets_per_release and archives.max_concurrent must be at least 1")
 	}
 	if c.Auth.PasswordMin < 8 {
 		return errors.New("auth.password_min must be at least 8")

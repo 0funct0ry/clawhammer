@@ -10,6 +10,8 @@ export class ApiError extends Error {
 let csrf = "";
 /** Remember the CSRF token returned by sign-in / GET /user; sent on unsafe requests. */
 export function setCsrf(token: string) { csrf = token; }
+/** The current CSRF token, for requests made outside `api` (streamed uploads). */
+export const csrfToken = () => csrf;
 
 /** Performs a JSON request (a Blob body, such as an avatar File, is sent as-is) and returns the parsed body (undefined for 204). Throws ApiError on non-2xx. */
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {

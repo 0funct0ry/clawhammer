@@ -116,7 +116,8 @@ Errors fail validation and turn the commit status red; warnings and notes do not
 | `artifact.name.duplicate` | error | Two artifacts share a name. |
 | `artifact.when.invalid` | error | `artifacts.when` is not always, success or failure. |
 | `report.format.unknown` | error | A report format is unknown (use go-test-json, junit, sarif, tap, checkstyle, eslint-json or cargo-test-json). |
-| `release.assets.invalid` | error | A release asset glob is empty or malformed. |
+| `release.assets.invalid` | error | A release asset glob is empty, malformed, or not of the form `<artifact>/<path>`. |
+| `release.assets.unknown_artifact` | warning | A release asset glob names an Artifact no Job uploads. |
 | `release.no_tag_trigger` | warning | `release` is set but nothing triggers on tags. |
 | `glob.invalid` | error | A cache or artifact glob is malformed. |
 

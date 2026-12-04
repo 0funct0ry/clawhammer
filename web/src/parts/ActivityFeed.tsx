@@ -13,11 +13,12 @@ import { ago } from "../lib/browse";
 import { FEED_VERB, type FeedItem, type FeedPage } from "../lib/shell";
 import { Link } from "../router/Link";
 
-const ICON: Record<FeedItem["type"], IconName> = { push: "commit", "issue.opened": "issue", "issue.closed": "issueClosed", "pull.opened": "pr", "pull.merged": "merge", "review.submitted": "eye", "repo.created": "repo" };
+const ICON: Record<FeedItem["type"], IconName> = { push: "commit", "issue.opened": "issue", "issue.closed": "issueClosed", "pull.opened": "pr", "pull.merged": "merge", "review.submitted": "eye", "repo.created": "repo", "release.published": "tag" };
 
 const target = (i: FeedItem) => {
   const repo = `/${i.owner}/${i.repo}`;
   if (i.type === "repo.created" || i.type === "push") return repo;
+  if (i.type === "release.published") return i.ref ? `${repo}/releases/tag/${i.ref.split("/").map(encodeURIComponent).join("/")}` : `${repo}/releases`;
   const kind = i.type.startsWith("issue") ? "issues" : "pulls";
   return i.number ? `${repo}/${kind}/${i.number}` : repo;
 };

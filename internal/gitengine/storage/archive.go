@@ -5,6 +5,8 @@ import (
 	"archive/zip"
 	"compress/gzip"
 	"io"
+	"io/fs"
+	"sort"
 	"strings"
 	"time"
 
@@ -43,6 +45,7 @@ func (r *Repo) Archive(commit, prefix, format string, w io.Writer) error {
 	}
 
 	var add func(name string, e object.TreeEntry, b *object.Blob) error
+	var addDir func(name string) error
 	var closeFn func() error
 	switch format {
 	case ArchiveZip:
@@ -57,9 +60,14 @@ func (r *Repo) Archive(commit, prefix, format string, w io.Writer) error {
 			}
 			return copyBlob(fw, b)
 		}
+		addDir = func(name string) error {
+			h := &zip.FileHeader{Name: name, Method: zip.Store, Modified: when}
+			h.SetMode(fs.ModeDir | 0o755)
+			_, err := zw.CreateHeader(h)
+			return err
+		}
 	case ArchiveTarGz:
-		gz := gzip.NewWriter(w)
-		gz.ModTime = when
+		gz := gzip.NewWriter(w) // zero Header: no name, no mtime
 		tw := tar.NewWriter(gz)
 		closeFn = func() error {
 			if err := tw.Close(); err != nil {
@@ -68,7 +76,7 @@ func (r *Repo) Archive(commit, prefix, format string, w io.Writer) error {
 			return gz.Close()
 		}
 		add = func(name string, e object.TreeEntry, b *object.Blob) error {
-			h := &tar.Header{Name: name, ModTime: when, Mode: int64(osMode(e.Mode).Perm()), Format: tar.FormatPAX}
+			h := &tar.Header{Name: name, ModTime: when.Truncate(time.Second), Mode: int64(osMode(e.Mode).Perm()), Format: tar.FormatPAX}
 			if e.Mode == filemode.Symlink {
 				rd, err := b.Reader()
 				if err != nil {
@@ -88,28 +96,49 @@ func (r *Repo) Archive(commit, prefix, format string, w io.Writer) error {
 			}
 			return copyBlob(tw, b)
 		}
+		addDir = func(name string) error {
+			return tw.WriteHeader(&tar.Header{Name: name, Typeflag: tar.TypeDir, Mode: 0o755, ModTime: when.Truncate(time.Second), Format: tar.FormatPAX})
+		}
 	default:
 		return errUnknownFormat
 	}
 
+	// Collect entries and write them sorted by path: the output is byte-deterministic.
+	type ent struct {
+		name string
+		e    object.TreeEntry
+	}
+	var ents []ent
 	walker := object.NewTreeWalker(t, true, nil)
-	defer walker.Close()
 	for {
 		name, e, err := walker.Next()
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
+			walker.Close()
 			return err
 		}
-		if e.Mode == filemode.Dir || e.Mode == filemode.Submodule {
+		if e.Mode == filemode.Dir {
 			continue
 		}
-		b, err := object.GetBlob(st, e.Hash)
+		ents = append(ents, ent{name, e})
+	}
+	walker.Close()
+	sort.Slice(ents, func(i, j int) bool { return ents[i].name < ents[j].name })
+	for _, en := range ents {
+		if en.e.Mode == filemode.Submodule {
+			// a submodule becomes an empty directory
+			if err := addDir(prefix + en.name + "/"); err != nil {
+				return err
+			}
+			continue
+		}
+		b, err := object.GetBlob(st, en.e.Hash)
 		if err != nil {
 			return err
 		}
-		if err := add(prefix+name, e, b); err != nil {
+		if err := add(prefix+en.name, en.e, b); err != nil {
 			return err
 		}
 	}
@@ -124,4 +153,26 @@ func copyBlob(w io.Writer, b *object.Blob) error {
 	defer rd.Close()
 	_, err = io.Copy(w, rd)
 	return err
+}
+
+// TreeOf returns the tree SHA of a commit (the archive cache key).
+func (r *Repo) TreeOf(commit string) (string, error) {
+	st := r.Storer()
+	defer st.Close()
+	c, err := object.GetCommit(st, plumbing.NewHash(commit))
+	if err != nil {
+		return "", ErrRevNotFound
+	}
+	return c.TreeHash.String(), nil
+}
+
+// CommitTime returns a commit's committer time.
+func (r *Repo) CommitTime(commit string) (time.Time, error) {
+	st := r.Storer()
+	defer st.Close()
+	c, err := object.GetCommit(st, plumbing.NewHash(commit))
+	if err != nil {
+		return time.Time{}, ErrRevNotFound
+	}
+	return c.Committer.When, nil
 }

@@ -55,6 +55,7 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
 | `GET /repos/{owner}/{name}/archive/*ref` | Browse archive |  |  |
+| `HEAD /repos/{owner}/{name}/archive/*ref` | Archive headers |  |  |
 
 ## archived
 
@@ -462,6 +463,26 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
 | `GET /repos/{owner}/{name}/refs/{kind}` | Browse refs |  |  |
+
+## releases
+
+| Endpoint | Description | Scopes | Rules |
+| --- | --- | --- | --- |
+| `GET /repos/{owner}/{name}/releases` | List releases |  |  |
+| `POST /repos/{owner}/{name}/releases` | Create release |  |  |
+| `POST /repos/{owner}/{name}/releases/generate-notes` | Generate release notes |  |  |
+| `GET /repos/{owner}/{name}/releases/latest` | Get latest release |  |  |
+| `GET /repos/{owner}/{name}/releases/tags/*rest` | Get release by tag |  |  |
+| `DELETE /repos/{owner}/{name}/releases/{tag}` | Delete release |  |  |
+| `GET /repos/{owner}/{name}/releases/{tag}` | Get release |  |  |
+| `PATCH /repos/{owner}/{name}/releases/{tag}` | Edit release |  |  |
+| `GET /repos/{owner}/{name}/releases/{tag}/assets` | List release assets |  |  |
+| `POST /repos/{owner}/{name}/releases/{tag}/assets` | Upload release asset |  |  |
+| `DELETE /repos/{owner}/{name}/releases/{tag}/assets/{id}` | Delete release asset |  |  |
+| `PATCH /repos/{owner}/{name}/releases/{tag}/assets/{id}` | Rename release asset |  |  |
+| `GET /repos/{owner}/{name}/releases/{tag}/assets/{id}/download` | Download release asset |  |  |
+| `GET /repos/{owner}/{name}/runs/{n}/release` | Run release outcome |  |  |
+| `POST /repos/{owner}/{name}/runs/{n}/release/retry` | Retry release attach |  |  |
 
 ## rename
 

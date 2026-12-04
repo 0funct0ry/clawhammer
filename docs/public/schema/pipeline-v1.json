@@ -497,7 +497,7 @@
       "description": "Release attaches artifacts to a Release.",
       "properties": {
         "assets": {
-          "description": "Assets are globs of artifact files attached to the Release.",
+          "description": "Assets are globs \"<artifact>/<path>\" of files attached to the Release: the first segment matches Artifact names of the Run, the rest matches file paths inside the Artifact.",
           "items": {
             "type": "string"
           },

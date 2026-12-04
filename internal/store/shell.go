@@ -203,7 +203,7 @@ type FeedEvent struct {
 // FeedEvents lists feed-worthy Events newest first. ownerIDs restricts to Repositories owned by
 // those owners; actorID (when set) additionally includes the user's own activity.
 func (q *Q) FeedEvents(ctx context.Context, ownerIDs []string, actorID string, onlyActor bool, limit, offset int) ([]FeedEvent, error) {
-	types := `'push','issue.opened','issue.closed','pull.opened','pull.merged','review.submitted','repo.created'`
+	types := `'push','issue.opened','issue.closed','pull.opened','pull.merged','review.submitted','repo.created','release.published'`
 	w, args := ` WHERE e.type IN (`+types+`) AND r.deleted_at IS NULL`, []any{}
 	var scope []string
 	for _, id := range ownerIDs {

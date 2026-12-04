@@ -8,6 +8,7 @@ import { RunJobPanel } from "../components/pipeline/RunJobPanel";
 import { RunnerBanner } from "../components/pipeline/RunnerBanner";
 import { RunStatCards } from "../components/pipeline/RunStatCards";
 import { RunStatusIcon } from "../components/pipeline/RunStatusIcon";
+import { RunReleaseCard } from "../components/releases/RunReleaseCard";
 import { toast } from "../components/toastBus";
 import { Card } from "../components/ui/Card";
 import { Tabs } from "../components/ui/Tabs";
@@ -60,6 +61,7 @@ export function RunPage({ owner, repo, n }: { owner: string; repo: string; n: st
       {stuck.length > 0 && <p role="status" className="m-0 text-xs">{stuck[0].hint}</p>}
       <RunStatCards run={data} artifacts={arts.data?.artifacts.length} />
       {jobs.length > 0 && <JobGraph graph={graph} live={live} onSelectKey={(k) => { setKey(k); setTab("logs"); }} />}
+      <RunReleaseCard owner={owner} repo={repo} n={data.number} done={!isLive(data.status)} canWrite={!!data.can_write} />
       <Tabs label="Run" value={tab} onChange={setTab} tabs={[{ id: "logs", label: "Logs" }, ...(fails && fails.summary.errors + fails.summary.warnings + fails.summary.notes > 0 ? [{ id: "failures", label: "Failures", count: fails.summary.errors }] : []), { id: "artifacts", label: "Artifacts" }, { id: "source", label: "Pipeline source" }]} />
       <Card className="overflow-hidden">
         {tab === "logs"

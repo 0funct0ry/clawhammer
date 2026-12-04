@@ -63,6 +63,19 @@ clawhammer run list -R acme/atlas -j -q '.runs[] | select(.conclusion == "failur
 clawhammer webhook list -R acme/atlas -q '.items | length'
 ```
 
+## `clawhammer release`
+
+All Release commands need `-R owner/name`. Exit codes: 0 ok, 1 error, 2 usage, 4 not found, 5 forbidden. See [Releases](/guides/releases/).
+
+| Command | What it does |
+|---|---|
+| `release list`, `release view [TAG]` | Lists Releases or shows one; without a tag, the Latest (`--json`, `--jq`). |
+| `release create TAG [FILE...] [-T REF] [-t TITLE] [-n TEXT \| -F FILE \| -g] [-D] [-p] [-l]` | Creates a Release. With files and no `--draft` it creates a draft, uploads, then publishes. `--latest` pins it. |
+| `release edit TAG [flags]` | Changes a Release; `--draft=false` publishes it. |
+| `release upload TAG FILE... [-r]` | Streams files from disk, one request each, with a progress bar on stderr; `--replace` swaps an existing asset. |
+| `release download TAG [-P GLOB] [-O DIR] [-a zip\|tar.gz] [-r]` | Downloads matching assets (default all) or the source archive. `latest` is accepted as the tag. Verifies sha256 and never overwrites without `--replace`. |
+| `release delete TAG -y [-x]` | Deletes a Release; `--cleanup-tag` also deletes its tag. |
+
 ## `clawhammer events`
 
 | Command | What it does |

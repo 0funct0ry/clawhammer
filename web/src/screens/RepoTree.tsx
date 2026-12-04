@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { AgentContextCard } from "../components/AgentContextCard";
 import { Avatar } from "../components/Avatar";
 import { Box } from "../components/Box";
@@ -19,6 +20,8 @@ import type { RepoResponse } from "../lib/repos";
 import { useApiGet } from "../lib/useApiGet";
 import { RepoHead } from "../parts/RepoHead";
 import { Link } from "../router/Link";
+
+const ReleasesWidget = lazy(() => import("../components/repo/ReleasesWidget").then((m) => ({ default: m.ReleasesWidget })));
 
 /**
  * Directory view of a non-empty Repository (SPEC §8.1): ref button (`w`), file finder (`t`), clone
@@ -61,6 +64,7 @@ export function RepoTree({ data, rest }: { data: RepoResponse; rest: string }) {
             </div>
             <aside className="side">
               <AboutCard repo={repo} social={data.social} languages={langs.data?.languages ?? []} canEdit={!!user} />
+              {data.features?.releases !== false && <Suspense fallback={null}><ReleasesWidget owner={repo.owner} repo={repo.name} count={data.counts?.releases ?? 0} /></Suspense>}
               {doc.agents && <section><h5>Agent context</h5><AgentContextCard card={doc.agents} base={base} refName={doc.ref} /></section>}
             </aside>
           </div>

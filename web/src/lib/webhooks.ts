@@ -22,5 +22,5 @@ export const EVENT_GROUPS: { pattern: string; label: string }[] = [
   { pattern: "push", label: "Pushes" }, { pattern: "tag.*", label: "Tags created or deleted" },
   { pattern: "issue.*", label: "Issues" }, { pattern: "comment.*", label: "Comments" },
   { pattern: "pull.*", label: "Pull Requests" }, { pattern: "review.*", label: "Reviews" },
-  { pattern: "run.*", label: "Runs" }, { pattern: "job.*", label: "Jobs" }, { pattern: "repo.*", label: "Repository changes" },
+  { pattern: "release.*", label: "Releases" }, { pattern: "run.*", label: "Runs" }, { pattern: "job.*", label: "Jobs" }, { pattern: "repo.*", label: "Repository changes" },
 ];

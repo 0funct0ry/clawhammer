@@ -396,6 +396,21 @@ func (s *Service) CheckBranchOp(ctx context.Context, r *domain.Repo, actorID, na
 	return nil
 }
 
+// CheckTagOp checks a tag operation ("create" or "delete") made outside a push, for example by a Release.
+func (s *Service) CheckTagOp(ctx context.Context, r *domain.Repo, actorID, name, op string) error {
+	rules, ok, err := s.Effective(ctx, r.ID, "tag", name)
+	if err != nil {
+		return err
+	}
+	if !ok || s.bypasses(ctx, rules, actorID) {
+		return nil
+	}
+	if op == "delete" && rules.BlockDeletion {
+		return domain.Err(domain.ErrDenied, "protection.deletion", fmt.Sprintf("tag %q is protected and cannot be deleted.", name))
+	}
+	return nil
+}
+
 // IsProtected reports whether any protection rule covers the branch or tag.
 func (s *Service) IsProtected(ctx context.Context, r *domain.Repo, kind, name string) bool {
 	_, ok, err := s.Effective(ctx, r.ID, kind, name)

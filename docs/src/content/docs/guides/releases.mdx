@@ -1,0 +1,87 @@
+---
+title: "Releases"
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A **Release** is a published, named view of a tag: notes, downloadable assets, and the source code at that commit. Every Repository can also serve **source archives** for any branch, tag or commit.
+
+## Drafts and publishing
+
+A Release starts as a **draft**. A draft is visible only to people with write access (everyone else gets a 404) and it **never creates its tag**. Publishing creates a lightweight tag at the target if the tag does not exist yet; an existing tag is used as is and is never moved. Once a Release is published, its tag cannot change.
+
+Pre-release Releases are never chosen as **Latest**. Otherwise Latest is the published Release with the highest SemVer 2.0 tag; tags that are not strict SemVer only compete when no tag is, and then the most recently published wins. Pin a Release with **Set as the latest release** (`--latest`) to override the computed choice.
+
+## Assets and checksums
+
+Upload files to a draft or a published Release (limit `releases.max_asset_size`, default 2 GiB; `releases.max_assets_per_release`, default 100). Each asset stores its sha256. `checksums.txt` is generated for every Release in `sha256sum` format, unless you upload an asset of that name.
+
+```bash
+clawhammer release create v1.2.0 dist/app-linux.tgz dist/app-darwin.tgz --repo acme/app --generate-notes
+clawhammer release upload v1.2.0 dist/extra.zip --repo acme/app --replace
+clawhammer release download latest --repo acme/app --pattern '*.tgz' --output ./out
+clawhammer release download v1.2.0 --repo acme/app --archive tar.gz
+clawhammer release delete v1.2.0 --repo acme/app --yes --cleanup-tag
+```
+
+`release create` with files makes a draft, uploads, then publishes, so a published Release never appears without its assets. `release download` verifies every sha256 and never overwrites a file unless you pass `--replace`.
+
+Stable URLs: `/{owner}/{repo}/releases/download/{tag}/{name}`, `/{owner}/{repo}/releases/latest/download/{name}` and `/{owner}/{repo}/releases.atom`.
+
+## Release notes
+
+**Generate release notes** groups the Pull Requests merged since the previous tag by label, credits Agents separately with their Sponsor, lists new contributors, and lists direct commits. The result is a starting point: edit it before publishing.
+
+## Source archives
+
+`/{owner}/{repo}/archive/{ref}.zip` and `.tar.gz` are deterministic: the same tree gives byte-identical output, so checksums are stable. Archives are cached by tree and built once at a time. Release tags get an immutable `Cache-Control`. Limits: `archives.max_size` (default 1 GiB), `archives.max_concurrent` (2) and `archives.cache_retention` (30d).
+
+## Attach assets from a Pipeline
+
+A successful Run of a tag adds Artifact files to the tag's Release (a draft is created if none exists). Each entry in `release.assets` is `<artifact-glob>/<path-glob>`, split at the first slash. Files are copied out of the Artifact, so they outlive its expiry. Attaching is atomic per Run, idempotent, and reported on the Run page, where a failure can be retried.
+
+<Tabs syncKey="pipeline-format">
+  <TabItem label="YAML">
+```yaml title=".clawhammer/pipelines/release.yaml"
+version: 1
+on:
+  push:
+    tags: ["v*"]
+release:
+  draft: true
+  assets: ["dist/*.tgz", "dist/checksums-*.txt"]
+jobs:
+  build:
+    steps:
+      - run: make dist
+    artifacts:
+      - name: dist
+        paths: ["dist/**"]
+```
+  </TabItem>
+  <TabItem label="TOML">
+```toml title=".clawhammer/pipelines/release.toml"
+version = 1
+
+[on.push]
+tags = ["v*"]
+
+[release]
+draft = true
+assets = ["dist/*.tgz", "dist/checksums-*.txt"]
+
+[[jobs.build.steps]]
+run = "make dist"
+
+[[jobs.build.artifacts]]
+name = "dist"
+paths = ["dist/**"]
+```
+  </TabItem>
+</Tabs>
+
+A glob without a slash is rejected (`release.assets.invalid`); one naming an Artifact the Pipeline never declares warns (`release.assets.unknown_artifact`).
+
+## Events
+
+Publishing emits `release.published` to the event stream, Webhooks (`release.*`), the activity feed and notifications.

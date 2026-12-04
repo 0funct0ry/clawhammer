@@ -271,7 +271,7 @@ type Checkout struct {
 
 // Release attaches artifacts to a Release.
 type Release struct {
-	// Assets are globs of artifact files attached to the Release.
+	// Assets are globs "<artifact>/<path>" of files attached to the Release: the first segment matches Artifact names of the Run, the rest matches file paths inside the Artifact.
 	Assets []Expr `pipeline:"assets" json:"assets,omitempty"`
 	// Draft creates the Release as a draft.
 	Draft bool `pipeline:"draft" json:"draft,omitempty"`

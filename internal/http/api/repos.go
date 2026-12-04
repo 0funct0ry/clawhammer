@@ -141,6 +141,9 @@ func (d *Deps) getRepo(c *gin.Context) {
 			d.fail(c, err)
 			return
 		}
+		if d.Releases != nil {
+			counts.Releases = d.Releases.Counts(c.Request.Context(), actor(c), r)
+		}
 		out["counts"] = counts
 	}
 	c.JSON(http.StatusOK, out)

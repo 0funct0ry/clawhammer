@@ -235,15 +235,37 @@ func releaseChecks(r *Result) {
 	if rl == nil {
 		return
 	}
+	artNames, dynamic := map[string]bool{}, false
+	for _, jb := range r.Pipeline.Jobs {
+		for _, a := range jb.Value.Artifacts {
+			if expr.HasInterpolation(string(a.Name)) {
+				dynamic = true
+			}
+			artNames[string(a.Name)] = true
+		}
+	}
 	for i, a := range rl.Assets {
 		s := string(a)
+		p := fmt.Sprintf("/release/assets/%d", i)
 		if strings.TrimSpace(s) == "" {
-			add(r, parse.SevError, "release.assets.invalid", fmt.Sprintf("/release/assets/%d", i), false, "Empty asset glob.", "")
-		} else if !expr.HasInterpolation(s) {
+			add(r, parse.SevError, "release.assets.invalid", p, false, "Empty asset glob.", "")
+			continue
+		}
+		art, file, ok := glob.SplitAsset(s)
+		if !ok {
+			add(r, parse.SevError, "release.assets.invalid", p, false, fmt.Sprintf("Asset glob %q must look like <artifact>/<path>, for example packages/*.tar.gz.", s), "The first segment matches Artifact names of the Run, the rest matches file paths inside it.")
+			continue
+		}
+		if !expr.HasInterpolation(s) {
 			if err := glob.Valid(s); err != nil {
-				add(r, parse.SevError, "release.assets.invalid", fmt.Sprintf("/release/assets/%d", i), false, fmt.Sprintf("Invalid asset glob %q: %v.", s, err), "")
+				add(r, parse.SevError, "release.assets.invalid", p, false, fmt.Sprintf("Invalid asset glob %q: %v.", s, err), "")
+				continue
 			}
 		}
+		if !dynamic && !expr.HasInterpolation(art) && !strings.ContainsAny(art, `*?[]{}\!`) && !artNames[art] {
+			add(r, parse.SevWarning, "release.assets.unknown_artifact", p, true, fmt.Sprintf("Asset glob %q names Artifact %q, which no Job uploads.", s, art), "Declare it under a Job's `artifacts`.")
+		}
+		_ = file
 	}
 	t := r.Pipeline.On
 	hasTag := t != nil && t.Push != nil && (len(t.Push.Tags) > 0 || len(t.Push.Branches) == 0)

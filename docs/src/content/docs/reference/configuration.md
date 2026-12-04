@@ -31,6 +31,15 @@ max_upload_total_bytes = "100MiB"         # per upload request
 [http]
 max_sse = 200                             # concurrent Server-Sent Events streams (live logs and /events)
 
+[releases]
+max_asset_size         = "2GiB"           # largest single Release asset; larger uploads answer 413
+max_assets_per_release = 100
+
+[archives]
+max_size        = "1GiB"                  # largest source archive that is built; larger ones answer 413
+max_concurrent  = 2                       # archive builds at once (others wait, then answer 503 Retry-After: 5)
+cache_retention = "30d"                   # unused cached archives are deleted after this long (Release tags stay pinned)
+
 [events]
 retention         = "7d"                  # how long Events stay replayable (Last-Event-ID); older replays answer 410
 max_per_principal = 10                    # concurrent /events streams per User

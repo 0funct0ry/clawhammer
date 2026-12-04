@@ -4,6 +4,8 @@ package app
 import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/runner/agent"
+	"github.com/0funct0ry/clawhammer/internal/service/archive"
+	"github.com/0funct0ry/clawhammer/internal/service/release"
 	"github.com/0funct0ry/clawhammer/internal/service/runners"
 	"net"
 	"net/url"
@@ -91,6 +93,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	}
 	repos.Pipelines = pipelines
 	runs := runsvc.New(st)
+	var relSvc *release.Service // set below, once the Release service exists
 	blobs, err := NewBlobStore(cfg)
 	if err != nil {
 		panic(err) // endpoint syntax is validated by config.Load; this cannot happen with a loaded config
@@ -112,6 +115,14 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	runs.OnRunChanged = func(ctx context.Context, r *store.Run) {
 		if r.Status == store.RunCompleted {
 			go pulls.AutoMergeFor(context.WithoutCancel(ctx), r.SHA)
+			if r.Conclusion == store.ConclSuccess && release.IsTagRun(r) && release.DecodeRelease(r.SpecSnapshot) != nil {
+				id := r.ID
+				go func() { // informational: never changes the Run's conclusion
+					if relSvc != nil {
+						_ = relSvc.AttachWithRetry(context.Background(), id, []time.Duration{time.Second, 4 * time.Second, 16 * time.Second})
+					}
+				}()
+			}
 		}
 	}
 	trig := &runsvc.Trigger{Runs: runs, Pipelines: pipelines, Engine: eng, Access: repos.Access, ServerURL: cfg.Server.URL, MaxRefsPerPush: cfg.Pipelines.MaxRefsPerPush, Lag: time.Second}
@@ -132,7 +143,35 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		Events: evs, Bus: eb, Version: info.Version, Log: log, MaxConc: cfg.Webhooks.MaxConcurrency}
 	nt := &notify.Service{Store: st, Access: repos.Access, Bus: eb, Log: log}
 	hooks.OnDisabled = nt.WebhookDisabled
+	arch := archive.New(eng, st, blobs)
+	if n, err := config.ParseSize(cfg.Archives.MaxSize); err == nil && n > 0 {
+		arch.MaxSize = n
+	}
+	arch.MaxConcurrent = cfg.Archives.MaxConcurrent
+	if d, err := model.ParseDuration(cfg.Archives.CacheRetention); err == nil && d.D > 0 {
+		arch.Retention = d.D
+	}
+	rels := release.New(repos, protection, blobs)
+	relSvc = rels
+	rels.BaseURL = cfg.Server.URL
+	if n, err := config.ParseSize(cfg.Releases.MaxAssetSize); err == nil && n > 0 {
+		rels.MaxAssetSize = n
+	}
+	rels.MaxAssets = cfg.Releases.MaxAssetsPerRelease
+	rels.OnPublish = func(ctx context.Context, r *domain.Repo, x *store.ReleaseRow) {
+		go func() {
+			bg := context.WithoutCancel(ctx)
+			t, err := arch.Resolve(r, x.Tag)
+			if err != nil {
+				return
+			}
+			for _, f := range []string{archive.Zip, archive.TarGz} {
+				_, _ = arch.Ensure(bg, r, t, f, true)
+			}
+		}()
+	}
 	return &api.Deps{
+		Archives: arch, Releases: rels,
 		Webhooks:    hooks,
 		Notify:      nt,
 		RunnerSvc:   runnerSvc,
@@ -152,7 +191,8 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 func NewRouter(deps *api.Deps, trustedProxies []string, ui fs.FS) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
-	_ = r.SetTrustedProxies(trustedProxies) // nil: trust no proxy header
+	_ = r.SetTrustedProxies(trustedProxies)         // nil: trust no proxy header
+	r.UseRawPath, r.UnescapePathValues = true, true // %2F inside a tag stays one path segment
 	r.Use(gin.Recovery(), web.SecurityHeaders())
 	api.Register(r, deps)
 	(&gitsmart.Handler{Repos: deps.Repos, Tokens: deps.Tokens, Engine: deps.Repos.Engine, Protect: deps.Protect, Log: deps.Log, Jobs: deps.Runs,
@@ -242,6 +282,9 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 	runner.Start(ctx)
 	go sweepLogs(ctx, deps.Logs, cfg.Pipelines.LogRetention)
 	go sweepCI(ctx, deps.Backend)
+	go sweepArchives(ctx, deps.Archives)
+	go sweepReleaseUploads(ctx, deps.Releases)
+	go deps.Releases.Reconcile(ctx)
 	st.SetEventHook(deps.Bus.Kick)
 	go func() { _ = deps.Bus.Run(ctx) }()
 	go sweepEvents(ctx, st, cfg.Events.Retention)
@@ -390,6 +433,34 @@ func sweepCI(ctx context.Context, be *runsvc.Backend) {
 		case <-t.C:
 			_, _ = be.SweepArtifacts(ctx)
 			_, _ = be.SweepCaches(ctx)
+		}
+	}
+}
+
+// sweepArchives evicts unpinned source archives unused for archives.cache_retention once a day.
+func sweepArchives(ctx context.Context, a *archive.Service) {
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			_, _ = a.Sweep(ctx)
+		}
+	}
+}
+
+// sweepReleaseUploads removes asset uploads abandoned for over an hour.
+func sweepReleaseUploads(ctx context.Context, s *release.Service) {
+	t := time.NewTicker(15 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			_, _ = s.SweepUploads(ctx)
 		}
 	}
 }

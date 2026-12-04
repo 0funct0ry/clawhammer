@@ -25,8 +25,6 @@ import { OwnerPage } from "./screens/OwnerPage";
 import { TeamPage } from "./screens/TeamPage";
 import { PullDetail } from "./screens/PullDetail";
 import { PullList } from "./screens/PullList";
-import { Releases } from "./screens/Releases";
-import { NewRelease } from "./screens/NewRelease";
 import { PipelineEditor } from "./screens/PipelineEditor";
 import { UploadFiles } from "./screens/UploadFiles";
 import { Transfers } from "./screens/Transfers";
@@ -51,6 +49,9 @@ import { SignIn } from "./screens/SignIn";
 // Run screens (log viewer, graph, dialogs) load on first visit to keep the initial bundle under its budget (SPEC §19.6).
 const RunDetail = lazy(() => import("./screens/RunDetail").then((m) => ({ default: m.RunDetail })));
 const Notifications = lazy(() => import("./screens/Notifications").then((m) => ({ default: m.Notifications })));
+const Releases = lazy(() => import("./screens/Releases").then((m) => ({ default: m.Releases })));
+const NewRelease = lazy(() => import("./screens/NewRelease").then((m) => ({ default: m.NewRelease })));
+const ReleaseDetail = lazy(() => import("./screens/ReleaseDetail").then((m) => ({ default: m.ReleaseDetail })));
 const RunList = lazy(() => import("./screens/RunList").then((m) => ({ default: m.RunList })));
 const ComponentGallery = lazy(() => import("./gallery/ComponentGallery").then((m) => ({ default: m.ComponentGallery })));
 
@@ -116,8 +117,11 @@ export const routes: Route[] = [
   { pattern: "/:owner/:repo/runs/pipelines/:stem", render: (p) => <PipelinePage {...o(p)} stem={decodeURIComponent(p.stem)} /> },
   { pattern: "/:owner/:repo/runs/:n", render: (p) => <Suspense fallback={null}><RunDetail {...o(p)} n={p.n} /></Suspense> },
   { pattern: "/:owner/:repo/runs/:n/jobs/:jobId", render: (p) => <Suspense fallback={null}><RunDetail {...o(p)} n={p.n} job={p.jobId} /></Suspense> },
-  { pattern: "/:owner/:repo/releases", render: (p) => <Releases {...o(p)} /> },
-  { pattern: "/:owner/:repo/releases/new", render: (p) => <NewRelease {...o(p)} /> },
+  { pattern: "/:owner/:repo/releases", render: (p) => <Suspense fallback={null}><Releases {...o(p)} /></Suspense> },
+  { pattern: "/:owner/:repo/releases/new", render: (p) => <Suspense fallback={null}><NewRelease {...o(p)} /></Suspense> },
+  { pattern: "/:owner/:repo/releases/latest", render: (p) => <Suspense fallback={null}><ReleaseDetail {...o(p)} /></Suspense> },
+  { pattern: "/:owner/:repo/releases/tag/*", render: (p) => <Suspense fallback={null}><ReleaseDetail {...o(p)} tag={decodeURIComponent(p["*"])} /></Suspense> },
+  { pattern: "/:owner/:repo/releases/edit/*", render: (p) => <Suspense fallback={null}><NewRelease {...o(p)} tag={decodeURIComponent(p["*"])} /></Suspense> },
   { pattern: "/:owner/:repo/pipeline/edit", render: (p) => <PipelineEditor {...o(p)} /> },
   { pattern: "/:owner/:repo/fork", render: (p) => <ForkRepo {...o(p)} /> },
   { pattern: "/:owner/:repo/edit/*", render: (p) => <EditFile {...o(p)} mode="edit" rest={p["*"]} /> },

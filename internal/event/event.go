@@ -47,11 +47,12 @@ var Emitted = []string{
 	"pull.opened", "pull.updated", "pull.ready", "pull.draft", "pull.merged", "pull.closed", "pull.reopened", "pull.review_requested",
 	"review.submitted", "review.dismissed", "review_thread.resolved",
 	"run.queued", "run.started", "run.completed", "job.started", "job.completed",
+	"release.published",
 }
 
 // Reserved types arrive with later milestones.
 var Reserved = []string{
-	"release.published", "mirror.synced", "mirror.failed",
+	"mirror.synced", "mirror.failed",
 	"lease.claimed", "lease.renewed", "lease.released", "lease.expired", "lease.broken",
 	"plan.proposed", "plan.decided", "trajectory.attached", "agent.paused", "agent.resumed", "policy.denied",
 }
@@ -132,3 +133,15 @@ func Truncate(data json.RawMessage) json.RawMessage {
 
 // WithTruncated returns data with "truncated": true merged in when it was cut.
 func WithTruncated(data json.RawMessage) json.RawMessage { return Truncate(data) }
+
+// ReleaseData is the payload of release.published (M17 R10). It never carries the notes body.
+type ReleaseData struct {
+	ReleaseID  string   `json:"release_id"`
+	Tag        string   `json:"tag"`
+	Title      string   `json:"title"`
+	Prerelease bool     `json:"prerelease"`
+	TargetSHA  string   `json:"target_sha"`
+	Author     string   `json:"author"`
+	Assets     []string `json:"assets"`
+	HTMLURL    string   `json:"html_url"`
+}

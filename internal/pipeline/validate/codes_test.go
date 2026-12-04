@@ -199,16 +199,17 @@ func codesOf(r *Result) []string {
 }
 
 var setCodes = []string{"pipeline.duplicate", "pipeline.name_duplicate", "pipeline.stem_invalid", "pipeline.too_many"}
-var warnCodes = []string{"matrix.exclude_no_match", "release.no_tag_trigger", "expr.missing_space", "job.unreachable_when", "step.empty_run", "pipeline.no_triggers"}
+var warnCodes = []string{"matrix.exclude_no_match", "release.no_tag_trigger", "release.assets.unknown_artifact", "expr.missing_space", "job.unreachable_when", "step.empty_run", "pipeline.no_triggers"}
 
 func TestWarningCodes(t *testing.T) {
 	cases := map[string]string{
-		"matrix.exclude_no_match": vy("jobs:\n  a:\n    matrix:\n      go: ['1']\n      exclude: [{go: '2'}]\n    steps:\n      - run: x\n"),
-		"release.no_tag_trigger":  vy("on:\n  push:\n    branches: [main]\nrelease:\n  assets: ['a']\n" + jobY),
-		"expr.missing_space":      vy("jobs:\n  a:\n    steps:\n      - run: echo ${git.tag}\n"),
-		"job.unreachable_when":    vy("jobs:\n  a:\n    when: 'false'\n    steps:\n      - run: x\n"),
-		"step.empty_run":          vy("jobs:\n  a:\n    steps:\n      - run: ' '\n"),
-		"pipeline.no_triggers":    vy(jobY),
+		"matrix.exclude_no_match":         vy("jobs:\n  a:\n    matrix:\n      go: ['1']\n      exclude: [{go: '2'}]\n    steps:\n      - run: x\n"),
+		"release.assets.unknown_artifact": vy("on:\n  push:\n    tags: [\"v*\"]\nrelease:\n  assets: [\"nope/*.zip\"]\n" + jobY),
+		"release.no_tag_trigger":          vy("on:\n  push:\n    branches: [main]\nrelease:\n  assets: ['a']\n" + jobY),
+		"expr.missing_space":              vy("jobs:\n  a:\n    steps:\n      - run: echo ${git.tag}\n"),
+		"job.unreachable_when":            vy("jobs:\n  a:\n    when: 'false'\n    steps:\n      - run: x\n"),
+		"step.empty_run":                  vy("jobs:\n  a:\n    steps:\n      - run: ' '\n"),
+		"pipeline.no_triggers":            vy(jobY),
 	}
 	for code, src := range cases {
 		r := run1("yaml", src)
@@ -279,5 +280,26 @@ func TestCatalogueHasNoDuplicates(t *testing.T) {
 			t.Errorf("duplicate %s", c.Code)
 		}
 		seen[c.Code] = true
+	}
+}
+
+// The release.assets glob form <artifact>/<path> in YAML and TOML.
+func TestReleaseAssetGlobForms(t *testing.T) {
+	artY := "jobs:\n  pack:\n    steps:\n      - run: x\n    artifacts:\n      - name: packages\n        paths: [dist/*]\n"
+	artT := "[[jobs.pack.steps]]\nrun = \"x\"\n[[jobs.pack.artifacts]]\nname = \"packages\"\npaths = [\"dist/*\"]\n"
+	okY := vy("on:\n  push:\n    tags: [\"v*\"]\nrelease:\n  assets: [\"packages/*.tar.gz\", \"packages/**\"]\n" + artY)
+	okT := vt("[on.push]\ntags = [\"v*\"]\n[release]\nassets = [\"packages/*.tar.gz\", \"packages/**\"]\n" + artT)
+	for ext, src := range map[string]string{"yaml": okY, "toml": okT} {
+		r := run1(ext, src)
+		if len(r.Errors) != 0 || len(r.Warnings) != 0 {
+			t.Errorf("%s: valid forms must be clean: %+v %+v", ext, r.Errors, r.Warnings)
+		}
+	}
+	badY := vy("on:\n  push:\n    tags: [\"v*\"]\nrelease:\n  assets: [\"*.tar.gz\"]\n" + artY)
+	badT := vt("[on.push]\ntags = [\"v*\"]\n[release]\nassets = [\"*.tar.gz\"]\n" + artT)
+	for ext, src := range map[string]string{"yaml": badY, "toml": badT} {
+		if ok, _, _, _ := find(run1(ext, src), "release.assets.invalid"); !ok {
+			t.Errorf("%s: a glob without a slash is release.assets.invalid", ext)
+		}
 	}
 }

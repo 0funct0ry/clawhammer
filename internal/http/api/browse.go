@@ -255,38 +255,6 @@ func isText(b []byte) bool {
 	return true
 }
 
-func (d *Deps) browseArchive(c *gin.Context) {
-	v, ok := d.browseView(c)
-	if !ok {
-		return
-	}
-	rest := strings.Trim(c.Param("ref"), "/")
-	format, typ := "", ""
-	switch {
-	case strings.HasSuffix(rest, ".tar.gz"):
-		rest, format, typ = strings.TrimSuffix(rest, ".tar.gz"), "tar.gz", "application/gzip"
-	case strings.HasSuffix(rest, ".zip"):
-		rest, format, typ = strings.TrimSuffix(rest, ".zip"), "zip", "application/zip"
-	default:
-		d.fail(c, domain.Err(domain.ErrInvalid, "archive.format", "archive format must be zip or tar.gz"))
-		return
-	}
-	// Resolve first so an unknown ref answers with a JSON error before any byte is streamed.
-	if _, err := v.Resolve(rest); err != nil {
-		d.fail(c, err)
-		return
-	}
-	c.Header("Content-Type", typ)
-	c.Header("Cache-Control", "private, no-cache")
-	var name string
-	buf := c.Writer
-	name = v.Repo.Name + "-" + strings.ReplaceAll(rest, "/", "-") + "." + format
-	c.Header("Content-Disposition", `attachment; filename="`+name+`"`)
-	if _, err := v.Archive(rest, format, buf); err != nil && d.Log != nil {
-		d.Log.Error("archive failed", "repo", v.Repo.ID, "err", err)
-	}
-}
-
 func (d *Deps) repoLanguages(c *gin.Context) {
 	r, err := d.Repos.Get(c.Request.Context(), actor(c), c.Param("owner"), c.Param("name"))
 	if err != nil {

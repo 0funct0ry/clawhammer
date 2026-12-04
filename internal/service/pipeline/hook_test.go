@@ -19,10 +19,11 @@ func TestEveryRefMoverNotifiesPipelines(t *testing.T) {
 	notify := map[string]bool{"PushAccepted": true, "PipelineRefsMoved": true, "PipelineReindex": true, "moved": true}
 	// Functions that only delete refs (nothing to validate) or roll back inside the same operation.
 	allow := map[string]string{
-		"internal/service/branch/branch.go:Delete":      "deletes a branch; nothing to validate",
-		"internal/service/pull/merge.go:deleteHead":     "deletes the merged head branch",
-		"internal/service/pull/background.go:RefsMoved": "only moves refs/pull/N/head bookkeeping refs, which hold no new content",
-		"internal/service/pull/pull.go:Create":          "only creates the refs/pull/N/head bookkeeping ref",
+		"internal/service/branch/branch.go:Delete":        "deletes a branch; nothing to validate",
+		"internal/service/pull/merge.go:deleteHead":       "deletes the merged head branch",
+		"internal/service/pull/background.go:RefsMoved":   "only moves refs/pull/N/head bookkeeping refs, which hold no new content",
+		"internal/service/release/release.go:publishInTx": "moves the tag inside the publish transaction; every caller runs afterPublish (PushAccepted) after commit",
+		"internal/service/pull/pull.go:Create":            "only creates the refs/pull/N/head bookkeeping ref",
 	}
 	root := "../../.."
 	var offenders []string

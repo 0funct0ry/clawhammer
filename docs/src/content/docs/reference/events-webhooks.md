@@ -45,8 +45,9 @@ Everything that happens in clawhammer is an **Event**: appended to an outbox in 
 - `run.completed`
 - `job.started`
 - `job.completed`
+- `release.published`
 
-Reserved (documented, not emitted yet): `release.published`, `mirror.synced`, `mirror.failed`, `lease.claimed`, `lease.renewed`, `lease.released`, `lease.expired`, `lease.broken`, `plan.proposed`, `plan.decided`, `trajectory.attached`, `agent.paused`, `agent.resumed`, `policy.denied`.
+Reserved (documented, not emitted yet): `mirror.synced`, `mirror.failed`, `lease.claimed`, `lease.renewed`, `lease.released`, `lease.expired`, `lease.broken`, `plan.proposed`, `plan.decided`, `trajectory.attached`, `agent.paused`, `agent.resumed`, `policy.denied`.
 
 ## Envelope
 

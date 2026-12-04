@@ -143,3 +143,13 @@ func translate(p string) (*regexp.Regexp, error) {
 	}
 	return re, nil
 }
+
+// SplitAsset splits a release asset glob "<artifact-glob>/<path-glob>" at its first slash (M17).
+// A pattern without a slash, or with an empty half, is malformed (ok is false).
+func SplitAsset(p string) (artifact, file string, ok bool) {
+	i := strings.Index(p, "/")
+	if i <= 0 || i == len(p)-1 {
+		return "", "", false
+	}
+	return p[:i], p[i+1:], true
+}

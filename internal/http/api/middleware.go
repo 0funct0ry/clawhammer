@@ -29,6 +29,9 @@ func noStore() gin.HandlerFunc {
 func bodyLimit() gin.HandlerFunc {
 	small, big := limitBody(1<<20), limitBody(112<<20)
 	return func(c *gin.Context) {
+		if c.Request.Method == http.MethodPost && strings.Contains(c.Request.URL.Path, "/releases/") && strings.HasSuffix(c.Request.URL.Path, "/assets") {
+			return // streamed; the handler enforces releases.max_asset_size
+		}
 		if strings.Contains(c.Request.URL.Path, "/contents") && (c.Request.Method == http.MethodPut || c.Request.Method == http.MethodPost || c.Request.Method == http.MethodDelete) {
 			big(c)
 			return

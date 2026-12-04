@@ -267,9 +267,13 @@ func (s *Service) Feed(ctx context.Context, actor *store.UserRow, context_, curs
 				Number int    `json:"number"`
 				Title  string `json:"title"`
 				Ref    string `json:"ref"`
+				Tag    string `json:"tag"`
 			}
 			_ = json.Unmarshal([]byte(e.Payload), &pl)
 			it.Number, it.Title, it.Ref = pl.Number, pl.Title, pl.Ref
+			if e.Type == "release.published" {
+				it.Ref = pl.Tag
+			}
 			if it.Number > 0 && it.Title == "" {
 				if i, err := q.IssueByNumber(ctx, r.ID, it.Number); err == nil {
 					it.Title = i.Title

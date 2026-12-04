@@ -11,6 +11,7 @@ title: CLI flags
 | `--agent` | `-a` | Agent | agent policy explain |
 | `--all` | `-A` | Apply to every matching notification | notification read, notification done |
 | `--approve` | `-a` | Approve | pr review |
+| `--archive` | `-a` | Download the source archive instead of an asset: zip or tar.gz | release download |
 | `--assignee` | `-a` | Assignee | issue create, issue list, pr create +1 |
 | `--author` | `-A` | Author | issue list, pr list |
 | `--auto` | `-A` | Merge when checks pass | pr merge |
@@ -21,6 +22,7 @@ title: CLI flags
 | `--branch` | `-b` | Branch | repo clone, pr checkout, run list +1 |
 | `--branch-filter` | `-B` | Branch globs a Webhook applies to (comma-separated) | webhook create, webhook edit |
 | `--bypass` | `-B` | User or org/team allowed to bypass (repeatable) | repo protect add |
+| `--cleanup-tag` | `-x` | Also delete the Release's tag | release delete |
 | `--client` | `-C` | Agent client, e.g. claude-code | agent create |
 | `--comment` | `-C` | Review or close comment | issue close, pr review |
 | `--concurrency` | `-N` | Concurrent Jobs | runner start |
@@ -63,6 +65,7 @@ title: CLI flags
 | `--kind` | `-K` | Rule kind: branch or tag | repo protect add, repo protect remove |
 | `--label` | `-l` | Label (repeatable) | issue create, issue list, pr create +1 |
 | `--labels` | `-l` | Runner labels (repeatable) | runner register |
+| `--latest` | `-l` | Mark as Latest (pins it over the computed choice) | release create, release edit |
 | `--license` | `-L` | License | repo create |
 | `--limit` | `-L` | Maximum results | repo list, issue list, pr list +1 |
 | `--line` | `-l` | Line number to comment on | pr comment |
@@ -93,6 +96,7 @@ title: CLI flags
 | `--readme` | `-r` | Initialise with a README | repo create |
 | `--reason` | `-r` | Close or lock reason, or notification reason | issue close, issue lock, notification list |
 | `--ref` | `-r` | Git ref | pipeline dryrun, pipeline list, run trigger |
+| `--replace` | `-r` | Replace an existing file or asset | release upload, release download |
 | `--repo` | `-R` | Repository, owner/name | repo view, repo fork, repo transfer +25 |
 | `--request-changes` | `-r` | Request changes | pr review |
 | `--require-codeowner-review` | `-C` | Require a code owner approval | repo protect add |

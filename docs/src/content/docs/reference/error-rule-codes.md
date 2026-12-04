@@ -32,7 +32,10 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 
 | Code | HTTP | Message |
 | --- | --- | --- |
+| `archive.busy` | — | too many archives are being built; retry shortly |
 | `archive.format` | 422 | archive format must be zip or tar.gz |
+| `archive.not_found` | 404 | archive not cached |
+| `archive.too_large` | — | the archive exceeds the size limit |
 
 ## `artifact.*`
 
@@ -72,7 +75,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 
 | Code | HTTP | Message |
 | --- | --- | --- |
-| `blob.not_found` | 404 | object not found |
+| `blob.not_found` | 404 | the object is not available |
 
 ## `branch.*`
 
@@ -348,11 +351,33 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `registration.invite_email` | 403 | this invite is for a different email address |
 | `registration.invite_invalid` | 403 | this invite link is invalid, used or expired |
 
+## `release.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `release.asset_exists` | 409 | an asset with that name already exists |
+| `release.asset_missing` | 422 | no attachment part in the upload |
+| `release.asset_name_invalid` | 422 | invalid asset name |
+| `release.asset_not_found` | 404 | asset not found |
+| `release.asset_too_large` | — | the asset exceeds the size limit |
+| `release.latest_invalid` | 422 | make_latest must be auto, pin or never |
+| `release.not_found` | 404 | release not found |
+| `release.notes_too_long` | 422 | notes are limited to 128 KiB |
+| `release.run_not_found` | 404 | no release outcome for this run |
+| `release.stale` | 412 | the Release changed since you loaded it |
+| `release.tag_immutable` | 409 | the tag of a published Release cannot change |
+| `release.tag_invalid` | 422 | invalid tag name |
+| `release.tag_protected` | 409 | the tag is protected |
+| `release.tag_taken` | 409 | a Release for this tag already exists |
+| `release.target_invalid` | 422 | could not read the commit range |
+| `release.title_too_long` | 422 | title is limited to 255 bytes |
+| `release.too_many_uploads` | — | too many concurrent uploads |
+
 ## `repo.*`
 
 | Code | HTTP | Message |
 | --- | --- | --- |
-| `repo.admin_required` | 403 | you need admin rights on this Repository |
+| `repo.admin_required` | 403 | only an admin can delete a tag the Release did not create |
 | `repo.archived` | 409 | this Repository is archived |
 | `repo.blob_too_large` | 422 | file is too large to serve; clone the repository instead |
 | `repo.branch` | 422 | invalid default branch name |

@@ -326,7 +326,7 @@ func (s *Service) List(ctx context.Context, actor *store.UserRow, r *domain.Repo
 type Counts struct {
 	OpenIssues int `json:"open_issues"`
 	OpenPulls  int `json:"open_pulls"`
-	Releases   int `json:"releases"` // Releases arrive in M17; always 0 until then
+	Releases   int `json:"releases"` // published Releases, plus drafts for writers (set by the HTTP layer)
 }
 
 // RepoCounts returns the open Issue and Pull Request totals of a Repository

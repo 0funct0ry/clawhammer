@@ -6,5 +6,6 @@ export const EVENT_TYPES = [
   "comment.created", "comment.edited", "comment.deleted",
   "pull.opened", "pull.updated", "pull.ready", "pull.draft", "pull.merged", "pull.closed", "pull.reopened", "pull.review_requested",
   "review.submitted", "review.dismissed", "review_thread.resolved",
+  "release.published",
   "run.queued", "run.started", "run.completed", "job.started", "job.completed",
 ] as const;
