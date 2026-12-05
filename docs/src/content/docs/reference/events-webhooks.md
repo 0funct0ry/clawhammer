@@ -84,7 +84,7 @@ Every Event is delivered as:
 | `repo` | `string` |
 | `actor` | `event.Actor` |
 | `url` | `string` |
-| `data` | `jsontext.Value` |
+| `data` | `json.RawMessage` |
 
 Events never contain Secrets, tokens, Variables, private e-mail addresses or log text. Payloads are at most 64 KiB; larger ones are replaced by `{"truncated": true}`.
 

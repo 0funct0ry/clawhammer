@@ -93,7 +93,9 @@ func fieldsTable(v any) string {
 		if name == "" || name == "-" {
 			continue
 		}
-		fmt.Fprintf(&b, "| `%s` | `%s` |\n", name, f.Type.String())
+		// Go 1.27 made json.RawMessage an alias of jsontext.Value; print one name so the page is the same on every toolchain.
+		typ := strings.ReplaceAll(f.Type.String(), "jsontext.Value", "json.RawMessage")
+		fmt.Fprintf(&b, "| `%s` | `%s` |\n", name, typ)
 	}
 	return b.String()
 }

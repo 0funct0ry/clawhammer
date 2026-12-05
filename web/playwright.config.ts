@@ -9,6 +9,8 @@ declare const process: { env: Record<string, string | undefined> };
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
+  // The default 30 s is too tight for the long multi-step journeys on a shared CI runner (140 timed out there, passed locally).
+  timeout: process.env.CI ? 90_000 : 60_000,
   use: { baseURL: process.env.CWH_URL ?? "http://127.0.0.1:7420" },
   webServer: process.env.CWH_URL ? undefined : {
     command: "rm -rf .e2e-data && ../bin/clawhammer server -l 127.0.0.1:7420 -d .e2e-data",
