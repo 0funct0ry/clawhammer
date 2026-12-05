@@ -101,6 +101,7 @@ title: CLI flags
 | `--prune` | `-P` | Delete remote refs the Repository no longer has | repo mirror add |
 | `--public` | `-P` | Public visibility | repo create |
 | `--purpose` | `-P` | Lease purpose | lease claim |
+| `--read-only` | `-y` | Hide every tool that changes anything | mcp |
 | `--readme` | `-r` | Initialise with a README | repo create |
 | `--reason` | `-r` | Close or lock reason, or notification reason | issue close, issue lock, notification list |
 | `--ref` | `-r` | Git ref | pipeline dryrun, pipeline list, run trigger |
@@ -134,6 +135,7 @@ title: CLI flags
 | `--title` | `-t` | Title | issue create, pr create, release create |
 | `--to` | `-t` | Destination, or the new branch name | repo fork, repo transfer, pipeline convert +1 |
 | `--token` | `-T` | Token | auth login, repo migrate, runner register |
+| `--toolsets` | `-s` | Comma-separated tool groups to expose (identity, repos, issues, pulls, cicd, releases) | mcp |
 | `--ttl` | `-T` | Lease duration | lease claim |
 | `--types` | `-t` | Comma-separated Event types; a trailing * matches a prefix, e.g. run.* | events |
 | `--unlock` | `-u` | Unlock the conversation instead of locking it | issue lock |

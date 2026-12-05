@@ -107,7 +107,10 @@ type Deps struct {
 	Registration  string
 	SecureCookies bool
 	Agents        bool
-	Log           *slog.Logger
+	// MCP mounts the embedded MCP endpoint (nil: not served). MCPPath is advertised in /meta.
+	MCP     interface{ Register(gin.IRouter) }
+	MCPPath string
+	Log     *slog.Logger
 }
 
 // Meta is the /api/v1/meta response.
@@ -118,6 +121,13 @@ type Meta struct {
 	SetupComplete bool     `json:"setup_complete"`
 	Registration  string   `json:"registration"`
 	SSH           *SSHMeta `json:"ssh,omitempty"`
+	MCP           *MCPMeta `json:"mcp,omitempty"`
+}
+
+// MCPMeta advertises the MCP endpoint.
+type MCPMeta struct {
+	Enabled bool   `json:"enabled"`
+	Path    string `json:"path,omitempty"`
 }
 
 // Features reports which optional feature sets are enabled.
@@ -217,6 +227,7 @@ func Register(r gin.IRouter, d *Deps) {
 	rb.GET("/blob/*rest", d.browseBlob)
 	rb.GET("/blame/*rest", d.browseBlame)
 	rb.GET("/files/*rest", d.browseFiles)
+	rb.GET("/grep", d.browseGrep)
 	rb.GET("/commits", d.browseCommits)
 	rb.GET("/commits/:sha", d.browseCommit)
 	rb.GET("/commits/:sha/statuses", d.commitStatuses)
@@ -474,5 +485,13 @@ func (d *Deps) meta(c *gin.Context) {
 	c.JSON(http.StatusOK, Meta{
 		Version: d.Version, Commit: d.Commit, Features: Features{Agents: d.Agents},
 		SetupComplete: true, Registration: d.Registration, SSH: d.sshMeta(c),
+		MCP: d.mcpMeta(),
 	})
+}
+
+func (d *Deps) mcpMeta() *MCPMeta {
+	if d.MCPPath == "" {
+		return &MCPMeta{}
+	}
+	return &MCPMeta{Enabled: d.MCP != nil, Path: d.MCPPath}
 }

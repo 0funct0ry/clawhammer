@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/0funct0ry/clawhammer/internal/gitengine/grep"
 	"net/http"
 	"path"
 	"strconv"
@@ -285,4 +286,24 @@ func (d *Deps) repoActivity(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, rep)
+}
+
+// browseGrep searches file contents at a ref (scope repo:read).
+func (d *Deps) browseGrep(c *gin.Context) {
+	v, ok := d.browseView(c)
+	if !ok {
+		return
+	}
+	atoi := func(k string) int { n, _ := strconv.Atoi(c.Query(k)); return n }
+	o := grep.Options{
+		Pattern: c.Query("q"), Fixed: c.Query("fixed") == "1" || c.Query("fixed") == "true",
+		IgnoreCase: c.Query("ignore_case") == "1" || c.Query("ignore_case") == "true",
+		Include:    c.QueryArray("include"), Exclude: c.QueryArray("exclude"), Context: atoi("context"), MaxHits: atoi("max_hits"),
+	}
+	doc, err := v.Grep(c.Request.Context(), c.Query("ref"), o)
+	if err != nil {
+		d.fail(c, err)
+		return
+	}
+	respond(c, doc)
 }

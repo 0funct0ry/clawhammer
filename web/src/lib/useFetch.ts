@@ -17,5 +17,5 @@ export function useFetch<T>(url: string): FetchState<T> {
   return state;
 }
 
-export interface Meta { version: string; commit: string; features: { agents: boolean }; ssh?: { host: string; host_key_fingerprint: string; host_key_type: string } }
+export interface Meta { version: string; commit: string; features: { agents: boolean }; mcp?: { enabled: boolean; path: string }; ssh?: { host: string; host_key_fingerprint: string; host_key_type: string } }
 export const useMeta = () => useFetch<Meta>("/api/v1/meta");

@@ -31,3 +31,10 @@ it("reveals the secret once after creating", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Create token" }));
   expect(await screen.findByLabelText("Token")).toHaveValue("cwh_pat_SECRET");
 });
+
+it("offers 'Use with an agent' only when the server has MCP enabled", async () => {
+  mockFetch({ "GET /api/v1/user/tokens": { body: { tokens: [] } }, "GET /api/v1/meta": { body: { version: "x", commit: "y", features: { agents: false }, mcp: { enabled: true, path: "/mcp" } } } });
+  render(<TokensPanel />);
+  await userEvent.click(await screen.findByRole("button", { name: "Use with an agent" }));
+  expect(screen.getByRole("dialog", { name: "Use with an agent" })).toBeInTheDocument();
+});

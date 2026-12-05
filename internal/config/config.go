@@ -243,8 +243,16 @@ type Agents struct {
 
 // MCP holds MCP settings (used from M19).
 type MCP struct {
-	Enabled bool   `mapstructure:"enabled"`
-	Path    string `mapstructure:"path"`
+	Enabled            bool     `mapstructure:"enabled"`
+	Path               string   `mapstructure:"path"`
+	ReadOnly           bool     `mapstructure:"read_only"`
+	Toolsets           []string `mapstructure:"toolsets"`
+	MaxSessions        int      `mapstructure:"max_sessions"`
+	SessionIdleTimeout string   `mapstructure:"session_idle_timeout"`
+	CallTimeout        string   `mapstructure:"call_timeout"`
+	MaxOutputBytes     int      `mapstructure:"max_output_bytes"`
+	RateLimitPerMinute int      `mapstructure:"rate_limit_per_minute"`
+	AllowedOrigins     []string `mapstructure:"allowed_origins"`
 }
 
 // Metrics holds /metrics settings (used from M24).
@@ -363,6 +371,14 @@ var defaults = map[string]any{
 	"agents.trajectory_max_bytes":     "8MiB",
 	"mcp.enabled":                     true,
 	"mcp.path":                        "/mcp",
+	"mcp.read_only":                   false,
+	"mcp.toolsets":                    []string{},
+	"mcp.max_sessions":                200,
+	"mcp.session_idle_timeout":        "30m",
+	"mcp.call_timeout":                "60s",
+	"mcp.max_output_bytes":            65536,
+	"mcp.rate_limit_per_minute":       300,
+	"mcp.allowed_origins":             []string{},
 	"metrics.enabled":                 true,
 	"metrics.token":                   "",
 	"log.level":                       "info",
@@ -525,6 +541,14 @@ func (c *Config) validate() error {
 		if e != nil {
 			return e
 		}
+	}
+	for _, kv := range [][2]string{{"mcp.session_idle_timeout", c.MCP.SessionIdleTimeout}, {"mcp.call_timeout", c.MCP.CallTimeout}} {
+		if d, err := time.ParseDuration(kv[1]); err != nil || d <= 0 {
+			return fmt.Errorf("invalid %s %q (want a positive duration such as 30m)", kv[0], kv[1])
+		}
+	}
+	if !strings.HasPrefix(c.MCP.Path, "/") || c.MCP.MaxSessions < 1 || c.MCP.MaxOutputBytes < 1024 || c.MCP.RateLimitPerMinute < 1 {
+		return fmt.Errorf("invalid mcp settings: path must start with /, max_sessions >= 1, max_output_bytes >= 1024, rate_limit_per_minute >= 1")
 	}
 	if c.Storage.Kind == "s3" {
 		s := c.Storage.S3

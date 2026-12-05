@@ -16,31 +16,17 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/http/sse"
 	"github.com/0funct0ry/clawhammer/internal/logs"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
+	runsvc "github.com/0funct0ry/clawhammer/internal/service/run"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
 // jobTarget loads a Job and its Run after the read-access check; anything unreadable is a 404.
 func (d *Deps) jobTarget(c *gin.Context) (*store.Job, *store.Run, *domain.Repo, bool) {
 	ctx := c.Request.Context()
-	notFound := func() { Problem(c, http.StatusNotFound, "job.not_found", "Not found", "job not found") }
-	q := d.Store.Q()
-	j, err := q.JobByID(ctx, c.Param("id"))
+	u := actor(c)
+	j, run, r, err := runsvc.JobTarget(ctx, d.Store.Q(), func(r *domain.Repo) bool { return d.Repos.Access.Can(ctx, u, r, access.Read) }, c.Param("id"))
 	if err != nil {
-		notFound()
-		return nil, nil, nil, false
-	}
-	run, err := q.RunByID(ctx, j.RunID)
-	if err != nil {
-		notFound()
-		return nil, nil, nil, false
-	}
-	r, err := q.RepoByID(ctx, run.RepoID)
-	if err != nil || !d.Repos.Access.Can(ctx, actor(c), r, access.Read) {
-		notFound()
-		return nil, nil, nil, false
-	}
-	if f, err := q.RepoFeaturesFor(ctx, r.ID); err != nil || !f.Pipelines {
-		notFound()
+		d.fail(c, err)
 		return nil, nil, nil, false
 	}
 	if !scopeOK(c, domain.ScopeRepoRead, r.ID) {

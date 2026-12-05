@@ -9,7 +9,7 @@ import (
 )
 
 func (d *Deps) getReviews(c *gin.Context) {
-	r, ok := d.issueRepo(c)
+	r, ok := d.issueRepoRead(c)
 	n, ok2 := pullNumber(c)
 	if !ok || !ok2 {
 		return

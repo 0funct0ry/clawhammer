@@ -106,6 +106,23 @@ level  = "info"                           # debug | info | warn | error
 format = "text"                           # text | json
 ```
 
-The remaining sections of the reference (`[git]`, `[agents]`, `[mcp]`, `[metrics]`) are accepted and validated now; each takes effect in the milestone that introduces its feature.
+The remaining sections of the reference (`[git]`, `[agents]`, `[metrics]`) are accepted and validated now; each takes effect in the milestone that introduces its feature.
 
 Binding to a non-loopback address with `auth.registration = "open"`, or without an `https://` `server.url`, prints a warning at start.
+
+## `[mcp]`
+
+The embedded MCP server ([guide](/guides/mcp/)).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `mcp.enabled` | `true` | Serve MCP at `mcp.path`; when off the path answers 404 |
+| `mcp.path` | `/mcp` | Endpoint path |
+| `mcp.read_only` | `false` | Hide every tool that changes anything |
+| `mcp.toolsets` | all | Tool groups to expose: `identity`, `repos`, `issues`, `pulls`, `cicd`, `releases` |
+| `mcp.max_sessions` | `200` | Concurrent sessions (20 per principal) |
+| `mcp.session_idle_timeout` | `30m` | Idle sessions end |
+| `mcp.call_timeout` | `60s` | Per-call timeout |
+| `mcp.max_output_bytes` | `65536` | Hard cap of one tool result |
+| `mcp.rate_limit_per_minute` | `300` | Per token |
+| `mcp.allowed_origins` | `[]` | Extra browser origins allowed besides `server.url` |

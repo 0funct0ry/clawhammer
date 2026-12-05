@@ -3,6 +3,7 @@ package app
 
 import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
+	"github.com/0funct0ry/clawhammer/internal/mcp"
 	"github.com/0funct0ry/clawhammer/internal/runner/agent"
 	"github.com/0funct0ry/clawhammer/internal/service/archive"
 	"github.com/0funct0ry/clawhammer/internal/service/migration"
@@ -204,7 +205,15 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 			}
 		}()
 	}
+	tokens := token.New(st)
+	var mcpH api.Deps
+	mcpEnv := mcp.NewEnv(&mcp.Env{Cfg: cfg.MCP, Tokens: tokens, Registry: mcp.DefaultRegistry(), Repos: repos, Browse: br, Issues: issues, Pulls: pulls, Reviews: reviews, Store: st, Runs: runs, Starter: starter, Pipelines: pipelines, Logs: hub, Releases: rels, Bus: eb, Log: log, ServerURL: cfg.Server.URL, Version: info.Version, Agents: cfg.Agents.Enabled})
+	mcpH.MCPPath = cfg.MCP.Path
+	if cfg.MCP.Enabled {
+		mcpH.MCP = mcp.NewHandler(mcpEnv)
+	}
 	return &api.Deps{
+		MCP: mcpH.MCP, MCPPath: mcpH.MCPPath,
 		Archives: arch, Releases: rels, Migrations: migs, Mirrors: mirrors,
 		Webhooks:    hooks,
 		Notify:      nt,
@@ -212,7 +221,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		MaxHookBody: hookMax, Starter: starter, Scheduler: scheduler,
 		SecretBox: box, Masker: masker, Secrets: secSvc, RedirectDownloads: cfg.Storage.Kind == "s3" && cfg.Storage.S3.RedirectDownloads,
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: token.New(st), SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
+		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: tokens, SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -229,6 +238,9 @@ func NewRouter(deps *api.Deps, trustedProxies []string, ui fs.FS) *gin.Engine {
 	r.UseRawPath, r.UnescapePathValues = true, true // %2F inside a tag stays one path segment
 	r.Use(gin.Recovery(), web.SecurityHeaders())
 	api.Register(r, deps)
+	if deps.MCP != nil {
+		deps.MCP.Register(r)
+	}
 	(&gitsmart.Handler{Repos: deps.Repos, Tokens: deps.Tokens, Engine: deps.Repos.Engine, Protect: deps.Protect, Log: deps.Log, Jobs: deps.Runs,
 		Ready: func(c *gin.Context) bool { ok, _ := deps.Principal.SetupComplete(c.Request.Context()); return ok }}).Register(r)
 	web.Register(r, ui)
@@ -326,6 +338,9 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 	go deps.Releases.Reconcile(ctx)
 	st.SetEventHook(deps.Bus.Kick)
 	go func() { _ = deps.Bus.Run(ctx) }()
+	if w, ok := deps.MCP.(interface{ Watch(context.Context) }); ok && deps.MCP != nil {
+		go w.Watch(ctx)
+	}
 	go sweepEvents(ctx, st, cfg.Events.Retention)
 	deps.Webhooks.Start(ctx)
 	deps.Notify.Start(ctx)

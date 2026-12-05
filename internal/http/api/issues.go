@@ -22,6 +22,16 @@ func (d *Deps) issueRepo(c *gin.Context) (*domain.Repo, bool) {
 	return r, true
 }
 
+// issueRepoRead is issueRepo plus the repo:read scope and allow-list check a token needs
+// to read Issues and Pull Requests (M19: MCP tools mirror this exactly).
+func (d *Deps) issueRepoRead(c *gin.Context) (*domain.Repo, bool) {
+	r, ok := d.issueRepo(c)
+	if !ok || !scopeOK(c, domain.ScopeRepoRead, r.ID) {
+		return nil, false
+	}
+	return r, true
+}
+
 // issuesWrite lets a PAT with issues:write (or repo:write) change Issues of repoID.
 func issuesWrite(c *gin.Context, repoID string) bool {
 	t := viaToken(c)
@@ -44,7 +54,7 @@ func issueNumber(c *gin.Context) (int, bool) {
 func etag(t time.Time) string { return `"` + strconv.FormatInt(t.UnixNano(), 36) + `"` }
 
 func (d *Deps) listIssues(c *gin.Context) {
-	r, ok := d.issueRepo(c)
+	r, ok := d.issueRepoRead(c)
 	if !ok {
 		return
 	}
@@ -105,7 +115,7 @@ func (d *Deps) createIssue(c *gin.Context) {
 }
 
 func (d *Deps) getIssue(c *gin.Context) {
-	r, ok := d.issueRepo(c)
+	r, ok := d.issueRepoRead(c)
 	n, ok2 := issueNumber(c)
 	if !ok || !ok2 {
 		return

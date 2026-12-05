@@ -9,7 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
-	"github.com/0funct0ry/clawhammer/internal/pipeline/plan"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	runsvc "github.com/0funct0ry/clawhammer/internal/service/run"
@@ -105,10 +104,20 @@ func (d *Deps) runsRepo(c *gin.Context) (*domain.Repo, bool) {
 	return r, true
 }
 
+// runsScopeOK lets a PAT with pipelines:write or repo:write start, cancel, re-run and approve Runs of repoID.
+func runsScopeOK(c *gin.Context, repoID string) bool {
+	t := viaToken(c)
+	if t == nil || ((t.HasScope(domain.ScopePipelines) || t.HasScope(domain.ScopeRepoWrite)) && t.AllowsRepo(repoID)) {
+		return true
+	}
+	Problem(c, http.StatusForbidden, "auth.scope", "Insufficient scope", "this token needs the pipelines:write scope for this Repository")
+	return false
+}
+
 // runsWrite is runsRepo plus write permission and the archive check.
 func (d *Deps) runsWrite(c *gin.Context) (*domain.Repo, bool) {
 	r, ok := d.runsRepo(c)
-	if !ok || !scopeOK(c, domain.ScopeRepoWrite, r.ID) {
+	if !ok || !runsScopeOK(c, r.ID) {
 		return nil, false
 	}
 	if !d.Repos.Access.Can(c.Request.Context(), actor(c), r, access.Write) {
@@ -277,47 +286,8 @@ func (d *Deps) dispatchRun(c *gin.Context) {
 	if !ok {
 		return
 	}
-	ctx := c.Request.Context()
-	if req.Ref == "" {
-		req.Ref = r.DefaultBranch
-	}
-	sha, kind, err := d.Repos.Engine.Reader(r.OwnerID, r.ID).ResolveRev(req.Ref)
-	if err != nil || (kind != "branch" && kind != "tag") {
-		Problem(c, http.StatusUnprocessableEntity, "ref.not_found", "Invalid ref", "the branch or tag does not exist")
-		return
-	}
-	detail, res, err := d.Pipelines.Get(ctx, r, req.Ref, c.Param("stem"))
-	if err != nil {
-		d.fail(c, err)
-		return
-	}
-	if !res.OK || detail.Model == nil {
-		Problem(c, http.StatusUnprocessableEntity, "pipeline.invalid", "Invalid Pipeline", "the Pipeline has validation errors at this ref")
-		return
-	}
-	full := "refs/heads/" + req.Ref
-	if kind == "tag" {
-		full = "refs/tags/" + req.Ref
-	}
 	u := actor(c)
-	cfg := plan.DefaultConfig()
-	cfg.RepoOwner, cfg.RepoName = r.Owner, r.Name
-	cfg.RepoURL = d.ServerURL + "/" + r.Owner + "/" + r.Name
-	ev := plan.Event{Kind: plan.KindManual, Ref: full, After: sha, Inputs: req.Inputs, DefaultBranch: r.DefaultBranch, Actor: u.Username}
-	pl, ierrs, err := plan.Build(detail.Model, c.Param("stem"), ev, cfg, nil)
-	if err != nil {
-		d.fail(c, err)
-		return
-	}
-	if len(ierrs) > 0 {
-		Problem(c, http.StatusUnprocessableEntity, ierrs[0].Code, "Invalid input", ierrs[0].Msg)
-		return
-	}
-	if !pl.Matched {
-		Problem(c, http.StatusUnprocessableEntity, "pipeline.not_manual", "Not manual", "this Pipeline cannot be started manually")
-		return
-	}
-	run, err := d.Runs.Create(ctx, runCreate(r, detail, pl, ev, full, sha, u.ID))
+	run, err := d.Starter.Dispatch(c.Request.Context(), runsvc.DispatchRequest{Repo: r, Stem: c.Param("stem"), Ref: req.Ref, Inputs: req.Inputs, ActorID: u.ID, Actor: u.Username})
 	if err != nil {
 		d.fail(c, err)
 		return

@@ -71,6 +71,9 @@ type validateReq struct {
 
 // validatePipelines validates up to 16 files without touching any Repository.
 func (d *Deps) validatePipelines(c *gin.Context) {
+	if !scopeOK(c, domain.ScopeRepoRead, "") {
+		return
+	}
 	var req validateReq
 	if c.ShouldBindJSON(&req) != nil {
 		bad(c)

@@ -126,7 +126,7 @@ func (d *Deps) jobFailures(c *gin.Context) {
 // pullFailures is GET /repos/{o}/{r}/pulls/{n}/failures: findings with a path of the newest Run of each
 // Pipeline on the PR head sha (one request per Files page).
 func (d *Deps) pullFailures(c *gin.Context) {
-	r, ok := d.issueRepo(c)
+	r, ok := d.issueRepoRead(c)
 	n, ok2 := pullNumber(c)
 	if !ok || !ok2 {
 		return

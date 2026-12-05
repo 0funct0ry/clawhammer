@@ -25,7 +25,7 @@ func pullNumber(c *gin.Context) (int, bool) {
 func pullsWrite(c *gin.Context, repoID string) bool { return issuesWrite(c, repoID) }
 
 func (d *Deps) listPulls(c *gin.Context) {
-	r, ok := d.issueRepo(c)
+	r, ok := d.issueRepoRead(c)
 	if !ok {
 		return
 	}
@@ -114,7 +114,7 @@ func (d *Deps) pullTemplate(c *gin.Context) {
 }
 
 func (d *Deps) getPull(c *gin.Context) {
-	r, ok := d.issueRepo(c)
+	r, ok := d.issueRepoRead(c)
 	n, ok2 := pullNumber(c)
 	if !ok || !ok2 {
 		return
@@ -228,7 +228,7 @@ func (d *Deps) mergePull(c *gin.Context) {
 }
 
 func (d *Deps) pullStatus(c *gin.Context) {
-	r, ok := d.issueRepo(c)
+	r, ok := d.issueRepoRead(c)
 	n, ok2 := pullNumber(c)
 	if !ok || !ok2 {
 		return
@@ -242,7 +242,7 @@ func (d *Deps) pullStatus(c *gin.Context) {
 }
 
 func (d *Deps) pullCompare(c *gin.Context) {
-	r, ok := d.issueRepo(c)
+	r, ok := d.issueRepoRead(c)
 	n, ok2 := pullNumber(c)
 	if !ok || !ok2 {
 		return

@@ -57,7 +57,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `auth.admin_required` | 403 | site admin access is required |
 | `auth.csrf` | 403 | CSRF check failed |
 | `auth.invalid_credentials` | 403 | invalid username or password |
-| `auth.invalid_token` | 403 | invalid or expired token |
+| `auth.invalid_token` | 401 | invalid or expired token |
 | `auth.locked` | 429 | Too many attempts |
 | `auth.required` | 401 | the event stream needs a session or a token with the events:read scope |
 | `auth.scope` | 403 | this token needs the issues:write scope for this Repository |
@@ -207,6 +207,13 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | --- | --- | --- |
 | `label.exists` | 409 | a label with that name already exists |
 | `label.invalid` | 422 | a label needs a name (up to 50 characters) and a 6-digit hex color |
+
+## `mcp.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `mcp.origin` | 403 | origin not allowed |
+| `mcp.too_many_sessions` | 429 | too many MCP sessions |
 
 ## `merge.*`
 
@@ -364,6 +371,12 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `pull.strategy` | 422 | that merge strategy is not enabled for this Repository |
 | `pull.template_too_large` | — | the template can be at most 64 KB |
 
+## `rate.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `rate.limited` | 429 | too many requests |
+
 ## `reaction.*`
 
 | Code | HTTP | Message |
@@ -374,7 +387,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 
 | Code | HTTP | Message |
 | --- | --- | --- |
-| `ref.not_found` | 422 | the branch or tag does not exist |
+| `ref.not_found` | 404 | the branch or tag does not exist |
 
 ## `registration.*`
 
@@ -432,7 +445,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `repo.not_found` | 404 | no such repository |
 | `repo.not_template` | 422 | that Repository is not a template |
 | `repo.owner_denied` | 403 | you cannot create Repositories in that account |
-| `repo.path_not_found` | — | that path does not exist at this ref |
+| `repo.path_not_found` | 404 | that commit does not change that path |
 | `repo.ref_not_found` | 404 | ref not found |
 | `repo.restore_admin_only` | 403 | only site administrators can restore a deleted Repository |
 | `repo.template` | 422 | the template must be owner/name |
@@ -596,6 +609,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `token.expires` | 422 | the expiry must be in the future |
 | `token.name` | 422 | give the token a name of up to 80 characters |
 | `token.not_found` | 404 | token not found |
+| `token.scope_missing` | 403 | token lacks scope mcp |
 | `token.scopes` | 422 | choose at least one scope |
 
 ## `transfer.*`

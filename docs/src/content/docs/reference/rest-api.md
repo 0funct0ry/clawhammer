@@ -95,7 +95,7 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
-| `GET /repos/{owner}/{name}/blob/*rest` | Browse blob |  |  |
+| `GET /repos/{owner}/{name}/blob/*rest` | Browse blob | `repo:read` |  |
 
 ## branches
 
@@ -132,15 +132,15 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
-| `GET /repos/{owner}/{name}/commits` | Browse commits |  |  |
-| `GET /repos/{owner}/{name}/commits/{sha}` | Browse commit |  |  |
+| `GET /repos/{owner}/{name}/commits` | Browse commits | `repo:read` |  |
+| `GET /repos/{owner}/{name}/commits/{sha}` | Browse commit | `repo:read` |  |
 | `GET /repos/{owner}/{name}/commits/{sha}/statuses` | Commit statuses |  |  |
 
 ## compare
 
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
-| `GET /repos/{owner}/{name}/compare/*range` | Browse compare |  |  |
+| `GET /repos/{owner}/{name}/compare/*range` | Browse compare | `repo:read` |  |
 
 ## contents
 
@@ -191,6 +191,7 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
 | `GET /repos/{owner}/{name}/files/*rest` | Browse files |  |  |
+| `GET /repos/{owner}/{name}/grep` | Search file contents | `repo:read` |  |
 
 ## fork
 
@@ -214,13 +215,13 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
-| `GET /repos/{owner}/{name}/issues` | List issues |  |  |
+| `GET /repos/{owner}/{name}/issues` | List issues | `repo:read` |  |
 | `PATCH /repos/{owner}/{name}/issues` | Bulk issues |  |  |
-| `POST /repos/{owner}/{name}/issues` | Create issue |  |  |
+| `POST /repos/{owner}/{name}/issues` | Create issue | `issues:write`, `repo:write` |  |
 | `DELETE /repos/{owner}/{name}/issues/{n}` | Delete issue |  |  |
-| `GET /repos/{owner}/{name}/issues/{n}` | Get issue |  |  |
-| `PATCH /repos/{owner}/{name}/issues/{n}` | Update issue |  |  |
-| `POST /repos/{owner}/{name}/issues/{n}/comments` | Add issue comment |  |  |
+| `GET /repos/{owner}/{name}/issues/{n}` | Get issue | `repo:read` |  |
+| `PATCH /repos/{owner}/{name}/issues/{n}` | Update issue | `issues:write`, `repo:write` |  |
+| `POST /repos/{owner}/{name}/issues/{n}/comments` | Add issue comment | `issues:write`, `repo:write` |  |
 | `DELETE /repos/{owner}/{name}/issues/{n}/comments/{id}` | Delete issue comment |  |  |
 | `PATCH /repos/{owner}/{name}/issues/{n}/comments/{id}` | Edit issue comment |  |  |
 | `DELETE /repos/{owner}/{name}/issues/{n}/lock` | Lock issue |  |  |
@@ -238,7 +239,7 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
 | `GET /jobs/{id}` | Get job |  |  |
-| `GET /jobs/{id}/logs` | Job logs |  |  |
+| `GET /jobs/{id}/logs` | Job logs | `repo:read` |  |
 | `GET /jobs/{id}/logs.txt` | Job logs txt |  |  |
 | `GET /repos/{owner}/{name}/jobs/{id}/failures` | Job failures |  |  |
 
@@ -428,12 +429,12 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
-| `POST /pipelines/validate` | Validate pipelines |  |  |
-| `GET /repos/{owner}/{name}/pipelines` | List pipelines |  |  |
+| `POST /pipelines/validate` | Validate pipelines | `repo:read` |  |
+| `GET /repos/{owner}/{name}/pipelines` | List pipelines | `repo:read` |  |
 | `GET /repos/{owner}/{name}/pipelines/{stem}` | Get pipeline |  |  |
 | `POST /repos/{owner}/{name}/pipelines/{stem}/hooks` | Webhook trigger |  |  |
 | `POST /repos/{owner}/{name}/pipelines/{stem}/plan` | Plan pipeline |  |  |
-| `POST /repos/{owner}/{name}/pipelines/{stem}/runs` | Dispatch run |  |  |
+| `POST /repos/{owner}/{name}/pipelines/{stem}/runs` | Dispatch run | `pipelines:write`, `repo:write` |  |
 | `GET /repos/{owner}/{name}/pipelines/{stem}/schedules` | List schedules |  |  |
 | `POST /repos/{owner}/{name}/pipelines/{stem}/schedules/{index}/run` | Run schedule |  |  |
 
@@ -457,19 +458,19 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
-| `GET /repos/{owner}/{name}/pulls` | List pulls |  |  |
-| `POST /repos/{owner}/{name}/pulls` | Create pull |  |  |
+| `GET /repos/{owner}/{name}/pulls` | List pulls | `repo:read` |  |
+| `POST /repos/{owner}/{name}/pulls` | Create pull | `issues:write`, `repo:write` |  |
 | `GET /repos/{owner}/{name}/pulls/settings` | Pull settings |  |  |
 | `PUT /repos/{owner}/{name}/pulls/settings` | Set pull settings |  |  |
 | `GET /repos/{owner}/{name}/pulls/template` | Pull template |  |  |
-| `GET /repos/{owner}/{name}/pulls/{n}` | Get pull |  |  |
-| `PATCH /repos/{owner}/{name}/pulls/{n}` | Update pull |  |  |
+| `GET /repos/{owner}/{name}/pulls/{n}` | Get pull | `repo:read` |  |
+| `PATCH /repos/{owner}/{name}/pulls/{n}` | Update pull | `issues:write`, `repo:write` |  |
 | `DELETE /repos/{owner}/{name}/pulls/{n}/auto-merge` | Pull auto merge |  |  |
 | `PUT /repos/{owner}/{name}/pulls/{n}/auto-merge` | Pull auto merge |  |  |
 | `GET /repos/{owner}/{name}/pulls/{n}/checks` | Pull checks |  |  |
-| `GET /repos/{owner}/{name}/pulls/{n}/compare` | Pull compare |  |  |
+| `GET /repos/{owner}/{name}/pulls/{n}/compare` | Pull compare | `repo:read` |  |
 | `GET /repos/{owner}/{name}/pulls/{n}/failures` | Pull failures |  |  |
-| `POST /repos/{owner}/{name}/pulls/{n}/merge` | Merge pull |  |  |
+| `POST /repos/{owner}/{name}/pulls/{n}/merge` | Merge pull | `issues:write`, `repo:write` |  |
 | `POST /repos/{owner}/{name}/pulls/{n}/review-comments` | Add review comment |  |  |
 | `DELETE /repos/{owner}/{name}/pulls/{n}/review-comments/{id}` | Delete review comment |  |  |
 | `PATCH /repos/{owner}/{name}/pulls/{n}/review-comments/{id}` | Edit review comment |  |  |
@@ -477,7 +478,7 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | `POST /repos/{owner}/{name}/pulls/{n}/reviewers` | Request reviewers |  |  |
 | `DELETE /repos/{owner}/{name}/pulls/{n}/reviewers/{slug}` | Remove reviewer |  |  |
 | `GET /repos/{owner}/{name}/pulls/{n}/reviews` | Get reviews |  |  |
-| `POST /repos/{owner}/{name}/pulls/{n}/reviews` | Submit review |  |  |
+| `POST /repos/{owner}/{name}/pulls/{n}/reviews` | Submit review | `issues:write`, `repo:write` |  |
 | `POST /repos/{owner}/{name}/pulls/{n}/reviews/{id}/dismiss` | Dismiss review |  |  |
 | `GET /repos/{owner}/{name}/pulls/{n}/status` | Pull status |  |  |
 | `POST /repos/{owner}/{name}/pulls/{n}/suggestions/apply` | Apply suggestions |  |  |
@@ -495,13 +496,13 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
-| `GET /repos/{owner}/{name}/releases` | List releases |  |  |
+| `GET /repos/{owner}/{name}/releases` | List releases | `repo:read` |  |
 | `POST /repos/{owner}/{name}/releases` | Create release |  |  |
 | `POST /repos/{owner}/{name}/releases/generate-notes` | Generate release notes |  |  |
 | `GET /repos/{owner}/{name}/releases/latest` | Get latest release |  |  |
 | `GET /repos/{owner}/{name}/releases/tags/*rest` | Get release by tag |  |  |
 | `DELETE /repos/{owner}/{name}/releases/{tag}` | Delete release |  |  |
-| `GET /repos/{owner}/{name}/releases/{tag}` | Get release |  |  |
+| `GET /repos/{owner}/{name}/releases/{tag}` | Get release | `repo:read` |  |
 | `PATCH /repos/{owner}/{name}/releases/{tag}` | Edit release |  |  |
 | `GET /repos/{owner}/{name}/releases/{tag}/assets` | List release assets |  |  |
 | `POST /repos/{owner}/{name}/releases/{tag}/assets` | Upload release asset |  |  |
@@ -527,10 +528,10 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
-| `GET /repos` | List repos |  |  |
+| `GET /repos` | List repos | `repo:read` |  |
 | `POST /repos` | Create repo |  |  |
 | `DELETE /repos/{owner}/{name}` | Delete repo |  |  |
-| `GET /repos/{owner}/{name}` | Get repo |  |  |
+| `GET /repos/{owner}/{name}` | Get repo | `repo:read` |  |
 | `PATCH /repos/{owner}/{name}` | Update repo |  |  |
 
 ## runners
@@ -549,12 +550,12 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
-| `GET /repos/{owner}/{name}/runs` | List runs |  |  |
-| `GET /repos/{owner}/{name}/runs/{n}` | Get run |  |  |
+| `GET /repos/{owner}/{name}/runs` | List runs | `repo:read` |  |
+| `GET /repos/{owner}/{name}/runs/{n}` | Get run | `repo:read` |  |
 | `POST /repos/{owner}/{name}/runs/{n}/approve` | Approve run |  |  |
 | `GET /repos/{owner}/{name}/runs/{n}/artifacts` | List artifacts |  |  |
-| `POST /repos/{owner}/{name}/runs/{n}/cancel` | Cancel run |  |  |
-| `GET /repos/{owner}/{name}/runs/{n}/failures` | Run failures |  |  |
+| `POST /repos/{owner}/{name}/runs/{n}/cancel` | Cancel run | `pipelines:write`, `repo:write` |  |
+| `GET /repos/{owner}/{name}/runs/{n}/failures` | Run failures | `repo:read` |  |
 | `POST /repos/{owner}/{name}/runs/{n}/rerun` | Rerun run |  |  |
 | `GET /runs` | List all runs |  |  |
 
@@ -622,7 +623,7 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
-| `GET /repos/{owner}/{name}/tree/*rest` | Browse tree |  |  |
+| `GET /repos/{owner}/{name}/tree/*rest` | Browse tree | `repo:read` |  |
 
 ## user
 

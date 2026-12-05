@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"os"
 	"strings"
 
 	gclient "github.com/0funct0ry/clawhammer/internal/gitengine/client"
+	"github.com/0funct0ry/clawhammer/internal/mcp/bridge"
 	"github.com/0funct0ry/clawhammer/internal/output"
 )
 
@@ -56,6 +58,9 @@ func Connect(hostFlag string, requireToken bool) (*Session, error) {
 	base, entry, err := h.Resolve(hostFlag)
 	if err != nil {
 		return nil, err
+	}
+	if env := strings.TrimSpace(os.Getenv("CLAWHAMMER_TOKEN")); env != "" {
+		entry.Token = env // overrides the stored token for this process; never written back
 	}
 	if requireToken && entry.Token == "" {
 		return nil, fmt.Errorf("not logged in to %s: run `clawhammer auth login --host %s`", base, base)
@@ -266,4 +271,14 @@ func RepoClone(ctx context.Context, hostFlag, slug, dir, branch string, depth in
 	}
 	fmt.Fprintf(w, "Cloning into '%s'...\n", dir)
 	return gclient.Clone(ctx, opts)
+}
+
+// RunMCPBridge connects to the saved host and relays MCP between stdio and the server.
+func RunMCPBridge(ctx context.Context, hostFlag string, toolsets []string, readOnly bool, in io.Reader, out, errOut io.Writer) error {
+	s, err := Connect(hostFlag, true)
+	if err != nil {
+		return err
+	}
+	return bridge.Run(ctx, bridge.Config{Base: s.Base, Token: s.Entry.Token, Toolsets: toolsets, ReadOnly: readOnly,
+		AllowInsecure: s.Entry.AllowHTTP, In: in, Out: out, Err: errOut})
 }

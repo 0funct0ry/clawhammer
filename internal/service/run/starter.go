@@ -80,3 +80,53 @@ func (s *Starter) Start(ctx context.Context, rq StartRequest) (*store.Run, error
 	}
 	return run, nil
 }
+
+// DispatchRequest is a manual start of a Pipeline (REST dispatch and the MCP run_trigger tool).
+type DispatchRequest struct {
+	Repo   *domain.Repo
+	Stem   string
+	Ref    string // branch or tag; the default branch when empty
+	Inputs map[string]string
+	// ActorID and Actor identify the User who started it.
+	ActorID, Actor string
+}
+
+// Dispatch plans and creates a manual Run (M13 §4.3). Errors are domain errors with rules
+// ref.not_found, pipeline.invalid, the Pipeline's input error code, or pipeline.not_manual (all invalid).
+func (s *Starter) Dispatch(ctx context.Context, rq DispatchRequest) (*store.Run, error) {
+	r := rq.Repo
+	if rq.Ref == "" {
+		rq.Ref = r.DefaultBranch
+	}
+	sha, kind, err := s.Engine.Reader(r.OwnerID, r.ID).ResolveRev(rq.Ref)
+	if err != nil || (kind != "branch" && kind != "tag") {
+		return nil, domain.Err(domain.ErrInvalid, "ref.not_found", "the branch or tag does not exist")
+	}
+	detail, res, err := s.Pipelines.Get(ctx, r, rq.Ref, rq.Stem)
+	if err != nil {
+		return nil, err
+	}
+	if !res.OK || detail.Model == nil {
+		return nil, domain.Err(domain.ErrInvalid, "pipeline.invalid", "the Pipeline has validation errors at this ref")
+	}
+	full := "refs/heads/" + rq.Ref
+	if kind == "tag" {
+		full = "refs/tags/" + rq.Ref
+	}
+	cfg := plan.DefaultConfig()
+	cfg.RepoOwner, cfg.RepoName = r.Owner, r.Name
+	cfg.RepoURL = strings.TrimRight(s.ServerURL, "/") + "/" + r.Owner + "/" + r.Name
+	ev := plan.Event{Kind: plan.KindManual, Ref: full, After: sha, Inputs: rq.Inputs, DefaultBranch: r.DefaultBranch, Actor: rq.Actor}
+	pl, ierrs, err := plan.Build(detail.Model, rq.Stem, ev, cfg, nil)
+	if err != nil {
+		return nil, err
+	}
+	if len(ierrs) > 0 {
+		return nil, domain.Err(domain.ErrInvalid, ierrs[0].Code, ierrs[0].Msg)
+	}
+	if !pl.Matched {
+		return nil, domain.Err(domain.ErrInvalid, "pipeline.not_manual", "this Pipeline cannot be started manually")
+	}
+	return s.Runs.Create(ctx, CreateParams{Repo: r, Pipeline: detail.Model, Plan: pl, Path: detail.Path, Format: detail.Format, BlobSHA: detail.BlobSHA, Source: detail.Source,
+		Event: ev, Trigger: "manual", Ref: full, SHA: sha, Title: "Manual run", ActorID: rq.ActorID, Inputs: pl.Inputs})
+}

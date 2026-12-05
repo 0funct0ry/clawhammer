@@ -28,6 +28,7 @@ func Generate(root string) (map[string]string, error) {
 		"rest-api.md":         restAPI(),
 		"events-webhooks.md":  eventsWebhooks(),
 		"error-rule-codes.md": errorCodes(rules),
+		"mcp-tools.md":        mcpTools(),
 	}, nil
 }
 

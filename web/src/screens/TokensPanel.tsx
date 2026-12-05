@@ -8,6 +8,8 @@ import type { Token } from "../lib/repos";
 import { NewTokenDialog } from "./NewTokenDialog";
 import { RevokeTokenDialog } from "./RevokeTokenDialog";
 import { TokenSecretDialog } from "./TokenSecretDialog";
+import { UseWithAgentDialog } from "./UseWithAgentDialog";
+import { useMeta } from "../lib/useFetch";
 
 const when = (s: string | null) => (s ? new Date(s).toLocaleDateString() : "never");
 
@@ -18,6 +20,8 @@ export function TokensPanel() {
   const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<Token | null>(null);
+  const [agent, setAgent] = useState(false);
+  const meta = useMeta().data;
   const load = useCallback(() => api<{ tokens: Token[] }>("GET", "/user/tokens").then((r) => setTokens(r.tokens), (e) => setErr(errorText(e))), []);
   useEffect(() => { void load(); }, [load]);
   const revoke = async (t: Token) => {
@@ -27,7 +31,10 @@ export function TokensPanel() {
     <div>
       <div className="row" style={{ padding: "10px 14px", justifyContent: "space-between" }}>
         <span className="hint">Use a token as the password for Git over HTTP or as a Bearer token for the API and CLI.</span>
-        <Button variant="pri" onClick={() => setCreating(true)}>New token</Button>
+        <span className="row" style={{ gap: 6 }}>
+          {meta?.mcp?.enabled && <Button onClick={() => setAgent(true)}>Use with an agent</Button>}
+          <Button variant="pri" onClick={() => setCreating(true)}>New token</Button>
+        </span>
       </div>
       {err && <p role="alert" style={{ color: "var(--destructive)", padding: "0 14px" }}>{err}</p>}
       {tokens && tokens.length === 0 && <EmptyState title="No tokens yet" hint="Create a token to push over HTTP or call the API." />}
@@ -41,6 +48,7 @@ export function TokensPanel() {
         </table>
       )}
       <NewTokenDialog open={creating} onClose={() => setCreating(false)} onCreated={(_, s) => { setCreating(false); setSecret(s); void load(); }} />
+      <UseWithAgentDialog open={agent} onClose={() => setAgent(false)} serverUrl={window.location.origin} path={meta?.mcp?.path} onCreated={() => void load()} />
       <TokenSecretDialog secret={secret} onClose={() => setSecret(null)} />
       <RevokeTokenDialog token={revoking} onClose={() => setRevoking(null)} onConfirm={revoke} />
     </div>

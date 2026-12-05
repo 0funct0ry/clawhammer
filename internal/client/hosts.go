@@ -16,8 +16,10 @@ import (
 
 // HostEntry is one server's saved credentials.
 type HostEntry struct {
-	Token       string `toml:"token"`
-	User        string `toml:"user,omitempty"`
+	Token string `toml:"token"`
+	User  string `toml:"user,omitempty"`
+	// AllowHTTP lets `clawhammer mcp` send the token over plain http to a non-loopback host.
+	AllowHTTP   bool   `toml:"allow_http,omitempty"`
 	GitProtocol string `toml:"git_protocol,omitempty"` // "https" (default) or "ssh"
 	// SSHKey is the private key used for SSH clones; when empty ~/.ssh/id_ed25519, id_ecdsa
 	// and id_rsa are tried in that order.

@@ -138,6 +138,7 @@ var ops = []Op{
 	{Method: "GET", Path: "/repos/{owner}/{name}/features", Summary: "Get features", Tag: "features"},
 	{Method: "PUT", Path: "/repos/{owner}/{name}/features", Summary: "Put features", Tag: "features"},
 	{Method: "GET", Path: "/repos/{owner}/{name}/files/*rest", Summary: "Browse files", Tag: "files"},
+	{Method: "GET", Path: "/repos/{owner}/{name}/grep", Summary: "Search file contents", Tag: "files"},
 	{Method: "POST", Path: "/repos/{owner}/{name}/fork", Summary: "Fork repo", Tag: "fork"},
 	{Method: "GET", Path: "/repos/{owner}/{name}/forks", Summary: "List forks", Tag: "forks"},
 	{Method: "GET", Path: "/repos/{owner}/{name}/issue-templates", Summary: "Issue templates", Tag: "issue-templates"},
