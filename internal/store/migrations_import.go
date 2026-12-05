@@ -63,7 +63,7 @@ func (q *Q) InsertMigration(ctx context.Context, m *MigrationRow) error {
 		m.Status = MigQueued
 	}
 	_, err := q.exec(ctx, `INSERT INTO migrations (`+migCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)`,
-		m.ID, m.RequestedBy, m.OwnerKind, m.OwnerID, m.RepoID, m.Provider, m.SourceURL, m.APIBaseURL, m.SourceOwner, m.SourceName, m.Items, m.AsMirror, m.SyncMetadata, m.MirrorInterval, m.Visibility, m.Status, m.Phase, m.Progress, m.Warnings, m.WarningCount, m.Error, m.CredentialSecretID, m.TokenLogin, m.Username, q.ts(m.CreatedAt))
+		m.ID, m.RequestedBy, m.OwnerKind, m.OwnerID, m.RepoID, m.Provider, m.SourceURL, m.APIBaseURL, m.SourceOwner, m.SourceName, m.Items, Bool(m.AsMirror), Bool(m.SyncMetadata), m.MirrorInterval, m.Visibility, m.Status, m.Phase, m.Progress, m.Warnings, m.WarningCount, m.Error, m.CredentialSecretID, m.TokenLogin, m.Username, q.ts(m.CreatedAt))
 	return err
 }
 

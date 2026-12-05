@@ -77,7 +77,11 @@ func (q *Q) HidePipelinesExcept(ctx context.Context, repoID string, keep []strin
 
 // ListPipelines lists the visible Pipelines of a Repository ordered by path.
 func (q *Q) ListPipelines(ctx context.Context, repoID string) ([]*PipelineRow, error) {
-	rs, err := q.rows(ctx, `SELECT `+pipelineCols+` FROM pipelines WHERE repo_id = ? AND deleted_at IS NULL ORDER BY path`, repoID)
+	order := "path"
+	if q.s.Dialect == Postgres {
+		order = `path COLLATE "C"` // byte order, as SQLite does
+	}
+	rs, err := q.rows(ctx, `SELECT `+pipelineCols+` FROM pipelines WHERE repo_id = ? AND deleted_at IS NULL ORDER BY `+order, repoID)
 	if err != nil {
 		return nil, err
 	}

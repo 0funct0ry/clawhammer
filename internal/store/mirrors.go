@@ -90,7 +90,7 @@ func (q *Q) InsertMirror(ctx context.Context, m *MirrorRow) error {
 		return domain.Err(domain.ErrConflict, "mirror.exists", "the Repository already has a pull Mirror")
 	}
 	_, err := q.exec(ctx, `INSERT INTO mirrors (`+mirCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		m.ID, m.RepoID, m.Direction, m.Provider, m.RemoteURL, m.Username, m.APIBaseURL, m.SourceOwner, m.SourceName, m.CredentialSecretID, m.PublicKey, m.SSHHostKey, m.Enabled, m.Status, m.Interval, q.tsp(m.NextSyncAt), q.tsp(m.LastSyncAt), q.tsp(m.LastStartedAt), m.LastDurationMS, m.ConsecutiveFailures, m.LastError, m.LastResult, m.MetadataCursor, m.CreatedBy, m.SyncOnPush, m.Prune, m.TriggerPipelines, m.SyncMetadata, m.Dirty, q.ts(m.CreatedAt), q.ts(m.UpdatedAt))
+		m.ID, m.RepoID, m.Direction, m.Provider, m.RemoteURL, m.Username, m.APIBaseURL, m.SourceOwner, m.SourceName, m.CredentialSecretID, m.PublicKey, m.SSHHostKey, Bool(m.Enabled), m.Status, m.Interval, q.tsp(m.NextSyncAt), q.tsp(m.LastSyncAt), q.tsp(m.LastStartedAt), m.LastDurationMS, m.ConsecutiveFailures, m.LastError, m.LastResult, m.MetadataCursor, m.CreatedBy, Bool(m.SyncOnPush), Bool(m.Prune), Bool(m.TriggerPipelines), Bool(m.SyncMetadata), Bool(m.Dirty), q.ts(m.CreatedAt), q.ts(m.UpdatedAt))
 	return err
 }
 
@@ -200,7 +200,7 @@ func (q *Q) DueDirtyAtBoot(ctx context.Context, at time.Time) error {
 // UpdateMirrorConfig writes the editable fields.
 func (q *Q) UpdateMirrorConfig(ctx context.Context, m *MirrorRow, now time.Time) error {
 	_, err := q.exec(ctx, `UPDATE mirrors SET remote_url=?, username=?, enabled=?, mirror_interval=?, next_sync_at=?, sync_on_push=?, prune=?, trigger_pipelines=?, sync_metadata=?, credential_secret_id=?, public_key=?, ssh_host_key=?, metadata_cursor=?, updated_at=? WHERE id=?`,
-		m.RemoteURL, m.Username, m.Enabled, m.Interval, q.tsp(m.NextSyncAt), m.SyncOnPush, m.Prune, m.TriggerPipelines, m.SyncMetadata, m.CredentialSecretID, m.PublicKey, m.SSHHostKey, m.MetadataCursor, q.ts(now), m.ID)
+		m.RemoteURL, m.Username, Bool(m.Enabled), m.Interval, q.tsp(m.NextSyncAt), Bool(m.SyncOnPush), Bool(m.Prune), Bool(m.TriggerPipelines), Bool(m.SyncMetadata), m.CredentialSecretID, m.PublicKey, m.SSHHostKey, m.MetadataCursor, q.ts(now), m.ID)
 	return err
 }
 
