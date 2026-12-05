@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"os"
+
 	"github.com/spf13/cobra"
 
 	"github.com/0funct0ry/clawhammer/internal/app"
@@ -33,7 +35,9 @@ The startup log reports the config file and data directory actually in use.`,
 		if verbose {
 			cfg.Log.Level = "debug"
 		}
-		return app.RunServer(cfg, app.BuildInfo{Version: Version, Commit: Commit}, web.Dist())
+		info := app.BuildInfo{Version: Version, Commit: Commit, BuildTime: BuildTime}
+		app.PrintBanner(os.Stderr, cfg, info, app.ColorEnabled(os.Stderr))
+		return app.RunServer(cfg, info, web.Dist())
 	},
 }
 
@@ -45,6 +49,8 @@ func init() {
 	flagreg.String(f, "data-dir", config.DataDirHelp())
 	flagreg.String(f, "database", "Database URL (default: sqlite://<data-dir>/clawhammer.db)")
 	flagreg.String(f, "ssh-listen", "SSH listen address")
+	flagreg.String(f, "banner-style", "Startup banner style: compact (default), full or off")
+	flagreg.Bool(f, "no-banner", "Do not print the startup banner")
 	flagreg.Bool(f, "no-migrate", "Do not run migrations on start")
 	flagreg.String(f, "log-level", "Log level: debug, info, warn, error")
 	flagreg.String(f, "log-format", "Log format: text or json")

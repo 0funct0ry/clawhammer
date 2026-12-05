@@ -91,9 +91,9 @@ func logStartupConfig(log *slog.Logger, cfg *config.Config) {
 	if file == "" {
 		file = "none (defaults, environment and flags only)"
 	}
-	log.Info("configuration", "config_file", file)
-	log.Info("data directory", "path", cfg.Server.DataDir)
-	log.Info("database", "url", RedactURL(cfg.Database.URL))
+	log.Info("configuration", "config_file", ShortenHome(file))
+	log.Info("data directory", "path", ShortenHome(cfg.Server.DataDir))
+	log.Info("database", "url", ShortenHome(RedactURL(cfg.Database.URL)))
 }
 
 // sensitiveQuery lists URL query keys whose values are secrets or point at
@@ -126,4 +126,36 @@ func RedactURL(raw string) string {
 		u.RawQuery = q.Encode()
 	}
 	return u.String()
+}
+
+// ShortenHome replaces the current user's home directory with "~" so that
+// banners and logs do not reveal the account name. It replaces only at a
+// path boundary and does nothing when the home directory is unknown or "/".
+func ShortenHome(s string) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return s
+	}
+	home = strings.TrimRight(home, "/")
+	if home == "" {
+		return s
+	}
+	var b strings.Builder
+	for {
+		i := strings.Index(s, home)
+		if i < 0 {
+			break
+		}
+		end := i + len(home)
+		if (i > 0 && !strings.ContainsRune(":/= \t", rune(s[i-1]))) || (end < len(s) && s[end] != '/') {
+			b.WriteString(s[:end])
+			s = s[end:]
+			continue
+		}
+		b.WriteString(s[:i])
+		b.WriteString("~")
+		s = s[end:]
+	}
+	b.WriteString(s)
+	return b.String()
 }

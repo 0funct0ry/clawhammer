@@ -198,3 +198,29 @@ func TestS3StorageValidationAndEnv(t *testing.T) {
 		t.Fatalf("%+v", c.Storage.S3)
 	}
 }
+
+func TestBannerConfig(t *testing.T) {
+	c, err := Load("", nil)
+	if err != nil || c.Server.Banner != "compact" {
+		t.Fatalf("default: %v %q", err, c.Server.Banner)
+	}
+	t.Setenv("CLAWHAMMER_SERVER__BANNER", "full")
+	if c, _ = Load("", nil); c.Server.Banner != "full" {
+		t.Fatalf("env: %q", c.Server.Banner)
+	}
+	fs := pflag.NewFlagSet("x", pflag.ContinueOnError)
+	fs.String("banner-style", "", "")
+	fs.Bool("no-banner", false, "")
+	_ = fs.Parse([]string{"--banner-style", "compact"})
+	if c, _ = Load("", fs); c.Server.Banner != "compact" {
+		t.Fatalf("style flag: %q", c.Server.Banner)
+	}
+	_ = fs.Parse([]string{"--no-banner"})
+	if c, _ = Load("", fs); c.Server.Banner != "off" {
+		t.Fatalf("no-banner must win: %q", c.Server.Banner)
+	}
+	t.Setenv("CLAWHAMMER_SERVER__BANNER", "loud")
+	if _, err = Load("", nil); err == nil {
+		t.Fatal("invalid banner value accepted")
+	}
+}

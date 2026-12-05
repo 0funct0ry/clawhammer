@@ -15,6 +15,7 @@ title: CLI flags
 | `--assignee` | `-a` | Assignee | issue create, issue list, pr create +1 |
 | `--author` | `-A` | Author | issue list, pr list |
 | `--auto` | `-A` | Merge when checks pass | pr merge |
+| `--banner-style` | `-b` | Startup banner style: compact, full or off | server |
 | `--base` | `-B` | Base branch | pr create, pr list |
 | `--block-deletion` | `-D` | Block deleting the ref | repo protect add |
 | `--block-force-push` | `-f` | Block non-fast-forward pushes | repo protect add |
@@ -83,6 +84,7 @@ title: CLI flags
 | `--mode` | `-G` | Watch mode: participating, all, ignore or custom | repo watch |
 | `--model` | `-m` | Agent model | agent create |
 | `--name` | `-n` | Name | repo fork, run artifacts download, runner register |
+| `--no-banner` | `-B` | Do not print the startup banner | server |
 | `--no-descriptions` | `-N` | Omit completion descriptions | completion |
 | `--no-migrate` | `-M` | Do not run migrations on start | server |
 | `--notes` | `-n` | Release notes | release create |

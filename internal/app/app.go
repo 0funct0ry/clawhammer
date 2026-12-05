@@ -69,7 +69,7 @@ import (
 )
 
 // BuildInfo identifies the running binary.
-type BuildInfo struct{ Version, Commit string }
+type BuildInfo struct{ Version, Commit, BuildTime string }
 
 // NewDeps builds the handler dependencies on an open store.
 func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logger) *api.Deps {

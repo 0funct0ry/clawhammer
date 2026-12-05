@@ -56,6 +56,8 @@ type Server struct {
 	TrustedProxies []string `mapstructure:"trusted_proxies"`
 	TLSCert        string   `mapstructure:"tls_cert"`
 	TLSKey         string   `mapstructure:"tls_key"`
+	// Banner selects the startup banner: compact (default), full or off.
+	Banner string `mapstructure:"banner"`
 }
 
 // HTTP holds HTTP behaviour limits.
@@ -280,6 +282,8 @@ var flagKeys = map[string]string{
 	"log-level":  "log.level",
 	"log-format": "log.format",
 	"verbose":    "log.verbose",
+
+	"banner-style": "server.banner",
 }
 
 // defaults is the full reference key set with its default values.
@@ -291,6 +295,7 @@ var defaults = map[string]any{
 	"server.trusted_proxies":              []string{},
 	"server.tls_cert":                     "",
 	"server.tls_key":                      "",
+	"server.banner":                       "compact",
 	"ssh.enabled":                         true,
 	"ssh.listen":                          "127.0.0.1:2222",
 	"ssh.host_key":                        "",
@@ -503,6 +508,9 @@ func Load(file string, flags *pflag.FlagSet) (*Config, error) {
 		if f := flags.Lookup("no-migrate"); f != nil {
 			c.NoMigrate = f.Value.String() == "true"
 		}
+		if f := flags.Lookup("no-banner"); f != nil && f.Value.String() == "true" {
+			c.Server.Banner = "off" // the flag wins over env and file
+		}
 	}
 	if c.Log.Verbose {
 		c.Log.Level = "debug"
@@ -536,6 +544,7 @@ func (c *Config) validate() error {
 	for _, e := range []error{
 		oneOf("log.level", c.Log.Level, "debug", "info", "warn", "error"),
 		oneOf("log.format", c.Log.Format, "text", "json"),
+		oneOf("server.banner", c.Server.Banner, "compact", "full", "off"),
 		oneOf("auth.registration", c.Auth.Registration, "open", "invite", "closed"),
 		oneOf("storage.kind", c.Storage.Kind, "fs", "s3"),
 		oneOf("runner.embedded.executor", c.Runner.Embedded.Executor, "docker", "shell"),

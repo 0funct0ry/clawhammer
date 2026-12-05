@@ -71,7 +71,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `auth.locked` | 429 | Too many attempts |
 | `auth.required` | 401 | the event stream needs a session or a token with the events:read scope |
 | `auth.scope` | 403 | this token needs the issues:write scope for this Repository |
-| `auth.session_required` | 403 | sign in with a browser session to do this |
+| `auth.session_required` | 403 | an Agent cannot manage Agents or tokens |
 | `auth.unknown_key` | 403 | unknown SSH key |
 
 ## `avatar.*`

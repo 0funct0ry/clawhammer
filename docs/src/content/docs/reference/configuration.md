@@ -10,6 +10,7 @@ url        = "http://localhost:7420"      # public base URL used in links
 listen     = "127.0.0.1:7420"
 data_dir   = "~/.local/share/clawhammer"  # or $XDG_DATA_HOME/clawhammer when XDG_DATA_HOME is set
 trusted_proxies = []                      # proxies whose X-Forwarded-For is trusted
+banner     = "compact"                    # startup banner on stderr: compact | full | off (--banner-style, --no-banner; skipped when log.format = json)
 
 [database]
 url        = ""                           # default sqlite://<data>/clawhammer.db, or postgres://user:pass@host/db
