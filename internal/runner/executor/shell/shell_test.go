@@ -208,7 +208,7 @@ func TestCancelKillsTheWholeProcessGroup(t *testing.T) {
 		time.Sleep(25 * time.Millisecond)
 	}
 	if alive(pid) {
-		syscall.Kill(pid, syscall.SIGKILL)
+		_ = syscall.Kill(pid, syscall.SIGKILL)
 		t.Fatal("the background child must die with the process group")
 	}
 }

@@ -18,12 +18,13 @@ test("create a Repository and a token, then see the empty-Repository setup", asy
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("e2e")).toBeVisible();
 
-  await page.goto("/boss");
-  await page.getByRole("button", { name: /New Repository/ }).first().click();
-  await page.getByLabel("Name").fill("atlas-api");
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByRole("menuitem", { name: /New Repository/ }).click();
+  await page.getByLabel("Name").fill("quickstart");
   await page.getByLabel("Description").fill("The API");
+  await page.getByRole("checkbox", { name: "Add a README file" }).uncheck(); // the empty-Repository setup needs an empty Repository
   await page.getByRole("button", { name: "Create Repository" }).click();
-  await expect(page).toHaveURL(/\/boss\/atlas-api$/);
+  await expect(page).toHaveURL(/\/boss\/quickstart$/);
   await expect(page.getByText("Quick setup")).toBeVisible();
-  await expect(page.getByLabel("HTTP clone URL")).toHaveValue(/\/boss\/atlas-api\.git$/);
+  await expect(page.getByRole("textbox", { name: "HTTP clone URL" })).toHaveValue(/\/boss\/quickstart\.git$/);
 });

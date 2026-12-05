@@ -44,9 +44,9 @@ test("settings: rename and delete a repository, invite a member, pin a repositor
   // Pin a repository on the profile.
   expect((await request.post("/api/v1/repos", { headers: auth, data: { name: "pin-me" } })).status()).toBe(201);
   await page.goto("/boss");
-  await page.getByRole("button", { name: "Repositories" }).click();
+  await page.getByRole("tab", { name: "Repositories" }).click();
   await page.getByRole("button", { name: "Pin pin-me" }).click();
-  await page.getByRole("button", { name: "Overview" }).click();
+  await page.getByRole("tab", { name: "Overview" }).click();
   await expect(page.getByText("pin-me")).toBeVisible();
 
   // Run repo.gc from site administration and see it complete.

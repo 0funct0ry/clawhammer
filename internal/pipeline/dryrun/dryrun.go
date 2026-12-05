@@ -56,7 +56,7 @@ func Run(o Options, out, errOut io.Writer) int {
 	}
 	rs := validate.Files(files)
 	if validate.HasErrors(rs) {
-		io.WriteString(errOut, validate.Text(rs))
+		_, _ = io.WriteString(errOut, validate.Text(rs))
 		return 2
 	}
 	inputs := map[string]string{}
@@ -100,7 +100,7 @@ func Run(o Options, out, errOut io.Writer) int {
 	if o.JSON {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
-		enc.Encode(map[string]any{"plans": plans})
+		_ = enc.Encode(map[string]any{"plans": plans})
 		return 0
 	}
 	fmt.Fprint(out, Text(plans, rs, o))

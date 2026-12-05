@@ -22,7 +22,7 @@ func tstr(s string) string {
 	var b strings.Builder
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
-	enc.Encode(s)
+	_ = enc.Encode(s)
 	out := strings.TrimSuffix(b.String(), "\n")
 	return strings.ReplaceAll(out, `\u007f`, `\u007f`)
 }

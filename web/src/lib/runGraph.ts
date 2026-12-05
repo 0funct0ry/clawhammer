@@ -16,7 +16,7 @@ export function runGraph(jobs: JobJson[]): Graph {
     if (!count.has(j.key)) { keys.push(j.key); needs.set(j.key, new Set()); steps.set(j.key, j.steps?.length ?? 0); name.set(j.key, j.name || j.key); }
     count.set(j.key, (count.get(j.key) ?? 0) + 1);
     let n: string[] = [];
-    try { n = JSON.parse(j.needs ?? "[]") as string[]; } catch { /* no needs */ }
+    try { const parsed: unknown = JSON.parse(j.needs ?? "[]"); if (Array.isArray(parsed)) n = parsed as string[]; } catch { /* no needs */ } // a Job without `needs` is stored as "null"
     for (const id of n) { const k = keyOf.get(id); if (k && k !== j.key) needs.get(j.key)!.add(k); }
   }
   const depth = new Map<string, number>();

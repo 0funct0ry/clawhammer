@@ -21,7 +21,7 @@ it("creates the Agent with its Sponsor and capabilities, then mints a token", as
   await userEvent.click(screen.getByLabelText("push"));
   await userEvent.click(screen.getByRole("button", { name: "Create Agent" }));
   await waitFor(() => expect(onCreated).toHaveBeenCalledWith(agent, "cwh_agt_x"));
-  const body = JSON.parse(String(calls[0].init?.body));
+  const body = JSON.parse(String(calls.find((c) => c.key === "POST /api/v1/orgs/acme/agents")?.init?.body));
   expect(body.sponsor).toBe("daniel");
   expect(body.slug).toBe("scout");
   expect(body.capabilities).not.toContain("push");

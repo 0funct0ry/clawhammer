@@ -335,7 +335,7 @@ func (d *Deps) blobKey(c *gin.Context, j *store.Job, run *store.Run, write bool)
 	key := c.Query("key")
 	okArt := strings.HasPrefix(key, "artifacts/"+run.ID+"/"+j.ID+"/")
 	okCache := strings.HasPrefix(key, "caches/"+run.RepoID+"/")
-	if key == "" || strings.Contains(key, "..") || !(okCache || (write && okArt)) {
+	if key == "" || strings.Contains(key, "..") || (!okCache && (!write || !okArt)) {
 		Problem(c, http.StatusForbidden, "runner.blob_key", "Forbidden", "this object key is not available to this Job")
 		return "", false
 	}

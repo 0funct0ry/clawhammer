@@ -172,7 +172,7 @@ func pathsMatch(paths, ignore []string, ev Event) (bool, string) {
 		return true, "more than 3000 changed paths: path filters skipped"
 	}
 	for _, c := range ev.ChangedPaths {
-		if (len(paths) == 0 || glob.MatchList(paths, c)) && !(len(ignore) > 0 && glob.MatchList(ignore, c)) {
+		if (len(paths) == 0 || glob.MatchList(paths, c)) && (len(ignore) <= 0 || !glob.MatchList(ignore, c)) {
 			return true, ""
 		}
 	}

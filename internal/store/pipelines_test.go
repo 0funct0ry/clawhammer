@@ -116,9 +116,7 @@ func TestRollup(t *testing.T) {
 	for in, want := range map[string]string{"": "", "success": "success", "pending,success": "pending", "success,failure": "failure", "error": "failure"} {
 		var s []string
 		if in != "" {
-			for _, x := range splitComma(in) {
-				s = append(s, x)
-			}
+			s = append(s, splitComma(in)...)
 		}
 		if got := Rollup(s); got != want {
 			t.Errorf("%q -> %q want %q", in, got, want)

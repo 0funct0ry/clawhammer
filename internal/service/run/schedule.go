@@ -86,11 +86,11 @@ func (sc *Scheduler) Tick(ctx context.Context) (fired int, err error) {
 			key := fmt.Sprintf("sched:%s:%d", row.ID, row.NextAt.Unix())
 			run, serr := sc.Starter.Start(ctx, StartRequest{Repo: repo, Stem: row.Stem, Ref: branch, Kind: plan.KindSchedule, Trigger: "schedule", EventID: key,
 				Actor: "schedule", ActorKind: "system", Title: "Scheduled run", ScheduleIndex: row.EntryIndex})
-			switch {
-			case serr == nil:
+			switch serr {
+			case nil:
 				fired++
 				runID, firedAt = run.ID, &now
-			case serr == ErrDuplicate:
+			case ErrDuplicate:
 				// already fired before a restart: just advance
 			default:
 				skipAudit(ctx, q, repo, row, serr.Error(), now)

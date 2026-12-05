@@ -37,7 +37,8 @@ func TestFingerprintStability(t *testing.T) {
 	if got := Fingerprint(long); len(got) > MaxFPLen {
 		t.Fatal(len(got))
 	}
-	if Fingerprint(long) != Fingerprint(long) {
+	fp1, fp2 := Fingerprint(long), Fingerprint(long)
+	if fp1 != fp2 {
 		t.Fatal("deterministic")
 	}
 }

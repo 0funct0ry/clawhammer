@@ -226,7 +226,7 @@ func (e *Executor) Run(ctx context.Context, p *proto.JobPayload, sink Sink) (res
 	}
 	started = true
 
-	failed, timedOut := false, false
+	failed := false
 	for _, st := range p.Steps {
 		if ctx.Err() != nil {
 			return cancelled()
@@ -245,7 +245,6 @@ func (e *Executor) Run(ctx context.Context, p *proto.JobPayload, sink Sink) (res
 			sink.Step(proto.StepUpdate{Idx: st.Idx, Status: "completed", Conclusion: "failure", ExitCode: -1})
 			return infra("exec: " + err.Error())
 		case to:
-			timedOut, failed = true, true
 			sink.Step(proto.StepUpdate{Idx: st.Idx, Status: "completed", Conclusion: "timed_out", ExitCode: -1})
 			_ = e.C.ContainerKill(context.Background(), ctrID)
 			// remaining Steps cannot run in a dead container
@@ -262,7 +261,6 @@ func (e *Executor) Run(ctx context.Context, p *proto.JobPayload, sink Sink) (res
 			sink.Step(proto.StepUpdate{Idx: st.Idx, Status: "completed", Conclusion: "failure", ExitCode: code})
 		}
 	}
-	_ = timedOut
 	if failed {
 		return proto.Result{Conclusion: "failure"}
 	}

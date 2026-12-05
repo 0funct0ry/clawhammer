@@ -21,7 +21,7 @@ GOLINT=golangci-lint
 # Linker flags
 LDFLAGS=-ldflags "-X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).BuildTime=$(BUILD_TIME)"
 
-.PHONY: check-schema all web web-size web-contrast e2e e2e-update build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic
+.PHONY: check-schema all web web-size web-contrast e2e e2e-update build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic ci ci-tools ci-docker
 
 all: help
 
@@ -73,7 +73,7 @@ hermetic:
 ## check: All checks
 check: check-no-exec check-layout check-openapi check-docs-api
 
-## web-size: Check the UI bundle budgets (initial JS <= 180 KB gzip, CodeMirror lazy chunk)
+## web-size: Check the UI bundle budgets (initial JS <= 195 KB gzip, CodeMirror lazy chunk)
 web-size: web
 	@cd web && pnpm size
 
@@ -129,6 +129,38 @@ lint:
 		echo "golangci-lint not found, running go fmt as fallback..."; \
 		$(GO) fmt ./...; \
 	fi
+
+## ci-tools: Verify local tool versions match the ones pinned in .github/workflows/ci.yml
+CI_PNPM_MAJOR=11
+CI_NODE_MAJOR=22
+CI_GOLANGCI=2.15
+CI_GOLANGCI_FULL=v2.15.0
+CI_TOOLS_DIR=$(CURDIR)/bin/tools
+# Prefer Homebrew's keg-only node@$(CI_NODE_MAJOR) and the pinned golangci-lint in bin/tools over whatever is first on PATH.
+ci ci-tools: export PATH := $(CI_TOOLS_DIR):/opt/homebrew/opt/node@$(CI_NODE_MAJOR)/bin:$(PATH)
+ci-tools:
+	@[ -x $(CI_TOOLS_DIR)/golangci-lint ] || GOBIN=$(CI_TOOLS_DIR) $(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(CI_GOLANGCI_FULL)
+	@pnpm -v 2>/dev/null | grep -q '^$(CI_PNPM_MAJOR)\.' || { echo "ci: need pnpm $(CI_PNPM_MAJOR).x (have: $$(pnpm -v 2>/dev/null || echo none))"; exit 1; }
+	@node -v 2>/dev/null | grep -q '^v$(CI_NODE_MAJOR)\.' || { echo "ci: need Node $(CI_NODE_MAJOR).x (have: $$(node -v 2>/dev/null || echo none))"; exit 1; }
+	@golangci-lint version 2>/dev/null | grep -q 'version v\{0,1\}$(CI_GOLANGCI)\.' || { echo "ci: need golangci-lint v$(CI_GOLANGCI).x (have: $$(golangci-lint version 2>/dev/null || echo none))"; exit 1; }
+	@[ -n "$$CLAWHAMMER_TEST_POSTGRES_URL" ] || echo "ci: warning: CLAWHAMMER_TEST_POSTGRES_URL is unset; Postgres store tests will not run as in CI"
+
+## ci: Run the same steps as the GitHub Actions check and conformance jobs (see also ci-docker)
+ci: ci-tools web
+	pnpm -C web lint
+	pnpm -C web test
+	pnpm -C web size
+	pnpm -C web contrast
+	$(MAKE) test
+	$(CI_TOOLS_DIR)/golangci-lint run
+	$(MAKE) check-layout
+	$(MAKE) build
+	pnpm -C web exec playwright install --with-deps chromium
+	$(MAKE) e2e
+
+## ci-docker: Run the docker job (needs a Docker/Podman daemon)
+ci-docker:
+	$(GO) test -tags docker -count=1 ./internal/runner/...
 
 ## help: Display this help message
 help:

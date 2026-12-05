@@ -10,7 +10,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 
@@ -50,40 +51,45 @@ func Generate(modelDir string) ([]byte, error) {
 
 func (g *gen) loadDocs(dir string) error {
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, func(fi fs.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, parser.ParseComments)
+	ents, err := os.ReadDir(dir)
 	if err != nil {
 		return err
 	}
-	for _, p := range pkgs {
-		for _, f := range p.Files {
-			for _, d := range f.Decls {
-				gd, ok := d.(*ast.GenDecl)
+	for _, ent := range ents {
+		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".go") || strings.HasSuffix(ent.Name(), "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, filepath.Join(dir, ent.Name()), nil, parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		for _, d := range f.Decls {
+			gd, ok := d.(*ast.GenDecl)
+			if !ok {
+				continue
+			}
+			for _, s := range gd.Specs {
+				ts, ok := s.(*ast.TypeSpec)
 				if !ok {
 					continue
 				}
-				for _, s := range gd.Specs {
-					ts, ok := s.(*ast.TypeSpec)
-					if !ok {
+				doc := ts.Doc
+				if doc == nil {
+					doc = gd.Doc
+				}
+				if doc != nil {
+					g.docs[ts.Name.Name] = clean(doc.Text(), ts.Name.Name)
+				}
+				st, ok := ts.Type.(*ast.StructType)
+				if !ok {
+					continue
+				}
+				for _, fl := range st.Fields.List {
+					if fl.Doc == nil {
 						continue
 					}
-					doc := ts.Doc
-					if doc == nil {
-						doc = gd.Doc
-					}
-					if doc != nil {
-						g.docs[ts.Name.Name] = clean(doc.Text(), ts.Name.Name)
-					}
-					st, ok := ts.Type.(*ast.StructType)
-					if !ok {
-						continue
-					}
-					for _, fl := range st.Fields.List {
-						if fl.Doc == nil {
-							continue
-						}
-						for _, n := range fl.Names {
-							g.docs[ts.Name.Name+"."+n.Name] = clean(fl.Doc.Text(), n.Name)
-						}
+					for _, n := range fl.Names {
+						g.docs[ts.Name.Name+"."+n.Name] = clean(fl.Doc.Text(), n.Name)
 					}
 				}
 			}
@@ -172,9 +178,7 @@ func (g *gen) structSchema(t reflect.Type) map[string]any {
 		}
 		parts := strings.Split(tag, ",")
 		s := g.typeSchema(f.Type)
-		if _, isRef := s["$ref"]; isRef {
-			// $ref siblings are allowed in 2020-12.
-		}
+		// $ref siblings are allowed in 2020-12, so description and enum are added unconditionally.
 		if d := g.docs[t.Name()+"."+f.Name]; d != "" {
 			s["description"] = d
 		}
@@ -184,7 +188,7 @@ func (g *gen) structSchema(t reflect.Type) map[string]any {
 				var ints []int
 				for _, v := range vals {
 					var n int
-					fmt.Sscan(v, &n)
+					_, _ = fmt.Sscan(v, &n)
 					ints = append(ints, n)
 				}
 				s["enum"] = ints

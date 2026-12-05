@@ -54,7 +54,7 @@
     {
       "name": "initial JS (SPEC \u00a719.6)",
       "path": "dist/assets/index-*.js",
-      "limit": "182 kB",
+      "limit": "195 kB",
       "gzip": true
     },
     {

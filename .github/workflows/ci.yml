@@ -28,8 +28,8 @@ jobs:
       - run: pnpm -C web size
       - run: pnpm -C web contrast
       - run: make test
-      - uses: golangci/golangci-lint-action@v6
-        with: { version: v1.64 }
+      - uses: golangci/golangci-lint-action@v7
+        with: { version: v2.15.0 }
       - run: make check-layout
   docker:
     # M13: real-daemon tests of the container executor (the default job uses an in-test fake daemon).

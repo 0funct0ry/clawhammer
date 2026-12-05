@@ -190,7 +190,7 @@ func TestAuthNotSentToOtherHostAndTokenScrubbed(t *testing.T) {
 		if r.Header.Get("Authorization") != "" {
 			t.Error("Authorization leaked to the redirect target")
 		}
-		io.WriteString(w, "bytes")
+		_, _ = io.WriteString(w, "bytes")
 	}))
 	defer other.Close()
 	src := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

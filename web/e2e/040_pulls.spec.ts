@@ -43,7 +43,6 @@ test("branch, compare, open a Pull Request and squash-merge it", async ({ page, 
 
   await page.goto("/boss/pulls-demo/compare/main...feature");
   await expect(page.getByText("Add retry")).toBeVisible();
-  await page.getByRole("button", { name: "Open Pull Request" }).click();
   await page.getByLabel("Pull Request title").fill("Add retry helper");
   await page.getByRole("button", { name: "Create Pull Request" }).click();
   await expect(page.getByRole("heading", { name: /Add retry helper/ })).toBeVisible();
@@ -51,10 +50,10 @@ test("branch, compare, open a Pull Request and squash-merge it", async ({ page, 
 
   // The merge engine answers in the background.
   await expect(page.getByText("No conflicts with the base branch")).toBeVisible();
-  await page.getByRole("link", { name: /^Files/ }).click();
+  await page.getByRole("tab", { name: /^Files changed/ }).click();
   await expect(page.getByRole("navigation", { name: "Changed files" })).toBeVisible();
   await expect(page.getByText("func retry()")).toBeVisible();
-  await page.getByRole("link", { name: /^Conversation/ }).click();
+  await page.getByRole("tab", { name: /^Conversation/ }).click();
 
   await page.getByRole("button", { name: "Merge strategy" }).click();
   await page.getByRole("menuitem", { name: /Squash and merge/ }).click();

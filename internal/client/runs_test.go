@@ -191,7 +191,7 @@ func TestTriggerSendsInputsAndWaitExitCodes(t *testing.T) {
 	fakeServer(t, map[string]http.HandlerFunc{
 		"POST /api/v1/repos/o/r/pipelines/release/runs": func(w http.ResponseWriter, r *http.Request) {
 			b := new(bytes.Buffer)
-			b.ReadFrom(r.Body)
+			_, _ = b.ReadFrom(r.Body)
 			body = b.String()
 			w.WriteHeader(201)
 			fmt.Fprint(w, `{"number":9,"pipeline":"release","status":"queued"}`)
@@ -238,7 +238,7 @@ func TestCancelRerunApprove(t *testing.T) {
 		"POST /api/v1/repos/o/r/runs/4/approve": js(`{"number":4,"status":"queued"}`),
 		"POST /api/v1/repos/o/r/runs/4/rerun": func(w http.ResponseWriter, r *http.Request) {
 			b := new(bytes.Buffer)
-			b.ReadFrom(r.Body)
+			_, _ = b.ReadFrom(r.Body)
 			rerun = b.String()
 			w.WriteHeader(201)
 			fmt.Fprint(w, `{"number":5,"status":"queued"}`)

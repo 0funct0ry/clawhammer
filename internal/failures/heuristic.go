@@ -66,9 +66,10 @@ func Heuristic(logLines []string, lineNos []int, sf StepFailure) []Finding {
 		l := StripANSI(logLines[i])
 		if m := locRe.FindStringSubmatch(strings.TrimSpace(l)); m != nil && pathOK(m[1]) {
 			sev := SevError
-			if m[4] == "warning" {
+			switch m[4] {
+			case "warning":
 				sev = SevWarning
-			} else if m[4] == "note" {
+			case "note":
 				sev = SevNote
 			}
 			line, _ := strconv.Atoi(m[2])
@@ -111,7 +112,7 @@ func Heuristic(logLines []string, lineNos []int, sf StepFailure) []Finding {
 		msg = fmt.Sprintf("step %q timed out after %s", sf.Name, d)
 	}
 	syn := Finding{Tool: "step", Kind: KindHeuristic, Severity: SevError, Message: msg, StepIndex: sf.Index, LogFirst: sf.First, LogLast: sf.Last, Fingerprint: StepFingerprint(sf.JobKey, sf.Name)}
-	if lineNos != nil && len(lineNos) > 0 {
+	if len(lineNos) > 0 {
 		lo := len(lineNos) - 20
 		if lo < 0 {
 			lo = 0

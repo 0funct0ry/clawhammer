@@ -34,8 +34,8 @@ func parseRange(h string, size int64) (start, length int64, ok, bad bool) {
 	if !found {
 		return 0, 0, false, false
 	}
-	switch {
-	case a == "":
+	switch a {
+	case "":
 		n, err := strconv.ParseInt(b, 10, 64)
 		if err != nil || n <= 0 {
 			return 0, 0, false, true

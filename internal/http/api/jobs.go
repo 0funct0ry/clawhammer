@@ -213,13 +213,13 @@ func (d *Deps) jobLogsTxt(c *gin.Context) {
 		for _, l := range ls {
 			if l.Step != cur {
 				cur = l.Step
-				bw.WriteString("##[group]" + names[l.Step] + "\n")
+				_, _ = bw.WriteString("##[group]" + names[l.Step] + "\n")
 			}
 			t := l.Text
 			if !keep {
 				t = ansiRE.ReplaceAllString(t, "")
 			}
-			bw.WriteString(strings.TrimRight(t, "\n") + "\n")
+			_, _ = bw.WriteString(strings.TrimRight(t, "\n") + "\n")
 			after = l.N
 		}
 	}

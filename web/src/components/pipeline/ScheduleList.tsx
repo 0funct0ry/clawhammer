@@ -37,7 +37,7 @@ export function ScheduleList({ owner, repo, stem }: { owner: string; repo: strin
             <span><code>{s.cron}</code> <span className="text-muted-foreground">{s.timezone} on {s.branch}</span></span>
             <span className="flex-1">
               {s.next_at ? <>Next: {formatInZone(s.next_at, s.timezone)}{viewerZone !== s.timezone && <span className="text-muted-foreground"> ({formatInZone(s.next_at, viewerZone)})</span>}</> : <span className="text-muted-foreground">Not scheduled</span>}
-              {s.last_run_number ? <> · Last: <Link to={`/${owner}/${repo}/runs/${s.last_run_number}`}>Run #{s.last_run_number}</Link></> : null}
+              {s.last_run_number ? <> · Last: <Link to={`/${owner}/${repo}/runs/${s.last_run_number}`} className="underline">Run #{s.last_run_number}</Link></> : null}
             </span>
             <Button size="sm" variant="outline" disabled={busy === s.index} onClick={() => runNow(s.index)} aria-label={`Run schedule #${s.index + 1} now`}>Run now</Button>
           </li>

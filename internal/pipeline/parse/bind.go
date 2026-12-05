@@ -49,8 +49,6 @@ func (b *binder) typeErr(n *Node, ptr, want string) {
 var (
 	tDuration = reflect.TypeOf(model.Duration{})
 	tSize     = reflect.TypeOf(model.Size{})
-	tExpr     = reflect.TypeOf(model.Expr(""))
-	tCond     = reflect.TypeOf(model.Cond(""))
 	tMatrix   = reflect.TypeOf(model.Matrix{})
 )
 
@@ -221,7 +219,7 @@ func (b *binder) bindStruct(n *Node, v reflect.Value, ptr string) {
 	}
 	for _, k := range names {
 		tag := t.Field(keys[k]).Tag.Get("pipeline")
-		if strings.HasSuffix(tag, ",required") && !seen[k] && !(ptr == "" && k == "version") {
+		if strings.HasSuffix(tag, ",required") && !seen[k] && (ptr != "" || k != "version") {
 			b.err("parse.required", ptr, n.Pos, fmt.Sprintf("Missing required key %q.", k), "")
 		}
 	}

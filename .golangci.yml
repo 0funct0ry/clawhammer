@@ -1,14 +1,36 @@
+version: "2"
 linters:
   enable:
     - depguard
-linters-settings:
-  depguard:
-    rules:
-      no-exec:
-        list-mode: lax
-        files:
-          - "!**/internal/runner/executor/shell/**"
-          - "!$test"
-        deny:
-          - pkg: os/exec
-            desc: os/exec is allowed only in internal/runner/executor/shell
+  settings:
+    staticcheck:
+      # ST1005: error strings start with SPEC §2 nouns (Pull Request, Run, Repository) and some are user-facing text.
+      checks: ["all", "-ST1000", "-ST1003", "-ST1005", "-ST1016", "-ST1020", "-ST1021", "-ST1022"]
+    depguard:
+      rules:
+        no-exec:
+          list-mode: lax
+          files:
+            - '!**/internal/runner/executor/shell/**'
+            - '!$test'
+          deny:
+            - pkg: os/exec
+              desc: os/exec is allowed only in internal/runner/executor/shell
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+formatters:
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

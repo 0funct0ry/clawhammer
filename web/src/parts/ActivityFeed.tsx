@@ -50,7 +50,7 @@ export function ActivityFeed({ context, mine, me }: { context: string; mine: boo
             <li key={i.id} className="flex items-start gap-3 border-b border-border-subtle px-4 py-3 last:border-0">
               <Avatar name={i.actor} size="lg" />
               <div className="min-w-0 flex-1">
-                <div><b>{i.actor}</b> <span className="text-muted-foreground">{FEED_VERB[i.type]}</span> <Link to={target(i)} className="hover:underline">{i.owner}/{i.repo}{i.number ? `#${i.number}` : ""}</Link>{i.title && <span> {i.title}</span>}</div>
+                <div><b>{i.actor}</b> <span className="text-muted-foreground">{FEED_VERB[i.type]}</span> <Link to={target(i)} className="underline">{i.owner}/{i.repo}{i.number ? `#${i.number}` : ""}</Link>{i.title && <span> {i.title}</span>}</div>
                 <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><Icon name={ICON[i.type]} size={12} /><time dateTime={i.created_at}>{ago(i.created_at)}</time>{i.ref && <> · <code className="font-mono">{i.ref}</code></>}</div>
               </div>
             </li>

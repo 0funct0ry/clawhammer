@@ -21,7 +21,6 @@ type fake struct {
 	deleted bool
 	auth    []string
 	status  int
-	sid     string
 	sse     bool
 	getHits int
 }
@@ -102,10 +101,10 @@ func TestRelaySessionNotificationsAndDelete(t *testing.T) {
 	go func() {
 		done <- Run(context.Background(), Config{Base: ts.URL, Token: secret, In: pr, Out: &out, Err: &errb, Backoff: func(int) time.Duration { return 10 * time.Millisecond }})
 	}()
-	io.WriteString(pw, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`+"\n")
+	_, _ = io.WriteString(pw, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`+"\n")
 	waitFor(t, func() bool { return strings.Contains(out.String(), `"protocolVersion"`) })
-	io.WriteString(pw, `{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n")
-	io.WriteString(pw, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`+"\n")
+	_, _ = io.WriteString(pw, `{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n")
+	_, _ = io.WriteString(pw, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`+"\n")
 	waitFor(t, func() bool {
 		return strings.Contains(out.String(), `"ok":true`) && strings.Contains(out.String(), "resources/updated")
 	})

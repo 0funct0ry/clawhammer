@@ -55,7 +55,9 @@ test("review a Pull Request with two inline suggestions and batch-apply them", a
   };
   await suggest(4, "\treturn a + b");
   await suggest(8, "\treturn a - b");
-  await page.getByRole("button", { name: /Review changes \(2\)/ }).click();
+  const reviewBtn = page.getByRole("button", { name: "Review changes", exact: true });
+  await expect(reviewBtn).toContainText("(2)");
+  await reviewBtn.click();
   await page.getByRole("dialog", { name: "Review changes" }).getByRole("button", { name: "Comment", exact: true }).click();
   await expect(page.getByText("Review submitted")).toBeVisible();
 

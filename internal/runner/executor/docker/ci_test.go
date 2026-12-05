@@ -6,7 +6,6 @@ import (
 	"context"
 	"io"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/klauspost/compress/zstd"
@@ -18,7 +17,6 @@ import (
 // ciSink adds the CISink methods to the recording sink.
 type ciSink struct {
 	sink
-	mu2      sync.Mutex
 	arts     []proto.ArtifactReport
 	commits  []proto.CacheCommit
 	results  []proto.CacheResult

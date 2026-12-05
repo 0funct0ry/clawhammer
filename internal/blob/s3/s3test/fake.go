@@ -141,12 +141,12 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	f.Requests++
 	if f.FailNext > 0 {
 		f.FailNext--
-		http.Error(w, "<Error><Code>SlowDown</Code></Error>", 503)
+		http.Error(w, "<Error><Code>SlowDown</Code></Error>", http.StatusServiceUnavailable)
 		return
 	}
 	if !f.verify(r, hex.EncodeToString(bh[:])) {
 		f.BadSigs++
-		http.Error(w, "<Error><Code>SignatureDoesNotMatch</Code></Error>", 403)
+		http.Error(w, "<Error><Code>SignatureDoesNotMatch</Code></Error>", http.StatusForbidden)
 		return
 	}
 	p := strings.TrimPrefix(r.URL.Path, "/"+f.Bucket)
@@ -229,7 +229,8 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if rg := r.Header.Get("Range"); rg != "" {
-			var a, z int64 = 0, int64(len(b)) - 1
+			var a int64
+			z := int64(len(b)) - 1
 			spec := strings.TrimPrefix(rg, "bytes=")
 			lo, hi, _ := strings.Cut(spec, "-")
 			a, _ = strconv.ParseInt(lo, 10, 64)
@@ -259,7 +260,7 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 		delete(f.Sizes, key)
 		w.WriteHeader(204)
 	default:
-		http.Error(w, "<Error><Code>NotImplemented</Code></Error>", 501)
+		http.Error(w, "<Error><Code>NotImplemented</Code></Error>", http.StatusNotImplemented)
 	}
 }
 

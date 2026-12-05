@@ -338,7 +338,6 @@ func (ss *Session) Run(ctx context.Context, lastID string, send func(Frame) erro
 					if g.Seq >= e.Seq {
 						break
 					}
-					cursor = g.Seq
 					if err := emit(g); err != nil {
 						return err
 					}

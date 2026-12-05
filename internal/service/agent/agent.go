@@ -66,10 +66,6 @@ func (s *Service) OwnerEnabled(ctx context.Context, o Owner) bool {
 	return s.Enabled && s.Store.Q().OwnerAgentsEnabled(ctx, o.Kind, o.ID)
 }
 
-func (s *Service) ownerOf(ctx context.Context, a *domain.Agent) Owner {
-	return Owner{Kind: a.OwnerKind, ID: a.OwnerID, Slug: a.Owner}
-}
-
 // CanManage reports whether the actor may manage the Agent (Sponsor, owner, site admin).
 func (s *Service) CanManage(ctx context.Context, actor *store.UserRow, a *domain.Agent) bool {
 	return s.canManage(ctx, actor, a)

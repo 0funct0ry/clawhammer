@@ -235,9 +235,7 @@ func (e *Executor) runStep(ctx context.Context, ws string, p *proto.JobPayload, 
 	dir := ws
 	if st.Workdir != "" {
 		wd := st.Workdir
-		if strings.HasPrefix(wd, "/workspace/") {
-			wd = strings.TrimPrefix(wd, "/workspace/")
-		}
+		wd = strings.TrimPrefix(wd, "/workspace/")
 		dir = filepath.Join(ws, filepath.FromSlash(path.Clean("/"+wd)))
 		if rel, rerr := filepath.Rel(ws, dir); rerr != nil || strings.HasPrefix(rel, "..") {
 			return 0, false, errors.New("workdir escapes the workspace")

@@ -99,9 +99,7 @@ func Build(p *model.Pipeline, stem string, ev Event, cfg Config, files expr.File
 	}
 	// instances per job key, in declaration order
 	byKey := map[string][]int{}
-	var order []string
 	for _, jb := range p.Jobs {
-		order = append(order, jb.Key)
 		j := jb.Value
 		ex, err := Expand(j.Matrix)
 		if err != nil {

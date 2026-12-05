@@ -57,7 +57,7 @@ export function RunList({ owner, repo }: { owner?: string; repo?: string }) {
   const body = (
     <div className="min-w-0 flex-1">
       <RunnerBanner notice={data?.runner_notice} />
-      {error && !data ? <p role="alert" className="p-4">Could not load Runs: {error}</p> : !data ? <p className="sub" role="status">Loading…</p> : runs.length === 0 && filters === NO_FILTERS ? empty : (
+      {error && !data ? <p role="alert" className="p-4">Could not load Runs: {error}</p> : !data ? <p className="sub" role="status">Loading…</p> : runs.length === 0 && filters === NO_FILTERS ? (<>{scoped && data.can_write && <div className="flex justify-end"><Button onClick={() => setDialog(true)}>Run Pipeline</Button></div>}{empty}</>) : (
         <>
           <div className="flex items-start gap-2"><div className="flex-1"><RunFilters value={filters} onChange={setFilters} pipelines={pipelines} branches={branches} /></div>
             {scoped && data.can_write && <Button onClick={() => setDialog(true)}>Run Pipeline</Button>}</div>

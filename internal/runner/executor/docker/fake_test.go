@@ -64,7 +64,7 @@ func newFake(t *testing.T) (*fakeDaemon, *Client) {
 
 func execNum(p string) int {
 	var n int
-	fmt.Sscanf(strings.TrimPrefix(p, "/exec/exec"), "%d", &n)
+	_, _ = fmt.Sscanf(strings.TrimPrefix(p, "/exec/exec"), "%d", &n)
 	return n
 }
 
@@ -79,8 +79,8 @@ func frame(w io.Writer, stream byte, s string) {
 	h := make([]byte, 8)
 	h[0] = stream
 	binary.BigEndian.PutUint32(h[4:], uint32(len(s)))
-	w.Write(h)
-	w.Write([]byte(s))
+	_, _ = w.Write(h)
+	_, _ = w.Write([]byte(s))
 }
 
 func (f *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -88,10 +88,10 @@ func (f *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer f.mu.Unlock()
 	p := strings.TrimPrefix(r.URL.Path, "/"+APIVersion)
 	f.calls = append(f.calls, r.Method+" "+p)
-	js := func(v any) { w.Header().Set("Content-Type", "application/json"); json.NewEncoder(w).Encode(v) }
+	js := func(v any) { w.Header().Set("Content-Type", "application/json"); _ = json.NewEncoder(w).Encode(v) }
 	switch {
 	case p == "/_ping":
-		io.WriteString(w, "OK")
+		_, _ = io.WriteString(w, "OK")
 	case p == "/version":
 		js(map[string]string{"Version": "27.0", "ApiVersion": f.apiVersion, "Os": "linux", "Arch": "arm64"})
 	case p == "/info":
@@ -105,11 +105,11 @@ func (f *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case p == "/images/create":
 		w.Header().Set("Content-Type", "application/json")
-		io.WriteString(w, `{"status":"Pulling from library/alpine","id":"3.20"}`+"\n")
+		_, _ = io.WriteString(w, `{"status":"Pulling from library/alpine","id":"3.20"}`+"\n")
 		if f.pullErr != "" {
-			io.WriteString(w, `{"error":"`+f.pullErr+`"}`+"\n")
+			_, _ = io.WriteString(w, `{"error":"`+f.pullErr+`"}`+"\n")
 		}
-		io.WriteString(w, `{"status":"Download complete","id":"abc"}`+"\n")
+		_, _ = io.WriteString(w, `{"status":"Download complete","id":"abc"}`+"\n")
 	case p == "/networks/create":
 		if f.failNet {
 			w.WriteHeader(500)
@@ -123,7 +123,7 @@ func (f *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		js(map[string]string{"Name": "v"})
 	case p == "/containers/create":
 		var b map[string]any
-		json.NewDecoder(r.Body).Decode(&b)
+		_ = json.NewDecoder(r.Body).Decode(&b)
 		name := r.URL.Query().Get("name")
 		b["name"] = name
 		f.creates = append(f.creates, b)
@@ -174,7 +174,7 @@ func (f *fakeDaemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(200)
 	case strings.HasSuffix(p, "/exec") && r.Method == "POST":
 		var b map[string]any
-		json.NewDecoder(r.Body).Decode(&b)
+		_ = json.NewDecoder(r.Body).Decode(&b)
 		f.execs = append(f.execs, b)
 		w.WriteHeader(201)
 		js(map[string]string{"Id": fmt.Sprintf("exec%d", len(f.execs))})

@@ -46,6 +46,7 @@ test("admin creates an invite; a second user registers and has a profile", async
   await page.getByLabel("Username or email").fill(ADMIN.username);
   await page.getByLabel("Password").fill(ADMIN.password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await page.goto("/admin/invites");
   await page.getByRole("button", { name: "Create invite link" }).click();
   const link = await page.getByLabel("Invite URL").inputValue();
@@ -62,9 +63,10 @@ test("admin creates an invite; a second user registers and has a profile", async
   await expect(p2).toHaveURL(/\/$/);
   await p2.goto("/bob");
   await expect(p2.getByText("@bob")).toBeVisible();
-  await p2.getByRole("button", { name: "Repositories" }).click();
+  await p2.getByRole("tab", { name: "Repositories" }).click();
   await expect(p2.getByText("No Repositories yet")).toBeVisible();
-  await p2.goto("/admin");
-  await expect(p2.getByText("Site administration")).toHaveCount(0); // not an admin: menu entry hidden
+  await p2.getByRole("button", { name: "Account menu" }).click();
+  await expect(p2.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await expect(p2.getByRole("menuitem", { name: "Site administration" })).toHaveCount(0); // not an admin: menu entry hidden
   await ctx.close();
 });

@@ -24,7 +24,7 @@ export function NewRepo() {
   const me = useUser();
   const orgs = useMyOrgs();
   const navigate = useNavigate();
-  const [owner, setOwner] = useState("");
+  const [owner, setOwner] = useState(() => new URLSearchParams(window.location.search).get("owner") ?? "");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [vis, setVis] = useState("private");

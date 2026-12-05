@@ -232,7 +232,7 @@ func TestRedeliveryIsOneShotAndNotCounted(t *testing.T) {
 func TestRedirectToPrivateRefused(t *testing.T) {
 	priv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }))
 	defer priv.Close()
-	pub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, priv.URL, 302) }))
+	pub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, priv.URL, http.StatusFound) }))
 	defer pub.Close()
 	f := newFixture(t, "http://public.test/hook", "s")
 	f.s.Guard = &netguard.Guard{

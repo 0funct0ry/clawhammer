@@ -20,16 +20,16 @@ func RunCLI(dir string, names []string, asJSON bool, out, errOut io.Writer) int 
 		}
 	}
 	if err != nil {
-		io.WriteString(errOut, "error: "+err.Error()+"\n")
+		_, _ = io.WriteString(errOut, "error: "+err.Error()+"\n")
 		return 1
 	}
 	rs := Files(files)
 	if asJSON {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
-		enc.Encode(map[string]any{"files": rs})
+		_ = enc.Encode(map[string]any{"files": rs})
 	} else {
-		io.WriteString(out, Text(rs))
+		_, _ = io.WriteString(out, Text(rs))
 	}
 	if HasErrors(rs) {
 		return 2

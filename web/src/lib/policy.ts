@@ -129,7 +129,7 @@ export function fromToml(text: string): PolicyDoc {
     cur = node;
   };
   for (let i = 0; i < lns.length; i++) {
-    let l = stripComment(lns[i]!).trim();
+    const l = stripComment(lns[i]!).trim();
     if (!l) continue;
     const arr = /^\[\[([\w.-]+)\]\]$/.exec(l);
     const tab = /^\[([\w.-]+)\]$/.exec(l);

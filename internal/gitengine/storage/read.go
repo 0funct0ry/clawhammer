@@ -89,7 +89,7 @@ func isHex(s string) bool {
 		return false
 	}
 	for _, r := range s {
-		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
 			return false
 		}
 	}
@@ -169,7 +169,7 @@ func (r *Repo) Refs() (branches, tags []Ref, err error) {
 	}
 	_ = it.ForEach(func(ref *plumbing.Reference) error {
 		n := ref.Name()
-		if ref.Type() != plumbing.HashReference || !(n.IsBranch() || n.IsTag()) {
+		if ref.Type() != plumbing.HashReference || (!n.IsBranch() && !n.IsTag()) {
 			return nil
 		}
 		sha, ok := peel(st, ref.Hash())

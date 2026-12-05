@@ -697,7 +697,7 @@ func TestMCPBridgeAgainstServer(t *testing.T) {
 	go func() {
 		done <- bridge.Run(context.Background(), bridge.Config{Base: ts.URL, Token: tok, ReadOnly: true, In: pr, Out: &out, Err: &errb})
 	}()
-	send := func(s string) { io.WriteString(pw, s+"\n") }
+	send := func(s string) { _, _ = io.WriteString(pw, s+"\n") }
 	wait := func(sub string) {
 		t.Helper()
 		for i := 0; i < 300; i++ {

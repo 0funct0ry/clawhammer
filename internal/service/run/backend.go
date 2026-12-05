@@ -90,14 +90,6 @@ func (b *Backend) Claim(ctx context.Context, runnerID string, wait time.Duration
 	}
 }
 
-func orderedMap(kv []KV) map[string]any {
-	m := map[string]any{}
-	for _, e := range kv {
-		m[e[0]] = e[1]
-	}
-	return m
-}
-
 // payload renders the Job's stored templates against the Run context and mints the clone token.
 func (b *Backend) payload(ctx context.Context, j *store.Job, r *store.Run, remote bool) (*proto.JobPayload, error) {
 	repo, err := b.Store.Q().RepoByID(ctx, r.RepoID)

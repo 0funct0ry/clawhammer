@@ -63,13 +63,13 @@ var (
 
 // schema returns the JSON Schema of v's Go type; named structs become components referenced by $ref.
 func (g *schemaGen) schema(t reflect.Type) map[string]any {
-	for t.Kind() == reflect.Ptr {
+	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	switch {
-	case t == timeType:
+	switch t {
+	case timeType:
 		return map[string]any{"type": "string", "format": "date-time"}
-	case t == rawType:
+	case rawType:
 		return map[string]any{}
 	}
 	switch t.Kind() {
@@ -131,7 +131,7 @@ func (g *schemaGen) fields(t reflect.Type, props map[string]any, req *[]string) 
 			name = f.Name
 		}
 		props[name] = g.schema(f.Type)
-		if !strings.Contains(opts, "omitempty") && f.Type.Kind() != reflect.Ptr {
+		if !strings.Contains(opts, "omitempty") && f.Type.Kind() != reflect.Pointer {
 			*req = append(*req, name)
 		}
 	}

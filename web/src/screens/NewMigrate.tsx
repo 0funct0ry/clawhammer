@@ -63,10 +63,10 @@ export function NewMigrate() {
         {preview && <MigrationPreview preview={preview} />}
         <div className="field"><label htmlFor="mig-owner">Owner</label><Input id="mig-owner" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="you or an Organization (empty = you)" /></div>
         <div className="field"><label htmlFor="mig-name">Repository name</label><Input id="mig-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
-        <label className="row"><input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} /> Private</label>
+        <label className="row min-h-6"><input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} /> Private</label>
         {!code && <MigrationItemsPicker value={items} onChange={setItems} />}
         {!code && <MigrationAuthorMap value={map} onChange={setMap} />}
-        <label className="row"><input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} /> Keep it as a pull Mirror (read-only, synced from the source)</label>
+        <label className="row min-h-6"><input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} /> Keep it as a pull Mirror (read-only, synced from the source)</label>
         {mirror && <div className="field"><label>Sync interval</label>
           <Menu label="Sync interval" trigger={<>{INTERVALS.find((i) => i.seconds === interval)?.label}</>} items={INTERVALS.map((i) => ({ id: String(i.seconds), label: i.label, onSelect: () => setIntervalSecs(i.seconds) }))} /></div>}
         <FormError message={err || authors.error || ""} />

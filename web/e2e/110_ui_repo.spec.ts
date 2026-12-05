@@ -18,6 +18,7 @@ test("browse, star, watch, compare to a Pull Request, protected delete refused, 
   await page.goto("/settings/tokens");
   await page.getByRole("button", { name: "New token" }).click();
   await page.getByLabel("Name").fill("ui-repo");
+  await page.getByRole("checkbox", { name: "repo:admin" }).check(); // protection rules need repo:admin
   await page.getByRole("button", { name: "Create token" }).click();
   const token = await page.getByRole("textbox", { name: "Token" }).inputValue();
   await page.getByRole("button", { name: "Done" }).click();

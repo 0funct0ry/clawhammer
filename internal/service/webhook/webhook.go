@@ -328,7 +328,7 @@ func matchEvent(patterns []string, typ string) bool {
 }
 
 func matchBranch(filter []string, typ string, data json.RawMessage) bool {
-	if len(filter) == 0 || !(typ == "push" || strings.HasPrefix(typ, "pull.")) {
+	if len(filter) == 0 || (typ != "push" && !strings.HasPrefix(typ, "pull.")) {
 		return true
 	}
 	var d struct {

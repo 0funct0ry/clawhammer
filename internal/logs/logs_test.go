@@ -17,7 +17,7 @@ import (
 func collect(in string) []string {
 	var out []string
 	s := &Splitter{Emit: func(t string) { out = append(out, t) }}
-	s.Write([]byte(in))
+	_, _ = s.Write([]byte(in))
 	s.Flush()
 	return out
 }
@@ -39,9 +39,9 @@ func TestSplitter(t *testing.T) {
 	// writes split mid-line
 	var out []string
 	s := &Splitter{Emit: func(t string) { out = append(out, t) }}
-	s.Write([]byte("he"))
-	s.Write([]byte("llo\nwor"))
-	s.Write([]byte("ld\n"))
+	_, _ = s.Write([]byte("he"))
+	_, _ = s.Write([]byte("llo\nwor"))
+	_, _ = s.Write([]byte("ld\n"))
 	if strings.Join(out, "|") != "hello|world" {
 		t.Fatal(out)
 	}

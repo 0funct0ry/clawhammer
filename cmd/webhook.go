@@ -55,9 +55,7 @@ func hookEditFlags(f *pflag.FlagSet) {
 
 func split(s string) []string {
 	var out []string
-	for _, p := range splitComma(s) {
-		out = append(out, p)
-	}
+	out = append(out, splitComma(s)...)
 	return out
 }
 

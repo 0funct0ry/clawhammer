@@ -75,7 +75,7 @@ export function FileDiffView({ file, split = false, viewed, onViewed, onLoad, ow
   };
   const status = { A: "added", M: "", D: "deleted", R: "renamed" }[file.status];
   return (
-    <div className={`box diff${split ? " split" : ""}`} style={{ overflow: "hidden", marginBottom: 14 }} aria-label={file.path} id={`file-${file.path}`}>
+    <div className={`box diff${split ? " split" : ""}`} style={{ overflow: "clip", marginBottom: 14 }} aria-label={file.path} id={`file-${file.path}`}>
       <div className="fh">
         <button type="button" aria-expanded={!collapsed} aria-label={`${collapsed ? "Expand" : "Collapse"} ${file.path}`} onClick={() => setCollapsed((c) => !c)} className="linklike" style={{ font: "inherit", color: "inherit" }}>{collapsed ? "▸" : "▾"}</button>
         <input type="checkbox" title="Viewed" aria-label={`Viewed ${file.path}`} checked={viewed ?? false} onChange={(e) => onViewed?.(e.target.checked)} />

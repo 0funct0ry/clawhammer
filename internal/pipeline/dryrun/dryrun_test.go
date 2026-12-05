@@ -12,12 +12,16 @@ func tree(t *testing.T, name, content string) string {
 	t.Helper()
 	d := t.TempDir()
 	p := filepath.Join(d, ".clawhammer", name)
-	os.MkdirAll(filepath.Dir(p), 0o755)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	b, err := os.ReadFile("../parse/testdata/" + content)
 	if err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(p, b, 0o644)
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	return d
 }
 
@@ -63,8 +67,12 @@ func TestEventsAndExitCodes(t *testing.T) {
 		t.Fatal("no .clawhammer found is an I/O-class error")
 	}
 	bad := t.TempDir()
-	os.MkdirAll(filepath.Join(bad, ".clawhammer"), 0o755)
-	os.WriteFile(filepath.Join(bad, ".clawhammer", "pipeline.yaml"), []byte("version: 1\nbogus: 1\n"), 0o644)
+	if err := os.MkdirAll(filepath.Join(bad, ".clawhammer"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bad, ".clawhammer", "pipeline.yaml"), []byte("version: 1\nbogus: 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if c, _, e := run(Options{Dir: bad}); c != 2 || !strings.Contains(e, "parse.unknown_key") {
 		t.Fatal(c, e)
 	}

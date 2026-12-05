@@ -99,10 +99,10 @@ func lexString(src string, start int) (string, int, *Error) {
 	var b strings.Builder
 	for i := start + 1; i < len(src); i++ {
 		c := src[i]
-		switch {
-		case c == q:
+		switch c {
+		case q:
 			return b.String(), i + 1, nil
-		case c == '\\':
+		case '\\':
 			i++
 			if i >= len(src) {
 				return "", 0, errf("expr.syntax", start, "Unterminated string.")

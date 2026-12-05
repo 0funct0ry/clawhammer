@@ -26,16 +26,17 @@ jobs:
 `;
 
 async function serious(page: Page) {
-  const r = await new AxeBuilder({ page }).analyze();
+  const r = await new AxeBuilder({ page }).exclude(".toast-item").analyze() /* toasts fade in: axe would sample mid-animation colours */;
   expect(r.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
 }
 
+// Each test gets a fresh browser context: sign the page in through the API ("boss" exists since 010_foundation.spec.ts).
+test.beforeEach(async ({ page }) => {
+  const r = await page.request.post("/api/v1/auth/sign-in", { data: { login: "boss", password: "correct horse battery" } });
+  expect(r.ok()).toBeTruthy();
+});
+
 test("Secrets and Variables: write-only Secret, readable Variable", async ({ page, request }) => {
-  await page.goto("/sign-in");
-  await page.getByLabel("Username or email").fill("boss");
-  await page.getByLabel("Password").fill("correct horse battery");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/$/);
   await page.goto("/settings/tokens");
   await page.getByRole("button", { name: "New token" }).click();
   await page.getByLabel("Name").fill("ci-plumbing");
@@ -52,7 +53,7 @@ test("Secrets and Variables: write-only Secret, readable Variable", async ({ pag
   await page.getByLabel("Name").fill("hook_secret");
   await page.getByLabel("Value").fill(SECRET);
   await page.getByRole("button", { name: "Add secret" }).click();
-  await expect(page.getByRole("cell", { name: "HOOK_SECRET" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "HOOK_SECRET", exact: true })).toBeVisible();
   await expect(page.getByText(SECRET)).toHaveCount(0);
   await serious(page);
   // the API never returns it either
@@ -88,7 +89,7 @@ test("signed webhook starts a Run; a bad signature does not", async ({ page, req
 });
 
 test("Triggers tab: next fire time and Run now", async ({ page }) => {
-  await page.goto("/boss/ci-demo/pipelines/ci");
+  await page.goto("/boss/ci-demo/runs/pipelines/ci");
   await page.getByRole("tab", { name: "Triggers" }).click();
   await expect(page.getByRole("list", { name: "Schedules" })).toContainText("0 2 * * *");
   await expect(page.getByText(/Next:/)).toBeVisible();
@@ -101,10 +102,11 @@ test("Triggers tab: next fire time and Run now", async ({ page }) => {
 
 test("Runners: New Runner shows a one-time command and the Runner registers", async ({ page, request }) => {
   await page.goto("/boss/ci-demo/settings/runners");
-  await expect(page.getByText("No Runners yet")).toBeVisible();
+  await expect(page.getByRole("row", { name: /^embedded/ })).toBeVisible(); // only the embedded Runner so far
+  await expect(page.getByText("e2e-box")).toHaveCount(0);
   await page.getByRole("button", { name: "New Runner" }).click();
   await page.getByRole("button", { name: "Generate token" }).click();
-  const command = await page.getByLabel("Register command").inputValue();
+  const command = await page.getByRole("textbox", { name: "Register command" }).inputValue();
   expect(command).toMatch(/clawhammer runner register --url \S+ --token cwrt_\S+/);
   await expect(page.getByText(/shown only once/)).toBeVisible();
   await serious(page);

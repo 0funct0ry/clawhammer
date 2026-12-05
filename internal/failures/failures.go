@@ -107,9 +107,7 @@ func NormPath(p string) string {
 		return ""
 	}
 	p = strings.ReplaceAll(p, `\`, "/")
-	if strings.HasPrefix(p, WorkspaceDir) {
-		p = p[len(WorkspaceDir):]
-	}
+	p = strings.TrimPrefix(p, WorkspaceDir)
 	p = strings.TrimPrefix(p, "./")
 	if p == "" || strings.HasPrefix(p, "/") {
 		return ""

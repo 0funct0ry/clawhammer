@@ -50,7 +50,7 @@ test("Repository header, settings, Home and /pulls show real data only", async (
   await expect(page.getByRole("tab", { name: /^Issues\s*1$/ })).toBeVisible();
   await expect(page.getByRole("tab", { name: /^Pull Requests\s*1$/ })).toBeVisible();
   await expect(page.getByRole("tab", { name: /^Releases$/ })).toBeVisible();
-  await expect(page.locator(".crumbs .chip")).toHaveText("public");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("public"); // visibility badge in the Repository header
 
   // Settings show the real description.
   await page.goto("/boss/truth/settings");

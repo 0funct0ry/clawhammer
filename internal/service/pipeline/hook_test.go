@@ -28,7 +28,7 @@ func TestEveryRefMoverNotifiesPipelines(t *testing.T) {
 	root := "../../.."
 	var offenders []string
 	fset := token.NewFileSet()
-	filepath.WalkDir(filepath.Join(root, "internal"), func(p string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(root, "internal"), func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return nil
 		}

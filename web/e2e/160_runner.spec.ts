@@ -43,7 +43,7 @@ test("Run Pipeline dialog, Run page, Runs lists and cancel", async ({ page, requ
   await page.getByLabel("who").fill("clawhammer");
   await page.getByRole("dialog").getByRole("button", { name: "Run Pipeline" }).click();
   await expect(page).toHaveURL(/\/boss\/runs-demo\/runs\/1$/);
-  await expect(page.getByRole("heading", { name: /Manual run/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /demo #1/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Job hello/ })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
   await page.getByRole("tab", { name: "Pipeline source" }).click();

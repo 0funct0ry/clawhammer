@@ -31,12 +31,12 @@ func RunCLI(file, to string, inPlace bool, out, errOut io.Writer) int {
 		return 1
 	}
 	if res == "" {
-		io.WriteString(errOut, validate.Text(rs))
+		_, _ = io.WriteString(errOut, validate.Text(rs))
 		return 2
 	}
 	fmt.Fprintln(errOut, Notice)
 	if !inPlace {
-		io.WriteString(out, res)
+		_, _ = io.WriteString(out, res)
 		return 0
 	}
 	ext := ".yaml"

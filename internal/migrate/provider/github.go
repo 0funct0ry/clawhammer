@@ -82,7 +82,7 @@ func (g *github) Labels(ctx context.Context, fn func([]Label) error) error {
 	return linkPages(ctx, g.core, g.repo("/labels?per_page=100"), func(p []wireLabel) error {
 		out := make([]Label, len(p))
 		for i, l := range p {
-			out[i] = Label{l.Name, l.Color, l.Description}
+			out[i] = Label(l)
 		}
 		return fn(out)
 	})

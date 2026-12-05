@@ -46,11 +46,11 @@ test("browse a pushed Repository: tree, file, blame, commit", async ({ page, req
   await expect(page).toHaveURL(/\/blob\/main\/src\/main\.go$/);
   await expect(page.getByText("func")).not.toHaveCount(0);
 
-  await page.getByRole("link", { name: "Blame" }).click();
+  await page.getByRole("radio", { name: "Blame" }).click();
   await expect(page).toHaveURL(/\/blame\/main\/src\/main\.go$/);
   await expect(page.locator("tbody tr")).toHaveCount(4);
 
-  await page.getByRole("link", { name: "File" }).click();
+  await page.getByRole("radio", { name: "Code" }).click();
   await page.goto("/boss/browse-demo/commits/main");
   await expect(page.getByText("add helper")).toBeVisible();
   await page.getByText("add helper").click();

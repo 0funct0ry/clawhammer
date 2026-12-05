@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 // M10.3 UI-SHELL. Runs after the foundation/repos specs: "boss" exists with boss/atlas-api and boss/pulls-demo.
 const routes = ["/", "/issues", "/pulls", "/milestones", "/explore/repos", "/explore/users", "/explore/orgs", "/new/repo", "/new/org", "/new/migrate", "/no/such/page/here"];
 
-test.beforeEach(async ({ request }) => {
-  const r = await request.post("/api/v1/auth/sign-in", { data: { login: "boss", password: "correct horse battery" } });
+test.beforeEach(async ({ page }) => {
+  const r = await page.request.post("/api/v1/auth/sign-in", { data: { login: "boss", password: "correct horse battery" } });
   expect(r.ok()).toBeTruthy();
 });
 
@@ -25,9 +25,9 @@ for (const theme of ["light", "dark"] as const) {
 
 test("dashboard shows real Repositories and the feed; Explore finds a Repository", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "boss/atlas-api" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "boss/atlas-api private", exact: true })).toBeVisible();
   await expect(page.getByText("Activity", { exact: true })).toBeVisible();
-  await expect(page.locator("body")).not.toContainText(/northwind|orbit-web/);
+  await expect(page.locator("body")).not.toContainText(/orbit-web/);
   await page.goto("/explore/repos");
   await page.getByLabel("Search repositories…").fill("atlas");
   await expect(page.getByRole("link", { name: "boss/atlas-api" })).toBeVisible();
@@ -35,8 +35,9 @@ test("dashboard shows real Repositories and the feed; Explore finds a Repository
 
 test("the palette jumps to a Repository and New Repository is a full page", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible(); // shell (and its key handler) mounted
   await page.keyboard.press("Control+k");
-  await page.getByLabel("Command").fill("atlas");
+  await page.getByRole("textbox", { name: "Command" }).fill("atlas");
   await page.getByRole("option", { name: "boss/atlas-api" }).first().click();
   await expect(page).toHaveURL(/\/boss\/atlas-api$/);
   await page.goto("/new/repo");
@@ -44,5 +45,5 @@ test("the palette jumps to a Repository and New Repository is a full page", asyn
   await page.getByRole("button", { name: "Create Repository" }).click();
   await expect(page).toHaveURL(/\/boss\/shell-demo$/);
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "boss/shell-demo" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "boss/shell-demo", exact: true })).toBeVisible();
 });

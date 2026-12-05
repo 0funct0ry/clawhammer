@@ -235,8 +235,8 @@ func normArch(a, b string) string {
 
 func apiAtLeast(have, want string) bool {
 	var hm, hn, wm, wn int
-	fmt.Sscanf(have, "%d.%d", &hm, &hn)
-	fmt.Sscanf(want, "%d.%d", &wm, &wn)
+	_, _ = fmt.Sscanf(have, "%d.%d", &hm, &hn)
+	_, _ = fmt.Sscanf(want, "%d.%d", &wm, &wn)
 	return hm > wm || (hm == wm && hn >= wn)
 }
 

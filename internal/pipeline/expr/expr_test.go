@@ -290,7 +290,7 @@ func FuzzEvalExpr(f *testing.F) {
 		if err != nil {
 			return
 		}
-		Eval(n, ctx())
+		_, _ = Eval(n, ctx())
 	})
 }
 
@@ -303,6 +303,6 @@ func FuzzInterpolate(f *testing.F) {
 		if err != nil {
 			return
 		}
-		tp.Render(ctx())
+		_, _ = tp.Render(ctx())
 	})
 }

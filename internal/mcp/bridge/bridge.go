@@ -50,7 +50,7 @@ func (c *Config) Endpoint() (string, error) {
 		if e != nil {
 			host = u.Hostname()
 		}
-		if ip := net.ParseIP(host); !(host == "localhost" || strings.HasSuffix(host, ".localhost") || (ip != nil && ip.IsLoopback())) {
+		if ip := net.ParseIP(host); host != "localhost" && !strings.HasSuffix(host, ".localhost") && (ip == nil || !ip.IsLoopback()) {
 			return "", errors.New("refusing to send the token over plain http to a non-loopback host; use https (or set allow_http = true for the host in hosts.toml)")
 		}
 	}
@@ -245,10 +245,11 @@ func (b *bridge) startStream(ctx context.Context) {
 			req.Header.Set("Accept", "text/event-stream")
 			resp, err := b.hc.Do(req)
 			if err == nil {
-				if resp.StatusCode == http.StatusOK {
+				switch resp.StatusCode {
+				case http.StatusOK:
 					attempt = 0
 					readSSE(resp.Body, b.emit)
-				} else if resp.StatusCode == 404 || resp.StatusCode == 401 || resp.StatusCode == 403 || resp.StatusCode == 405 {
+				case http.StatusNotFound, http.StatusUnauthorized, http.StatusForbidden, http.StatusMethodNotAllowed:
 					resp.Body.Close()
 					return // no stream available, or the session is gone
 				}

@@ -7,7 +7,7 @@ export function MigrationItemsPicker({ value, onChange, disabled = [] }: { value
     <fieldset className="field" style={{ border: 0, padding: 0 }}>
       <legend>Also import</legend>
       {ITEM_CHOICES.map((i) => (
-        <label key={i.id} className="row"><input type="checkbox" checked={value.includes(i.id)} disabled={disabled.includes(i.id)} onChange={() => toggle(i.id)} /> {i.label}</label>
+        <label key={i.id} className="row min-h-6"><input type="checkbox" checked={value.includes(i.id)} disabled={disabled.includes(i.id)} onChange={() => toggle(i.id)} /> {i.label}</label>
       ))}
     </fieldset>
   );

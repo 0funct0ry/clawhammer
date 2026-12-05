@@ -66,8 +66,8 @@ func (a *SSHAuth) ClientConfig(_ context.Context, _ *transport.Request) (*gossh.
 		HostKeyAlgorithms: []string{gossh.KeyAlgoED25519, gossh.KeyAlgoECDSA256, gossh.KeyAlgoECDSA384, gossh.KeyAlgoECDSA521, gossh.KeyAlgoRSASHA512, gossh.KeyAlgoRSASHA256},
 		HostKeyCallback: func(host string, _ net.Addr, key gossh.PublicKey) error {
 			fp := gossh.FingerprintSHA256(key)
-			switch {
-			case a.KnownHost == "":
+			switch a.KnownHost {
+			case "":
 				if a.Log != nil {
 					_, _ = fmt.Fprintf(a.Log, "Trusting the SSH host key of %s on first use: %s\n", host, fp)
 				}
@@ -75,7 +75,7 @@ func (a *SSHAuth) ClientConfig(_ context.Context, _ *transport.Request) (*gossh.
 					a.OnNewHost(fp)
 				}
 				return nil
-			case a.KnownHost == fp:
+			case fp:
 				return nil
 			}
 			return fmt.Errorf("%w: trusted %s, got %s", ErrHostKeyChanged, a.KnownHost, fp)

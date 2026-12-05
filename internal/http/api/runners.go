@@ -159,10 +159,10 @@ func (d *Deps) listRunnersAt(kind string) gin.HandlerFunc {
 		ctx := c.Request.Context()
 		var rows []*store.RunnerRow
 		var err error
-		switch {
-		case scope == runners.ScopeRepo:
+		switch scope {
+		case runners.ScopeRepo:
 			rows, err = d.Store.Q().RunnersAvailableTo(ctx, scopeID, ownerID) // own + inherited
-		case scope == runners.ScopeSite:
+		case runners.ScopeSite:
 			rows, err = d.Store.Q().ListRunners(ctx)
 		default:
 			rows, err = d.Store.Q().RunnersOfScope(ctx, scope, scopeID)

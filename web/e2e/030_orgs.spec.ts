@@ -18,9 +18,9 @@ test("create an Organization, a Team and an internal Repository", async ({ page 
   await expect(page).toHaveURL(/\/northwind$/);
   await expect(page.getByText("Northwind Labs")).toBeVisible();
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/northwind\/-\/settings\/organization$/);
-  await page.getByRole("navigation", { name: "Organization" }).getByRole("link", { name: "Teams" }).click();
+  await page.getByRole("tab", { name: "Teams" }).click(); // Teams live on their own Organization tab
   await page.getByRole("button", { name: "New Team" }).click();
   await page.getByLabel("Team name").fill("backend");
   await page.getByRole("radio", { name: "write" }).click();
@@ -30,7 +30,7 @@ test("create an Organization, a Team and an internal Repository", async ({ page 
   await page.goto("/northwind");
   await page.getByRole("button", { name: /New Repository/ }).first().click();
   await page.getByLabel("Name").fill("ledger");
-  await page.getByRole("radio", { name: "internal" }).click();
+  await page.getByRole("radio", { name: /^Internal/ }).click();
   await page.getByRole("button", { name: "Create Repository" }).click();
   await expect(page).toHaveURL(/\/northwind\/ledger$/);
 });

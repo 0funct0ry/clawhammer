@@ -139,7 +139,7 @@ func (q *Q) OwnerAgentsEnabled(ctx context.Context, ownerKind, ownerID string) b
 		var m struct {
 			AgentsEnabled *bool `json:"agents_enabled"`
 		}
-		return !(json.Unmarshal([]byte(settings), &m) == nil && m.AgentsEnabled != nil && !*m.AgentsEnabled)
+		return json.Unmarshal([]byte(settings), &m) != nil || m.AgentsEnabled == nil || *m.AgentsEnabled
 	}
 	v, ok, _ := q.GetSetting(ctx, "user."+ownerID+".agents_enabled")
 	return !ok || v != "false"

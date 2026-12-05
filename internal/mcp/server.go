@@ -12,7 +12,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
 )
@@ -34,7 +33,7 @@ type sessInfo struct {
 
 // liveServer tracks one SDK server (one per MCP session) for the session caps.
 type liveServer struct {
-	srv       *sdk.Server
+	srv       *mcp.Server
 	principal string
 	created   time.Time
 	P         Principal
@@ -56,7 +55,7 @@ type Handler struct {
 func NewHandler(env *Env) *Handler {
 	h := &Handler{Env: env}
 	idle, _ := time.ParseDuration(env.Cfg.SessionIdleTimeout)
-	h.http = sdk.NewStreamableHTTPHandler(h.serverFor, &sdk.StreamableHTTPOptions{SessionTimeout: idle})
+	h.http = mcp.NewStreamableHTTPHandler(h.serverFor, &mcp.StreamableHTTPOptions{SessionTimeout: idle})
 	return h
 }
 
@@ -182,17 +181,17 @@ func (h *Handler) admit(principal string) bool {
 
 // serverFor builds the per-session SDK server holding only the tools the
 // principal may see (hidden, not denied).
-func (h *Handler) serverFor(r *http.Request) *sdk.Server {
+func (h *Handler) serverFor(r *http.Request) *mcp.Server {
 	info, _ := r.Context().Value(sessKey).(*sessInfo)
 	if info == nil {
 		return nil
 	}
 	e := h.Env
 	ls := &liveServer{principal: info.P.User.Username, created: time.Now(), P: info.P, subs: map[string]bool{}}
-	srv := sdk.NewServer(&sdk.Implementation{Name: "clawhammer", Title: "clawhammer", Version: e.Version},
-		&sdk.ServerOptions{Instructions: Instructions,
-			SubscribeHandler:   func(ctx context.Context, r *sdk.SubscribeRequest) error { return e.subscribe(ctx, ls, r.Params.URI) },
-			UnsubscribeHandler: func(ctx context.Context, r *sdk.UnsubscribeRequest) error { ls.unsubscribe(r.Params.URI); return nil }})
+	srv := mcp.NewServer(&mcp.Implementation{Name: "clawhammer", Title: "clawhammer", Version: e.Version},
+		&mcp.ServerOptions{Instructions: Instructions,
+			SubscribeHandler:   func(ctx context.Context, r *mcp.SubscribeRequest) error { return e.subscribe(ctx, ls, r.Params.URI) },
+			UnsubscribeHandler: func(ctx context.Context, r *mcp.UnsubscribeRequest) error { ls.unsubscribe(r.Params.URI); return nil }})
 	ls.srv = srv
 	for _, t := range e.Registry.All() {
 		if !e.Visible(t, info.P, info.N) {

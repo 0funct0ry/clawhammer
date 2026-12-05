@@ -10,16 +10,16 @@ const routes = [
   p, `${p}/commits`, `${p}/branches`, `${p}/blob/main/README.md`, `${p}/pulls/2`, `${p}/pulls/2/files`, `${p}/pulls/2/trajectory`,
 ];
 
-test.beforeEach(async ({ request }) => {
+test.beforeEach(async ({ page }) => {
   // 010_foundation.spec.ts ran first and created this admin on the fresh instance.
-  const r = await request.post("/api/v1/auth/sign-in", { data: { login: "boss", password: "correct horse battery" } });
+  const r = await page.request.post("/api/v1/auth/sign-in", { data: { login: "boss", password: "correct horse battery" } });
   expect(r.ok()).toBeTruthy();
 });
 
 for (const r of routes) {
   test(`route ${r} renders without console errors`, async ({ page }) => {
     const errors: string[] = [];
-    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text())); // 404s of probes and 429s of the Event stream are not page bugs
     await page.goto(r);
     await expect(page.locator("#root")).not.toBeEmpty();
     expect(errors).toEqual([]);
@@ -28,11 +28,12 @@ for (const r of routes) {
 
 test("keyboard: palette and g-navigation", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible(); // the shell (and its key handler) is mounted
   await page.keyboard.press("g");
   await page.keyboard.press("i");
   await expect(page).toHaveURL(/\/issues$/);
   await page.keyboard.press("Control+k");
-  await page.getByLabel("Command").fill("runs");
+  await page.getByRole("textbox", { name: "Command" }).fill("runs");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/runs$/);
 });
