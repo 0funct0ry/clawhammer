@@ -73,6 +73,7 @@ func kindOf(k string) string {
 func DefaultRegistry() *Registry {
 	r := &Registry{}
 	r.Add(whoami())
+	r.Add(policyExplain())
 	r.Add(repoList())
 	r.Add(repoGet())
 	r.Add(treeList())

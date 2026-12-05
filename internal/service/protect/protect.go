@@ -12,6 +12,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/gitengine"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
+	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
@@ -41,6 +42,8 @@ type Service struct {
 	// RequireGeneratedBy refuses an Agent's push unless every new commit carries a matching
 	// Generated-by trailer (SPEC §10.3). Zero value off; the app sets it from agents.* config.
 	RequireGeneratedBy bool
+	// Policy enforces Autonomy Policies on Agents (tier, branch, path and quota rules, SPEC §14.4); nil disables.
+	Policy *policy.Service
 }
 
 // New returns a protection Service.
@@ -260,7 +263,8 @@ func (s *Service) CheckPush(ctx context.Context, r *domain.Repo, actorID string,
 			}
 		}
 	}
-	return nil
+	// The Autonomy Policy comes after protection rules and before Plan, Lease and quota gates (§7.4 step 5).
+	return s.Policy.CheckPush(ctx, r, actorID, cmds, v)
 }
 
 // checkGeneratedBy enforces the Generated-by trailer on Agent pushes (§10.3, rule agent.generated_by_required).
@@ -416,6 +420,9 @@ func (s *Service) OnHeadMoved(ctx context.Context, r *domain.Repo, i *domain.Iss
 // CheckBranchOp evaluates a branch create or delete made through the web, API or CLI
 // (rather than a push) against the effective protection rules. op is "create" or "delete".
 func (s *Service) CheckBranchOp(ctx context.Context, r *domain.Repo, actorID, name, op string) error {
+	if err := s.Policy.Enforce(ctx, r, actorID, policy.Request{Action: policy.ActPush, Ref: "refs/heads/" + name, Delete: op == "delete"}); err != nil {
+		return err
+	}
 	rules, ok, err := s.Effective(ctx, r.ID, "branch", name)
 	if err != nil {
 		return err

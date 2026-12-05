@@ -3,6 +3,7 @@ package run
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -216,6 +217,10 @@ func (t *Trigger) handle(ctx context.Context, e outboxEvent) error {
 		p.Event = ev
 		p.Pipeline, p.PipelineID, p.Plan, p.Path, p.Format, p.BlobSHA, p.Source, p.Inputs = f.Pipeline, f.Stem, pl, f.Path, f.Format, f.BlobSHA, f.Source, pl.Inputs
 		if _, err := t.Runs.Create(ctx, p); err != nil && !store.IsUniqueViolation(err) {
+			var de *domain.Error
+			if errors.As(err, &de) && (de.Kind == domain.ErrDenied || de.Kind == domain.ErrQuota || de.Kind == domain.ErrLocked) {
+				continue // an Autonomy Policy refused this Agent's trigger; the denial is already recorded
+			}
 			return err
 		}
 	}

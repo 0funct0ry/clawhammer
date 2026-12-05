@@ -76,6 +76,7 @@ var (
 	errMirror    = errors.New("repo.mirror_readonly: this Repository is a Mirror and is read-only")
 	errMigrating = errors.New("repo.migrating: this Repository is still being migrated")
 	errNoWrite   = errors.New("you do not have write access to this Repository")
+	errPaused    = errors.New("agent.paused: this Agent is paused; its Sponsor must resume it")
 	errKeyRO     = errors.New("this deploy key is read-only")
 )
 
@@ -142,6 +143,9 @@ func (s *Server) authorize(ctx context.Context, id *sshkey.Identity, r *domain.R
 	sub := access.Subject{User: id.Owner}
 	if id.Key.IsDeploy() {
 		sub = access.Subject{Deploy: id.Key}
+	}
+	if id.Owner != nil && id.Owner.IsAgent() && s.deps.Policy.Locked(ctx, id.Owner.ID) != nil {
+		return errPaused
 	}
 	ac := s.deps.Repos.Access
 	if !ac.Effective(ctx, sub, r, access.Read).Allow {

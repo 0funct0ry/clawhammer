@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/0funct0ry/clawhammer/internal/service/browse"
+	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"strings"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
@@ -83,11 +85,42 @@ func (s *Service) Status(ctx context.Context, actor *store.UserRow, r *domain.Re
 			st.Strategies = linearStrategies(st.Strategies)
 		}
 	}
+	if s.Policy != nil {
+		reqs, err := s.Policy.MergeRequirements(ctx, r, i, s.policyFacts(r, i))
+		if err != nil {
+			return nil, err
+		}
+		for _, rq := range reqs {
+			st.Requirements = append(st.Requirements, Requirement{Code: rq.Code, Met: rq.Met, Text: rq.Text})
+		}
+	}
 	st.CanMerge = true
 	for _, rq := range st.Requirements {
 		st.CanMerge = st.CanMerge && rq.Met
 	}
 	return st, nil
+}
+
+// policyFacts summarises a Pull Request for the Autonomy Policy: changed paths and lines and Generated-by trailers.
+func (s *Service) policyFacts(r *domain.Repo, i *domain.Issue) policy.PullFacts {
+	var f policy.PullFacts
+	doc, err := s.Browse.Open(r).Compare(i.Pull.BaseSHA, i.Pull.HeadSHA, browse.DiffOptions{})
+	if err != nil || doc == nil {
+		return f
+	}
+	for _, fd := range doc.Files {
+		f.Paths = append(f.Paths, fd.Path)
+		if fd.OldPath != "" {
+			f.Paths = append(f.Paths, fd.OldPath)
+		}
+		f.ChangedLines += fd.Added + fd.Deleted
+	}
+	for _, c := range doc.Commits {
+		if c.GeneratedBy != "" {
+			f.GeneratedBy = append(f.GeneratedBy, c.GeneratedBy)
+		}
+	}
+	return f
 }
 
 func actorID(u *store.UserRow) string {
@@ -184,6 +217,25 @@ func (s *Service) Merge(ctx context.Context, actor *store.UserRow, r *domain.Rep
 			if !rq.Met {
 				return nil, denied(rq.Code, rq.Text)
 			}
+		}
+	}
+	if s.Policy != nil {
+		facts := s.policyFacts(r, i)
+		reqs, err := s.Policy.MergeRequirements(ctx, r, i, facts)
+		if err != nil {
+			return nil, err
+		}
+		for _, rq := range reqs {
+			if !rq.Met {
+				return nil, denied(rq.Code, rq.Text)
+			}
+		}
+		strategy := in.Strategy
+		if strategy == "" && len(set.MergeStrategies) > 0 {
+			strategy = set.MergeStrategies[0]
+		}
+		if err := s.Policy.CheckMerge(ctx, r, actor.ID, strategy, facts.ChangedLines); err != nil {
+			return nil, err
 		}
 	}
 	if in.Strategy == "" {

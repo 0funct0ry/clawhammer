@@ -2,6 +2,7 @@ package api
 
 import (
 	"crypto/subtle"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -18,6 +19,7 @@ const (
 	CSRFHeader = "X-Clawhammer-CSRF"
 	sessionKey = "cwh.session"
 	tokenKey   = "cwh.token"
+	lockedKey  = "cwh.locked"
 )
 
 func noStore() gin.HandlerFunc {
@@ -80,6 +82,10 @@ func (d *Deps) loadSession(c *gin.Context) *auth.Session {
 			c.Set(tokenKey, t)
 			return s
 		}
+		var de *domain.Error
+		if errors.As(err, &de) && de.Kind == domain.ErrLocked {
+			c.Set(lockedKey, err)
+		}
 	}
 	return nil
 }
@@ -128,6 +134,10 @@ func (d *Deps) requireAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		s := d.loadSession(c)
 		if s == nil {
+			if v, ok := c.Get(lockedKey); ok { // a paused Agent's token
+				d.fail(c, v.(error))
+				return
+			}
 			Problem(c, http.StatusUnauthorized, "auth.required", "Sign in required", "you are not signed in")
 			return
 		}

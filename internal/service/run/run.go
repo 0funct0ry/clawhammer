@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +38,8 @@ type Service struct {
 	Logs *logs.Hub
 	// Triggers creates Runs from push and pull request Events; may be nil.
 	Triggers *Trigger
+	// Policy enforces Autonomy Policy trigger rules and quotas on Runs started by Agents; may be nil.
+	Policy *policy.Service
 
 	kick   chan struct{}
 	tokens jobTokens
@@ -117,6 +120,9 @@ func stepName(st model.Step) string {
 
 // Create inserts a Run with its Jobs and Steps in one transaction.
 func (s *Service) Create(ctx context.Context, p CreateParams) (*store.Run, error) {
+	if err := s.Policy.CheckRunTrigger(ctx, p.Repo, p.ActorID, p.Ref); err != nil {
+		return nil, err
+	}
 	now := s.Now()
 	pl := p.Plan
 	r := &store.Run{

@@ -14,8 +14,8 @@ export function setCsrf(token: string) { csrf = token; }
 export const csrfToken = () => csrf;
 
 /** Performs a JSON request (a Blob body, such as an avatar File, is sent as-is) and returns the parsed body (undefined for 204). Throws ApiError on non-2xx. */
-export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+export async function api<T = unknown>(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders };
   const form = typeof FormData !== "undefined" && body instanceof FormData;
   const raw = form || (typeof Blob !== "undefined" && body instanceof Blob);
   if (body !== undefined && !raw) headers["Content-Type"] = "application/json";

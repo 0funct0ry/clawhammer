@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/0funct0ry/clawhammer/internal/blob"
 	"github.com/0funct0ry/clawhammer/internal/gitengine"
+	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"strings"
 	"time"
 
@@ -245,6 +246,13 @@ func (b *Backend) resolveSecrets(ctx context.Context, repo *domain.Repo, r *stor
 	}
 	if r.Trigger == "push" && r.TriggerActorID == "" && repo.IsMirror {
 		return vals, []string{"Secrets are not available to Runs triggered by a Mirror"}
+	}
+	if b.Policy != nil && r.TriggerActorID != "" {
+		if ag, ok := b.Policy.AgentOf(ctx, r.TriggerActorID); ok {
+			if p, err := b.Policy.Effective(ctx, repo.OwnerID, repo.ID, ag.Slug); err != nil || !policy.SecretsAllowed(p) {
+				return vals, []string{"Secrets are not available to Runs triggered by an Agent (runs.secrets)"}
+			}
+		}
 	}
 	if b.Box == nil {
 		return vals, []string{"secrets are not available: no master key is configured"}

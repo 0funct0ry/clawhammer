@@ -33,6 +33,11 @@ func New(base, token string) *Client {
 
 // Do performs a JSON request; out (optional) receives the decoded 2xx body.
 func (c *Client) Do(ctx context.Context, method, path string, body, out any) error {
+	return c.DoWith(ctx, method, path, nil, body, out)
+}
+
+// DoWith is Do with extra request headers (for example If-Match).
+func (c *Client) DoWith(ctx context.Context, method, path string, headers map[string]string, body, out any) error {
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -51,6 +56,9 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 	}
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {

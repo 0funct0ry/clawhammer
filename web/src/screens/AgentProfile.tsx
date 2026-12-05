@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Box } from "../components/Box";
 import { Button } from "../components/Button";
+import { QuotaGauges } from "../components/policy/QuotaGauges";
 import { Who } from "../components/Who";
 import { api } from "../lib/api";
 import type { Agent } from "../lib/agents";
@@ -35,6 +36,7 @@ export function AgentProfile({ slug }: { owner: string; slug: string }) {
         <p style={{ padding: "0 14px" }}>{a.paused ? `Paused${a.pause_reason ? `: ${a.pause_reason}` : ""}. It cannot act until resumed.` : "Active."}</p>
       </Box>
       <Box title="Capabilities"><ul style={{ margin: 0, padding: "8px 14px 8px 32px" }}>{a.capabilities.map((c) => <li key={c}>{c}</li>)}</ul></Box>
+      <QuotaGauges slug={a.slug} />
       {r.data.can_manage && <AgentTokensPanel slug={a.slug} />}
     </div>
   );

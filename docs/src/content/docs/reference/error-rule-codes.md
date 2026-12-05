@@ -96,6 +96,12 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `branch.invalid_name` | 422 | invalid branch name |
 | `branch.not_restorable` | 404 | no restorable branch with that name |
 
+## `branches.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `branches.push_allow` | — | Agents may not push %s; only branches are allowed. |
+
 ## `bulk.*`
 
 | Code | HTTP | Message |
@@ -229,9 +235,12 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 
 | Code | HTTP | Message |
 | --- | --- | --- |
+| `merge.allowed` | — | The Autonomy Policy does not let Agents merge. |
 | `merge.base_moved` | 409 | the base branch changed while merging; try again |
+| `merge.max_changed_lines` | — | This change touches %d lines; Agents may merge at most %d. |
 | `merge.not_fast_forward` | 409 | the base branch has commits the head lacks; fast-forward is not possible |
 | `merge.nothing_to_merge` | 409 | the base branch already contains these changes |
+| `merge.strategies` | — | Agents may only merge with: %s. |
 
 ## `migration.*`
 
@@ -326,6 +335,17 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `pipeline.not_triggerable` | 422 | the Pipeline does not have this trigger at this ref |
 | `pipeline.validate.files` | 422 | send between 1 and 16 files |
 | `pipeline.validate.too_large` | 413 | Too large |
+
+## `policy.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `policy.admin_required` | 403 | you need admin access to explain an Agent's policy |
+| `policy.agent_required` | 422 | name the Agent to explain |
+| `policy.if_match_invalid` | 400 | If-Match must be the policy version number |
+| `policy.if_match_required` | 428 | send the policy version you read in an If-Match header (0 when none is set) |
+| `policy.invalid` | — | tier must be "off", "suggest" or "act" |
+| `policy.version_conflict` | 409 | the policy changed since you loaded it |
 
 ## `prefs.*`
 
@@ -531,6 +551,12 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `runner.scope` | — | scope must be site, owner or repo |
 | `runner.token_invalid` | 401 | invalid Runner token |
 | `runner.token_not_found` | 404 | registration token not found |
+
+## `runs.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `runs.trigger` | — | The Autonomy Policy does not let Agents trigger Runs. |
 
 ## `schedule.*`
 

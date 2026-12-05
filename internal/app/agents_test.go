@@ -65,6 +65,11 @@ func TestAgentLifecycleAndTrailerEnforcement(t *testing.T) {
 	if r := e.do("PUT", "/api/v1/repos/boss/atlas/collaborators/scout", map[string]any{"role": "write"}, boss, csrf); r.Code >= 300 {
 		t.Fatal(r.Code, r.Body.String())
 	}
+	// M21: the default policy keeps Agents off main; this Repository lets scout push anything to main.
+	if r := e.req("PUT", "/api/v1/repos/boss/atlas/policy", map[string]any{"tier": "act", "branches": map[string]any{"push_allow": []string{"main"}}, "paths": map[string]any{"allow": []string{"**"}, "protected": []string{}}},
+		map[string]string{"Cookie": "cwh_session=" + boss, "X-Clawhammer-CSRF": csrf, "If-Match": "0", "Content-Type": "application/json"}); r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
 	out, err := gitIn(t, work, "push", u.String(), "main")
 	if err == nil || !strings.Contains(out, "agent.generated_by_required") {
 		t.Fatalf("push without trailer must be refused: %v\n%s", err, out)
@@ -100,7 +105,7 @@ func TestAgentLifecycleAndTrailerEnforcement(t *testing.T) {
 	if out, err := gitIn(t, work, "push", u.String(), "main"); err == nil {
 		t.Fatalf("paused agent must not push:\n%s", out)
 	}
-	if r := e.req("GET", "/api/v1/user", nil, map[string]string{"Authorization": "Bearer " + secret}); r.Code != 401 {
+	if r := e.req("GET", "/api/v1/user", nil, map[string]string{"Authorization": "Bearer " + secret}); r.Code != 423 {
 		t.Fatalf("paused agent API: %d", r.Code)
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/migration"
 	"github.com/0funct0ry/clawhammer/internal/service/mirror"
 	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
+	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"github.com/0funct0ry/clawhammer/internal/service/release"
 	runsvc "github.com/0funct0ry/clawhammer/internal/service/run"
@@ -110,6 +111,8 @@ type Deps struct {
 	Agents        bool
 	// AgentSvc serves the Agent routes; nil unless agents.enabled.
 	AgentSvc *agent.Service
+	// Policy enforces and serves Autonomy Policies; nil unless agents.enabled.
+	Policy *policy.Service
 	// MCP mounts the embedded MCP endpoint (nil: not served). MCPPath is advertised in /meta.
 	MCP     interface{ Register(gin.IRouter) }
 	MCPPath string
@@ -169,7 +172,11 @@ func (d *Deps) fail(c *gin.Context, err error) {
 			domain.ErrNotFound: http.StatusNotFound, domain.ErrConflict: http.StatusConflict,
 			domain.ErrInvalid: http.StatusUnprocessableEntity, domain.ErrDenied: http.StatusForbidden,
 			domain.ErrTooLarge: http.StatusRequestEntityTooLarge, domain.ErrUnavailable: http.StatusServiceUnavailable,
+			domain.ErrLocked: http.StatusLocked, domain.ErrQuota: http.StatusTooManyRequests,
 		}[de.Kind]
+		if de.RetryAfter > 0 {
+			c.Header("Retry-After", strconv.Itoa(de.RetryAfter))
+		}
 		if de.Kind == domain.ErrUnavailable {
 			c.Header("Retry-After", "5")
 		}
@@ -291,7 +298,7 @@ func Register(r gin.IRouter, d *Deps) {
 	r.GET("/:owner/:repo/releases/latest", d.requireSetup(), d.optionalAuth(), d.latestRedirect)
 	r.GET("/:owner/:repo/releases.atom", d.requireSetup(), d.optionalAuth(), d.releasesAtom)
 
-	a := g.Group("", d.requireAuth(), d.idempotency())
+	a := g.Group("", d.requireAuth(), d.agentGuard(), d.idempotency())
 	a.POST("/auth/sign-out", d.signOut)
 	a.POST("/pipelines/validate", d.validatePipelines)
 	a.POST("/repos/:owner/:name/pipelines/:stem/plan", d.planPipeline)
@@ -305,6 +312,7 @@ func Register(r gin.IRouter, d *Deps) {
 	g.POST("/repos/:owner/:name/releases/:tag/assets", d.requireAuth(), d.uploadReleaseAsset)
 	d.mountWebhooks(a)
 	d.mountAgents(a)
+	d.mountPolicy(a)
 	d.mountMigrations(a)
 	d.mountMirrors(a)
 	d.mountNotifications(a)

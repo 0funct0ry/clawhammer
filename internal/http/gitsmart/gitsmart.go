@@ -7,6 +7,8 @@ package gitsmart
 import (
 	"compress/gzip"
 	"context"
+	"errors"
+	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"io"
 	"log/slog"
@@ -29,7 +31,9 @@ type Handler struct {
 	Tokens  *token.Service
 	Engine  *gitengine.Engine
 	Protect *protect.Service
-	Log     *slog.Logger
+	// Policy answers 423 agent.paused for a paused Agent; may be nil.
+	Policy *policy.Service
+	Log    *slog.Logger
 	// Jobs authenticates Runner clone tokens (read-only, one Repository); may be nil.
 	Jobs interface {
 		AuthenticateJobToken(secret string) (repoID string, ok bool)
@@ -112,11 +116,22 @@ func (h *Handler) authorize(c *gin.Context, write bool) (*domain.Repo, *store.Us
 	if secret != "" {
 		var err error
 		if tok, user, err = h.Tokens.Authenticate(c.Request.Context(), secret); err != nil {
+			var de *domain.Error
+			if errors.As(err, &de) && de.Kind == domain.ErrLocked {
+				h.refuse(c, http.StatusLocked, de.Rule+": "+de.Msg)
+				return nil, nil
+			}
 			h.challenge(c)
 			return nil, nil
 		}
 	}
 
+	if user != nil && user.IsAgent() {
+		if err := h.Policy.Locked(c.Request.Context(), user.ID); err != nil {
+			h.refuse(c, http.StatusLocked, policy.RulePaused+": "+err.Error())
+			return nil, nil
+		}
+	}
 	r, moved, err := h.Repos.ResolveMoved(c.Request.Context(), c.Param("owner"), name)
 	if user == nil {
 		// Anonymous: only reads of public Repositories pass. Everything else gets a

@@ -8,6 +8,26 @@ Every tool is also reachable over REST with the same permissions: the **REST** c
 
 ## Identity
 
+### `policy_explain`
+
+Explain whether an Agent may do an action here (push, pr.open, pr.ready, merge, run.trigger) on a branch and paths: the decision per path with the matching rule, plus quota usage.
+
+- **Kind:** read-only
+- **Scopes (any of):** `repo:read`
+- **REST:** `GET /repos/{owner}/{name}/policy/explain`
+
+| Argument | Type | Required | Description |
+|---|---|---|---|
+| `action` | string |  | push, pr.open, pr.ready, merge or run.trigger (default push) |
+| `agent` | string |  | Agent slug to explain; defaults to the calling Agent |
+| `draft` | boolean |  | for pr.open: the Pull Request is a draft |
+| `lines` | integer |  | changed lines, for action merge |
+| `owner` | string | yes | Repository owner (user or Organization slug) |
+| `paths` | array |  | changed paths to check against the path rules |
+| `ref` | string |  | branch the action targets, e.g. main or agent/scout/fix |
+| `repo` | string | yes | Repository name |
+| `strategy` | string |  | merge strategy, for action merge |
+
 ### `whoami`
 
 Return the calling principal, token scopes, repository allow-list (null = all), expiry, enabled features and the tools visible to this session.

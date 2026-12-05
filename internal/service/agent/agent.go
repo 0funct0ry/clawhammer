@@ -316,7 +316,10 @@ func (s *Service) Pause(ctx context.Context, actor *store.UserRow, slug, reason 
 		if err := q.SetAgentPaused(ctx, a.ID, &now, reason); err != nil {
 			return err
 		}
-		return s.audit(ctx, q, actor, a, "agent.pause")
+		if err := s.audit(ctx, q, actor, a, "agent.pause"); err != nil {
+			return err
+		}
+		return q.InsertEvent(ctx, "agent.paused", a.OwnerID, "", actor.ID, map[string]any{"agent": a.Slug, "reason": reason, "by": actor.Username}, now)
 	})
 	if err != nil {
 		return nil, err
@@ -335,7 +338,13 @@ func (s *Service) Resume(ctx context.Context, actor *store.UserRow, slug string)
 		if err := q.SetAgentPaused(ctx, a.ID, nil, ""); err != nil {
 			return err
 		}
-		return s.audit(ctx, q, actor, a, "agent.resume")
+		if err := q.ResetRunaway(ctx, a.ID); err != nil { // a fresh start for the runaway guard
+			return err
+		}
+		if err := s.audit(ctx, q, actor, a, "agent.resume"); err != nil {
+			return err
+		}
+		return q.InsertEvent(ctx, "agent.resumed", a.OwnerID, "", actor.ID, map[string]any{"agent": a.Slug, "by": actor.Username}, s.Now())
 	})
 	if err != nil {
 		return nil, err

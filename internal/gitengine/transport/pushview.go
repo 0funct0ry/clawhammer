@@ -2,6 +2,7 @@ package transport
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/go-git/go-git/v6/plumbing"
 	"github.com/go-git/go-git/v6/plumbing/object"
@@ -106,5 +107,76 @@ func (v *PushView) NewCommits(tips []string, limit int) ([]string, error) {
 		out = append(out, h.String())
 		queue = append(queue, c.ParentHashes...)
 	}
+	return out, nil
+}
+
+// ChangedPaths returns the sorted paths touched by the commits a push adds on the way to tip: the
+// union of each new commit's tree diff against its parent (rename detection off, so a rename counts
+// both paths). A merge commit counts only paths that differ from every parent, so merging the default
+// branch into a topic branch does not attribute the default branch's own changes to the pusher. For a
+// new branch the new commits are exactly those beyond the default branch (SPEC §7.4 step 5).
+func (v *PushView) ChangedPaths(tip string, limit int) ([]string, error) {
+	news, err := v.NewCommits([]string{tip}, limit)
+	if err != nil {
+		return nil, err
+	}
+	set := map[string]bool{}
+	for _, sha := range news {
+		c, err := object.GetCommit(v.store, plumbing.NewHash(sha))
+		if err != nil {
+			return nil, err
+		}
+		tree, err := c.Tree()
+		if err != nil {
+			return nil, err
+		}
+		var common map[string]bool
+		for i, ph := range c.ParentHashes {
+			pc, err := object.GetCommit(v.store, ph)
+			if err != nil {
+				return nil, err
+			}
+			ptree, err := pc.Tree()
+			if err != nil {
+				return nil, err
+			}
+			changes, err := object.DiffTree(ptree, tree)
+			if err != nil {
+				return nil, err
+			}
+			cur := map[string]bool{}
+			for _, ch := range changes {
+				if ch.From.Name != "" {
+					cur[ch.From.Name] = true
+				}
+				if ch.To.Name != "" {
+					cur[ch.To.Name] = true
+				}
+			}
+			if i == 0 {
+				common = cur
+				continue
+			}
+			for p := range common {
+				if !cur[p] {
+					delete(common, p)
+				}
+			}
+		}
+		if len(c.ParentHashes) == 0 { // root commit: every file is new
+			common = map[string]bool{}
+			if err := tree.Files().ForEach(func(f *object.File) error { common[f.Name] = true; return nil }); err != nil {
+				return nil, err
+			}
+		}
+		for p := range common {
+			set[p] = true
+		}
+	}
+	out := make([]string, 0, len(set))
+	for p := range set {
+		out = append(out, p)
+	}
+	sort.Strings(out)
 	return out, nil
 }

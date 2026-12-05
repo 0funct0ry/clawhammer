@@ -38,6 +38,21 @@ var hints = map[string]string{
 	"pull.stale":           "re-read the PR with pr_get and retry with the new etag",
 	"issue.stale":          "re-read the Issue with issue_get and retry with the new etag",
 	"rate.limited":         "slow down and retry after the given seconds",
+	// Autonomy Policy rules (M21); the same codes as Git and REST.
+	"policy.tier":           "the Agent's autonomy tier does not allow this; ask the Sponsor, or call policy_explain",
+	"policy.branch":         "push to your own branch (agent/<slug>/...) and open a draft Pull Request; see policy_explain",
+	"policy.path.deny":      "this path is off limits to Agents; call policy_explain for the matching rule",
+	"policy.path.protected": "change protected paths on your own branch and open a Pull Request a User approves",
+	"policy.merge":          "a User must merge this Pull Request; see policy_explain for the merge limits",
+	"policy.human_approval": "ask a User with write access to approve the Pull Request",
+	"pipeline.trigger":      "the policy does not let this Agent trigger Runs here; see policy_explain",
+	"agent.paused":          "this Agent is paused; its Sponsor must resume it",
+	"agent.capability":      "the Agent lacks the needed capability; ask the Sponsor to grant it",
+	"quota.api_calls":       "slow down and retry after the given seconds",
+	"quota.pushes":          "wait for the hourly pushes quota to free up, or batch commits into one push",
+	"quota.open_prs":        "finish or close an open Pull Request first",
+	"quota.concurrent_runs": "wait for a running Run to finish",
+	"quota.runner_minutes":  "the daily Runner minutes are used up; retry tomorrow or ask the Sponsor",
 }
 
 const genericHint = "check the arguments, or whether the token has the needed scope and role"
@@ -54,7 +69,7 @@ func mapError(err error, requestID string) error {
 	}
 	var de *domain.Error
 	if errors.As(err, &de) {
-		te := &toolError{Rule: de.Rule, Message: de.Msg, Status: statusOf(de)}
+		te := &toolError{Rule: de.Rule, Message: de.Msg, Status: statusOf(de), Retry: de.RetryAfter}
 		te.Hint = hints[de.Rule]
 		if te.Hint == "" {
 			te.Hint = genericHint
@@ -78,6 +93,10 @@ func statusOf(de *domain.Error) int {
 		return http.StatusRequestEntityTooLarge
 	case errors.Is(de.Kind, domain.ErrUnavailable):
 		return http.StatusServiceUnavailable
+	case errors.Is(de.Kind, domain.ErrLocked):
+		return http.StatusLocked
+	case errors.Is(de.Kind, domain.ErrQuota):
+		return http.StatusTooManyRequests
 	}
 	return http.StatusInternalServerError
 }

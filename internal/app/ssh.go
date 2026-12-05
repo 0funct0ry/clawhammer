@@ -24,7 +24,7 @@ func NewSSH(cfg *config.Config, deps *api.Deps, log *slog.Logger) (*sshd.Server,
 		keyPath = filepath.Join(cfg.Server.DataDir, "ssh", "host_ed25519")
 	}
 	srv, err := sshd.New(sshd.Options{Listen: cfg.SSH.Listen, HostKeyPath: keyPath}, sshd.Deps{
-		Keys: deps.SSHKeys, Repos: deps.Repos, Protect: deps.Protect, Log: log,
+		Keys: deps.SSHKeys, Repos: deps.Repos, Protect: deps.Protect, Policy: deps.Policy, Log: log,
 		Ready: func(ctx context.Context) bool { ok, _ := deps.Principal.SetupComplete(ctx); return ok },
 	})
 	if err != nil {

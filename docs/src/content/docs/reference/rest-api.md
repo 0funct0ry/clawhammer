@@ -59,6 +59,7 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | `GET /agents/{slug}` | Get agent |  |  |
 | `PATCH /agents/{slug}` | Edit agent |  |  |
 | `POST /agents/{slug}/pause` | Pause agent |  |  |
+| `GET /agents/{slug}/quota` | Agent quota usage |  |  |
 | `POST /agents/{slug}/resume` | Resume agent |  |  |
 | `POST /agents/{slug}/ssh-keys` | Add agent SSH key |  |  |
 | `GET /agents/{slug}/tokens` | List agent tokens |  |  |
@@ -457,6 +458,19 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | `POST /repos/{owner}/{name}/pipelines/{stem}/runs` | Dispatch run | `pipelines:write`, `repo:write` |  |
 | `GET /repos/{owner}/{name}/pipelines/{stem}/schedules` | List schedules |  |  |
 | `POST /repos/{owner}/{name}/pipelines/{stem}/schedules/{index}/run` | Run schedule |  |  |
+
+## policy
+
+| Endpoint | Description | Scopes | Rules |
+| --- | --- | --- | --- |
+| `GET /orgs/{org}/policy` | Get org Autonomy Policy defaults |  |  |
+| `PUT /orgs/{org}/policy` | Set org Autonomy Policy defaults |  |  |
+| `GET /repos/{owner}/{name}/policy` | Get Autonomy Policy |  |  |
+| `PUT /repos/{owner}/{name}/policy` | Set Autonomy Policy |  |  |
+| `GET /repos/{owner}/{name}/policy/denials` | Policy denials |  |  |
+| `GET /repos/{owner}/{name}/policy/explain` | Explain Autonomy Policy | `repo:read` |  |
+| `GET /user/policy` | Get my Autonomy Policy defaults |  |  |
+| `PUT /user/policy` | Set my Autonomy Policy defaults |  |  |
 
 ## principals
 

@@ -135,7 +135,12 @@ func (s *Service) Authenticate(ctx context.Context, secret string) (*domain.Toke
 	var u *store.UserRow
 	var err2 error
 	if agent {
-		u, _, err2 = q.AgentUser(ctx, t.PrincipalID, now)
+		var ag *domain.Agent
+		u, ag, err2 = q.AgentUser(ctx, t.PrincipalID, now)
+		if err2 == nil && u.DisabledAt != nil && ag.PausedAt != nil {
+			// A paused Agent is locked, not unknown: callers answer 423 agent.paused (SPEC §14.4).
+			return nil, nil, domain.Err(domain.ErrLocked, "agent.paused", "Agent "+ag.Slug+" is paused; its Sponsor must resume it.")
+		}
 	} else {
 		u, err2 = q.UserByID(ctx, t.PrincipalID)
 	}

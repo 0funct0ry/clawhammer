@@ -13,6 +13,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
+	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/pull"
 	"github.com/0funct0ry/clawhammer/internal/service/release"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
@@ -46,6 +47,8 @@ type Env struct {
 	ServerURL string
 	Version   string
 	Agents    bool
+	// Policy serves policy_explain and enforces Autonomy Policies on API quotas; nil unless agents.enabled.
+	Policy    *policy.Service
 	Repos     *repo.Service
 	Browse    *browse.Service
 	Issues    *issue.Service

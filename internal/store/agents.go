@@ -213,6 +213,7 @@ func (q *Q) AgentUser(ctx context.Context, id string, now time.Time) (*UserRow, 
 // AuditFilter narrows the audit viewers.
 type AuditFilter struct {
 	Actor, Action, Decision, Rule, OnBehalfOf string
+	SubjectPrefix                             string
 	Since, Until                              *time.Time
 }
 
@@ -225,6 +226,9 @@ func (f AuditFilter) where(q *Q) (string, []any) {
 	}
 	if f.Action != "" {
 		add(`a.action LIKE ?`, f.Action+"%")
+	}
+	if f.SubjectPrefix != "" {
+		add(`a.subject LIKE ?`, f.SubjectPrefix+"%")
 	}
 	if f.Decision != "" {
 		add(`a.decision = ?`, f.Decision)

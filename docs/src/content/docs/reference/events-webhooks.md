@@ -50,8 +50,11 @@ Everything that happens in clawhammer is an **Event**: appended to an outbox in 
 - `mirror.failed`
 - `migration.completed`
 - `migration.failed`
+- `agent.paused`
+- `agent.resumed`
+- `policy.denied`
 
-Reserved (documented, not emitted yet): `lease.claimed`, `lease.renewed`, `lease.released`, `lease.expired`, `lease.broken`, `plan.proposed`, `plan.decided`, `trajectory.attached`, `agent.paused`, `agent.resumed`, `policy.denied`.
+Reserved (documented, not emitted yet): `lease.claimed`, `lease.renewed`, `lease.released`, `lease.expired`, `lease.broken`, `plan.proposed`, `plan.decided`, `trajectory.attached`.
 
 ## Envelope
 

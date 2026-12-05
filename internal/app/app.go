@@ -8,6 +8,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/archive"
 	"github.com/0funct0ry/clawhammer/internal/service/migration"
 	"github.com/0funct0ry/clawhammer/internal/service/mirror"
+	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/release"
 	"github.com/0funct0ry/clawhammer/internal/service/runners"
 	"net"
@@ -89,6 +90,12 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	protection.Codeowners = reviews.CodeownerGap
 	protection.Dismiss = reviews.DismissApprovals
 	pulls.Protect = protection
+	var pol *policy.Service // Autonomy Policies exist only when Agent features are on (M21)
+	if cfg.Agents.Enabled {
+		pol = policy.New(st, repos.Access, cfg.Agents.DefaultTier)
+		protection.Policy = pol
+		pulls.Policy = pol
+	}
 	br.Verify = protection.CommitState
 	br.Protected = protection.IsProtected
 	reviews.Protect = protection
@@ -133,6 +140,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	}
 	trig := &runsvc.Trigger{Runs: runs, Pipelines: pipelines, Engine: eng, Access: repos.Access, ServerURL: cfg.Server.URL, MaxRefsPerPush: cfg.Pipelines.MaxRefsPerPush, Lag: time.Second}
 	runs.Triggers = trig
+	runs.Policy = pol
 	starter := &runsvc.Starter{Runs: runs, Pipelines: pipelines, Engine: eng, ServerURL: cfg.Server.URL}
 	scheduler := &runsvc.Scheduler{Starter: starter, Store: st, Log: log}
 	if cfg.Pipelines.MaxQueuedRuns > 0 {
@@ -224,7 +232,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		agentSvc = agentsvc.New(st, tokens, sshKeys, true)
 	}
 	var mcpH api.Deps
-	mcpEnv := mcp.NewEnv(&mcp.Env{Cfg: cfg.MCP, Tokens: tokens, Registry: mcp.DefaultRegistry(), Repos: repos, Browse: br, Issues: issues, Pulls: pulls, Reviews: reviews, Store: st, Runs: runs, Starter: starter, Pipelines: pipelines, Logs: hub, Releases: rels, Bus: eb, Log: log, ServerURL: cfg.Server.URL, Version: info.Version, Agents: cfg.Agents.Enabled})
+	mcpEnv := mcp.NewEnv(&mcp.Env{Cfg: cfg.MCP, Tokens: tokens, Registry: mcp.DefaultRegistry(), Repos: repos, Browse: br, Issues: issues, Pulls: pulls, Reviews: reviews, Store: st, Runs: runs, Starter: starter, Pipelines: pipelines, Logs: hub, Releases: rels, Bus: eb, Log: log, ServerURL: cfg.Server.URL, Version: info.Version, Agents: cfg.Agents.Enabled, Policy: pol})
 	mcpH.MCPPath = cfg.MCP.Path
 	if cfg.MCP.Enabled {
 		mcpH.MCP = mcp.NewHandler(mcpEnv)
@@ -238,7 +246,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		MaxHookBody: hookMax, Starter: starter, Scheduler: scheduler,
 		SecretBox: box, Masker: masker, Secrets: secSvc, RedirectDownloads: cfg.Storage.Kind == "s3" && cfg.Storage.S3.RedirectDownloads,
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: tokens, SSHKeys: sshKeys, AgentSvc: agentSvc, Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
+		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: tokens, SSHKeys: sshKeys, AgentSvc: agentSvc, Policy: pol, Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -258,7 +266,7 @@ func NewRouter(deps *api.Deps, trustedProxies []string, ui fs.FS) *gin.Engine {
 	if deps.MCP != nil {
 		deps.MCP.Register(r)
 	}
-	(&gitsmart.Handler{Repos: deps.Repos, Tokens: deps.Tokens, Engine: deps.Repos.Engine, Protect: deps.Protect, Log: deps.Log, Jobs: deps.Runs,
+	(&gitsmart.Handler{Repos: deps.Repos, Tokens: deps.Tokens, Engine: deps.Repos.Engine, Protect: deps.Protect, Policy: deps.Policy, Log: deps.Log, Jobs: deps.Runs,
 		Ready: func(c *gin.Context) bool { ok, _ := deps.Principal.SetupComplete(c.Request.Context()); return ok }}).Register(r)
 	web.Register(r, ui)
 	return r
@@ -361,6 +369,9 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 	go sweepEvents(ctx, st, cfg.Events.Retention)
 	deps.Webhooks.Start(ctx)
 	deps.Notify.Start(ctx)
+	if deps.Policy != nil {
+		deps.Policy.Start(ctx, deps.Bus)
+	}
 	go sweepNotifications(ctx, st, cfg.Notifications.DoneRetention)
 	go sweepDeliveries(ctx, st, cfg.Webhooks.DeliveryRetention)
 	go func() {

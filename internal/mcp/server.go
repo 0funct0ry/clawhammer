@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -89,6 +90,11 @@ func (h *Handler) serve(c *gin.Context) {
 		return
 	}
 	t, u, err := e.Tokens.Authenticate(c.Request.Context(), strings.TrimSpace(strings.TrimPrefix(hdr, "Bearer ")))
+	var locked *domain.Error
+	if errors.As(err, &locked) && locked.Kind == domain.ErrLocked {
+		problem(c, http.StatusLocked, locked.Rule, locked.Msg)
+		return
+	}
 	if err != nil {
 		c.Header("WWW-Authenticate", `Bearer error="invalid_token"`)
 		problem(c, http.StatusUnauthorized, "auth.invalid_token", "invalid or expired token")
@@ -102,6 +108,20 @@ func (h *Handler) serve(c *gin.Context) {
 		c.Header("Retry-After", strconv.Itoa(retry))
 		problem(c, http.StatusTooManyRequests, "rate.limited", "too many requests")
 		return
+	}
+	if u.IsAgent() {
+		if err := e.Policy.APICall(c.Request.Context(), u.ID); err != nil {
+			var de *domain.Error
+			if errors.As(err, &de) {
+				if de.RetryAfter > 0 {
+					c.Header("Retry-After", strconv.Itoa(de.RetryAfter))
+				}
+				problem(c, statusOf(de), de.Rule, de.Msg)
+				return
+			}
+			problem(c, http.StatusInternalServerError, "internal", "internal error")
+			return
+		}
 	}
 	n := Narrowing{ReadOnly: c.Query("readonly") == "1" || c.Query("readonly") == "true"}
 	if ts := c.Query("toolsets"); ts != "" {

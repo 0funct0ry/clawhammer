@@ -1,3 +1,4 @@
+const SettingsPolicy = lazy(() => import("./SettingsPolicy").then((m) => ({ default: m.SettingsPolicy })));
 const MirrorsPanel = lazy(() => import("./MirrorsPanel").then((m) => ({ default: m.MirrorsPanel })));
 const WebhooksPanel = lazy(() => import("./WebhooksPanel").then((m) => ({ default: m.WebhooksPanel })));
 import { lazy, Suspense, useState } from "react";
@@ -25,7 +26,6 @@ import { CiEntriesPanel } from "./CiEntriesPanel";
 import { DeployKeysPanel } from "./DeployKeysPanel";
 import { ProtectionPanel } from "./ProtectionPanel";
 import { NotFound } from "./NotFound";
-import { SettingsPolicy } from "./SettingsPolicy";
 import { TransferRepoDialog } from "./TransferRepoDialog";
 import { VisibilityDialog } from "./VisibilityDialog";
 
@@ -74,7 +74,7 @@ export function RepoSettings({ owner, repo, section = "repository" }: { owner: s
     <div className="page">
       <RepoHead owner={owner} repo={repo} tab="settings" visibility={vis ?? undefined} />
       <SettingsLayout groups={GROUPS} base={b} active={section} agents={agents} title={title} description={description}>
-        {section === "agents" && <SettingsPolicy />}
+        {section === "agents" && <Suspense fallback={null}><SettingsPolicy owner={owner} repo={repo} /></Suspense>}
         {section === "repository" && <>
           <div>
             {info.data && <FormRow label="Description" htmlFor="s-desc"><Input id="s-desc" value={desc ?? info.data.repo.description} onChange={(e) => setDesc(e.target.value)} /></FormRow>}

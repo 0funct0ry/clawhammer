@@ -22,6 +22,9 @@ var (
 	// ErrTooLarge maps to 413 and ErrUnavailable to 503 (with Retry-After: 5).
 	ErrTooLarge    = errors.New("too large")
 	ErrUnavailable = errors.New("unavailable")
+	// ErrLocked maps to 423 (a paused Agent) and ErrQuota to 429 with Retry-After (M21).
+	ErrLocked = errors.New("locked")
+	ErrQuota  = errors.New("quota exceeded")
 )
 
 // Error is a typed error carrying a stable rule code and a human message.
@@ -29,6 +32,8 @@ type Error struct {
 	Kind error
 	Rule string
 	Msg  string
+	// RetryAfter is the seconds a client should wait (quota denials); 0 when not applicable.
+	RetryAfter int
 }
 
 func (e *Error) Error() string { return e.Msg }

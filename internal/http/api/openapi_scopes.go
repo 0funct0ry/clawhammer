@@ -25,6 +25,7 @@ var mcpScopes = map[string][]string{
 	"PATCH /repos/{owner}/{name}/pulls/{n}":            {"issues:write", "repo:write"},
 	"POST /repos/{owner}/{name}/pulls/{n}/reviews":     {"issues:write", "repo:write"},
 	"POST /repos/{owner}/{name}/pulls/{n}/merge":       {"issues:write", "repo:write"},
+	"GET /repos/{owner}/{name}/policy/explain":         {"repo:read"},
 	"GET /repos/{owner}/{name}/pipelines":              {"repo:read"},
 	"POST /pipelines/validate":                         {"repo:read"},
 	"GET /repos/{owner}/{name}/runs":                   {"repo:read"},

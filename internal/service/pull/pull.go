@@ -16,6 +16,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
+	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/store"
@@ -39,8 +40,9 @@ type Protector interface {
 
 // Service manages Pull Requests.
 type Service struct {
-	Reviews ReviewHooks // optional
-	Protect Protector   // optional
+	Reviews ReviewHooks     // optional
+	Protect Protector       // optional
+	Policy  *policy.Service // optional: Autonomy Policy enforcement for Agents (M21)
 
 	Store  *store.Store
 	Access *access.Service
@@ -140,6 +142,12 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, r *domain.Re
 		return nil, err
 	}
 	if err := s.readable(ctx, actor, r); err != nil {
+		return nil, err
+	}
+	if err := s.Policy.Enforce(ctx, r, actor.ID, policy.Request{Action: policy.ActPROpen, Draft: in.Draft}); err != nil {
+		return nil, err
+	}
+	if err := s.Policy.CheckOpenPRs(ctx, r, actor.ID); err != nil {
 		return nil, err
 	}
 	if in.Base == "" {
@@ -396,6 +404,11 @@ func (s *Service) SetDraft(ctx context.Context, actor *store.UserRow, r *domain.
 	}
 	if i.Pull.IsDraft == draft {
 		return i, nil
+	}
+	if !draft {
+		if err := s.Policy.Enforce(ctx, r, actor.ID, policy.Request{Action: policy.ActPRReady}); err != nil {
+			return nil, err
+		}
 	}
 	err = s.Store.Tx(ctx, func(q *store.Q) error {
 		if err := q.SetPullDraft(ctx, i.ID, draft); err != nil {
