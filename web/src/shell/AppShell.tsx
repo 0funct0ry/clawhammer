@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { CommandPalette, type Command } from "../components/CommandPalette";
 import { Toast } from "../components/Toast";
-import { toggleAgents, useShowAgents } from "../lib/agentFeatures";
+import { useShowAgents } from "../lib/agentFeatures";
 import { api } from "../lib/api";
 import { encodePath, repoApi, type RefDoc } from "../lib/browse";
 import { useUser } from "../lib/session";
@@ -78,7 +78,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       { id: "a", group: "Agents", label: "Agents", hint: "g a", agent: true, run: () => navigate("/agents") },
       { id: "l", group: "Agents", label: "Leases", hint: "g l", agent: true, run: () => navigate("/leases") },
       { id: "theme", group: "Actions", label: "Toggle theme", run: toggleTheme },
-      ...(import.meta.env.DEV ? [{ id: "agents", group: "Actions", label: "Toggle agent features (demo)", run: toggleAgents }] : []),
       { id: "org", group: "Actions", label: "New Organization", run: () => setCreateOrg(true) },
       { id: "repo", group: "Actions", label: "New Repository", run: () => setCreate(true) },
       { id: "newrepo", group: "Actions", label: "New Repository (full page)", run: () => navigate("/new/repo") },

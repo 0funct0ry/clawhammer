@@ -152,6 +152,13 @@ func (d *Deps) profile(c *gin.Context) {
 func (d *Deps) principalProfile(c *gin.Context) {
 	u, err := d.Principal.Profile(c.Request.Context(), c.Param("slug"))
 	if err != nil {
+		if d.Agents && d.AgentSvc != nil {
+			if a, aerr := d.AgentSvc.Get(c.Request.Context(), actor(c), c.Param("slug")); aerr == nil {
+				c.JSON(http.StatusOK, gin.H{"kind": "agent", "slug": a.Slug, "display_name": a.DisplayName, "sponsor": a.Sponsor,
+					"client": a.Client, "provider": a.Provider, "model": a.Model, "paused": a.Paused})
+				return
+			}
+		}
 		d.fail(c, err)
 		return
 	}

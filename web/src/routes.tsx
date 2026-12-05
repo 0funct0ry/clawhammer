@@ -90,7 +90,7 @@ export const routes: Route[] = [
   { pattern: "/-/transfers", render: () => <Transfers /> },
   { pattern: "/-/starred", render: () => <Starred /> },
   { pattern: "/-/components", render: () => <Suspense fallback={null}><ComponentGallery /></Suspense> },
-  { pattern: "/:owner/-/agents", render: () => <AgentsList /> },
+  { pattern: "/:owner/-/agents", render: (p) => <AgentsList owner={p.owner} /> },
   { pattern: "/:owner/-/agents/:slug", render: (p) => <AgentProfile owner={p.owner} slug={p.slug} /> },
   { pattern: "/:owner/-/settings", render: (p) => <OrgSettings org={p.owner} /> },
   { pattern: "/:owner/-/settings/:section", render: (p) => <OrgSettings org={p.owner} section={p.section} /> },

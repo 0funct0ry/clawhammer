@@ -150,7 +150,13 @@ func (s *Server) authorize(ctx context.Context, id *sshkey.Identity, r *domain.R
 	if !write {
 		return nil
 	}
-	switch d := ac.Effective(ctx, sub, r, access.Write); {
+	d := access.Decision{}
+	if id.Owner != nil && id.Owner.IsAgent() {
+		d = ac.EffectiveCap(ctx, sub, r, access.Write, domain.CapPush)
+	} else {
+		d = ac.Effective(ctx, sub, r, access.Write)
+	}
+	switch {
 	case d.Allow:
 		return nil
 	case d.Rule == "access.archived":

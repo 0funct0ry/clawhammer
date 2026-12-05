@@ -38,6 +38,9 @@ type Service struct {
 	Dismiss    func(ctx context.Context, i *domain.Issue, reason string)
 	Codeowners func(ctx context.Context, r *domain.Repo, i *domain.Issue) []string
 	Now        func() time.Time
+	// RequireGeneratedBy refuses an Agent's push unless every new commit carries a matching
+	// Generated-by trailer (SPEC §10.3). Zero value off; the app sets it from agents.* config.
+	RequireGeneratedBy bool
 }
 
 // New returns a protection Service.
@@ -215,6 +218,9 @@ func deny(rule, path, detail string) *gitengine.Denial {
 
 // CheckPush is the receive-pack evaluate hook for protection rules (SPEC §7.4 step 5).
 func (s *Service) CheckPush(ctx context.Context, r *domain.Repo, actorID string, cmds []gitengine.Command, v *gitengine.PushView) error {
+	if err := s.checkGeneratedBy(ctx, actorID, cmds, v); err != nil {
+		return err
+	}
 	for _, c := range cmds {
 		kind, name := refKind(c.Ref)
 		if kind == "" {
@@ -251,6 +257,36 @@ func (s *Service) CheckPush(ctx context.Context, r *domain.Repo, actorID string,
 				if s.Sigs.Verify(ctx, pc.Signature, pc.Payload, pc.CommitterEmail).State != signature.Verified {
 					return deny("protection.signed_commits", sha, fmt.Sprintf("Commit %s is not signed with a verified key; %q requires verified signatures.", sha[:7], name))
 				}
+			}
+		}
+	}
+	return nil
+}
+
+// checkGeneratedBy enforces the Generated-by trailer on Agent pushes (§10.3, rule agent.generated_by_required).
+func (s *Service) checkGeneratedBy(ctx context.Context, actorID string, cmds []gitengine.Command, v *gitengine.PushView) error {
+	if !s.RequireGeneratedBy || strings.HasPrefix(actorID, "deploy:") {
+		return nil
+	}
+	p, err := s.Store.Q().PrincipalByID(ctx, actorID)
+	if err != nil || p.Kind != domain.KindAgent {
+		return nil
+	}
+	for _, c := range cmds {
+		if c.IsDelete() {
+			continue
+		}
+		news, err := v.NewCommits([]string{c.New}, 5000)
+		if err != nil {
+			return err
+		}
+		for _, sha := range news {
+			pc, err := v.Commit(sha)
+			if err != nil {
+				return err
+			}
+			if val, ok := domain.GeneratedBy(pc.Message); !ok || !domain.GeneratedByMatches(val, p.Slug) {
+				return deny("agent.generated_by_required", sha, fmt.Sprintf("Commit %s needs a trailer `Generated-by: %s (<provider>/<model>)`; pushes by Agents must carry one.", sha[:7], p.Slug))
 			}
 		}
 	}

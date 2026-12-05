@@ -51,6 +51,26 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | `POST /admin/users/{user}/enable` | Enable user |  |  |
 | `POST /admin/users/{user}/promote` | Promote user |  |  |
 
+## agents
+
+| Endpoint | Description | Scopes | Rules |
+| --- | --- | --- | --- |
+| `DELETE /agents/{slug}` | Delete agent |  |  |
+| `GET /agents/{slug}` | Get agent |  |  |
+| `PATCH /agents/{slug}` | Edit agent |  |  |
+| `POST /agents/{slug}/pause` | Pause agent |  |  |
+| `POST /agents/{slug}/resume` | Resume agent |  |  |
+| `POST /agents/{slug}/ssh-keys` | Add agent SSH key |  |  |
+| `GET /agents/{slug}/tokens` | List agent tokens |  |  |
+| `POST /agents/{slug}/tokens` | Create agent token |  |  |
+| `DELETE /agents/{slug}/tokens/{id}` | Revoke agent token |  |  |
+| `PUT /orgs/{org}/agent-settings` | Org agent switch |  |  |
+| `GET /orgs/{org}/agents` | List org agents |  |  |
+| `POST /orgs/{org}/agents` | Create org agent |  |  |
+| `PUT /user/agent-settings` | Account agent switch |  |  |
+| `GET /user/agents` | List my agents |  |  |
+| `POST /user/agents` | Create personal agent |  |  |
+
 ## archive
 
 | Endpoint | Description | Scopes | Rules |

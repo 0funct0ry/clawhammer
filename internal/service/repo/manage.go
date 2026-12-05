@@ -24,6 +24,21 @@ func (s *Service) Grants(ctx context.Context, actor *store.UserRow, r *domain.Re
 	return g, err
 }
 
+// principalID resolves a collaborator: a User, or an Agent when agent features are on.
+func (s *Service) principalID(ctx context.Context, slug string) (string, error) {
+	slug = strings.ToLower(slug)
+	q := s.Store.Q()
+	if u, err := q.UserByUsername(ctx, slug); err == nil {
+		return u.ID, nil
+	}
+	if s.Agents {
+		if a, err := q.AgentBySlug(ctx, slug); err == nil {
+			return a.ID, nil
+		}
+	}
+	return "", domain.UserNotFound(slug)
+}
+
 // AddCollaborator grants a user a direct role on a Repository.
 func (s *Service) AddCollaborator(ctx context.Context, actor *store.UserRow, r *domain.Repo, username, role string) error {
 	if !s.Can(ctx, actor, r, Admin) {
@@ -32,11 +47,11 @@ func (s *Service) AddCollaborator(ctx context.Context, actor *store.UserRow, r *
 	if !validRole(role) {
 		return domain.Err(domain.ErrInvalid, "access.role_invalid", "role must be read, write or admin")
 	}
-	u, err := s.Store.Q().UserByUsername(ctx, strings.ToLower(username))
+	id, err := s.principalID(ctx, username)
 	if err != nil {
-		return domain.UserNotFound(username)
+		return err
 	}
-	return s.Store.Tx(ctx, func(q *store.Q) error { return q.SetGrant(ctx, r.ID, "principal", u.ID, role) })
+	return s.Store.Tx(ctx, func(q *store.Q) error { return q.SetGrant(ctx, r.ID, "principal", id, role) })
 }
 
 // RemoveCollaborator revokes a direct grant.
@@ -44,11 +59,11 @@ func (s *Service) RemoveCollaborator(ctx context.Context, actor *store.UserRow, 
 	if !s.Can(ctx, actor, r, Admin) {
 		return domain.Err(domain.ErrDenied, "repo.admin_required", "you need admin rights on this Repository")
 	}
-	u, err := s.Store.Q().UserByUsername(ctx, strings.ToLower(username))
+	id, err := s.principalID(ctx, username)
 	if err != nil {
-		return domain.UserNotFound(username)
+		return err
 	}
-	return s.Store.Tx(ctx, func(q *store.Q) error { return q.DeleteGrant(ctx, r.ID, "principal", u.ID) })
+	return s.Store.Tx(ctx, func(q *store.Q) error { return q.DeleteGrant(ctx, r.ID, "principal", id) })
 }
 
 // GrantTeam gives a Team of the owning Organization a role on the Repository.

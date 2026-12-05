@@ -3,12 +3,15 @@ import { HeaderBand } from "../components/layout/HeaderBand";
 import { PageContainer } from "../components/layout/PageContainer";
 import { Avatar } from "../components/ui/Avatar";
 import { Segmented } from "../components/ui/Segmented";
+import { Who } from "../components/Who";
 import { useShowAgents } from "../lib/agentFeatures";
+import { agentPath, type Agent } from "../lib/agents";
 import { greeting } from "../lib/greeting";
 import type { IssuePage } from "../lib/issues";
 import { useUser } from "../lib/session";
 import { useLiveRev } from "../lib/useLiveRev";
 import { useApiGet } from "../lib/useApiGet";
+import { Link } from "../router/Link";
 import { ActivityFeed } from "../parts/ActivityFeed";
 import { ContextSwitcher } from "../parts/ContextSwitcher";
 import { Kpi } from "../parts/Kpi";
@@ -23,7 +26,7 @@ import { CardTitle } from "../components/ui/CardTitle";
 /**
  * Dashboard (`/`): header band with greeting and KPIs (review requested, assigned Issues, Run pass rate and active Agents*),
  * a context switcher (you or an Organization), the activity feed on the left, and Repositories, Organizations and Agent
- * cards* on the right. Run and Agent figures stay empty states until Runs (M13) and Agents (M20) exist.
+ * cards* on the right. Active Agents and Agent activity list the Agents you own or sponsor.
  */
 export function Home() {
   const user = useUser();
@@ -34,6 +37,7 @@ export function Home() {
   const liveRev = useLiveRev({ types: ["issue.*", "pull.*", "review.*"] });
   const review = useApiGet<IssuePage>(`/search/pulls?q=${encodeURIComponent("is:open review-requested:@me")}&limit=1&n=${liveRev}`);
   const assigned = useApiGet<IssuePage>(`/search/issues?q=${encodeURIComponent("is:open assignee:@me")}&limit=1&n=${liveRev}`);
+  const myAgents = useApiGet<{ agents: Agent[] }>(agents ? "/user/agents" : null);
   const name = user?.display_name ?? "there";
   return (
     <>
@@ -42,7 +46,7 @@ export function Home() {
           <Kpi label="Review requested" value={review.data?.open_count} />
           <Kpi label="Assigned Issues" value={assigned.data?.open_count} />
           <Kpi label="Runs passing (7d)" value="–" />
-          {agents && <Kpi label="Active Agents" value={0} tone="agent" />}
+          {agents && <Kpi label="Active Agents" value={myAgents.data?.agents.filter((a) => !a.paused).length ?? 0} tone="agent" />}
         </>} />
       <PageContainer>
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
@@ -62,7 +66,11 @@ export function Home() {
             <RepoList owner={context === "me" ? undefined : context} />
             <OrgList />
             {agents && (
-              <Card><CardHeader><CardTitle>Agent activity</CardTitle></CardHeader><CardContent><EmptyState icon="bot" title="No Agent activity yet" /></CardContent></Card>
+              <Card><CardHeader><CardTitle>Agent activity</CardTitle></CardHeader><CardContent>
+                {myAgents.data && myAgents.data.agents.length > 0
+                  ? <ul className="m-0 grid list-none gap-2 p-0">{myAgents.data.agents.map((a) => <li key={a.id} className="flex items-center justify-between"><Link to={agentPath(a)}><Who k={a.slug} agent /></Link><span className="text-[12.5px] text-muted-foreground">{a.paused ? "paused" : "active"} · @{a.sponsor}</span></li>)}</ul>
+                  : <EmptyState icon="bot" title="No Agent activity yet" />}
+              </CardContent></Card>
             )}
           </div>
         </div>

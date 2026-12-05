@@ -1,9 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Icon } from "../icons/Icon";
-import { IconButton } from "../components/IconButton";
 import { Kbd } from "../components/Kbd";
 import { Brand } from "../icons/Brand";
-import { toggleAgents } from "../lib/agentFeatures";
 import { useUser } from "../lib/session";
 const NotificationBell = lazy(() => import("./NotificationBell").then((m) => ({ default: m.NotificationBell })));
 import { Link } from "../router/Link";
@@ -28,7 +26,6 @@ export function TopBar({ onPalette, onTheme }: { onPalette: () => void; onTheme:
         <span>Search or jump to…</span><Kbd>⌘K</Kbd>
       </div>
       <Suspense fallback={<Link to="/notifications" className="ib" aria-label="Notifications" title="Notifications"><Icon name="bell" size={16} /></Link>}><NotificationBell /></Suspense>
-      {import.meta.env.DEV && <IconButton label="Demo: toggle agent features (off means absent)" onClick={toggleAgents}><svg width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="11" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M12 3v4M9 12h.01M15 12h.01" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg></IconButton>}
       <PlusMenu />
       <AvatarMenu onTheme={onTheme} />
     </header>

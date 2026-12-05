@@ -22,6 +22,7 @@ title: CLI flags
 | `--branch` | `-b` | Branch | repo clone, pr checkout, run list +1 |
 | `--branch-filter` | `-B` | Branch globs a Webhook applies to (comma-separated) | webhook create, webhook edit |
 | `--bypass` | `-B` | User or org/team allowed to bypass (repeatable) | repo protect add |
+| `--capabilities` | `-K` | Declared Agent capabilities, comma-separated (read, issues.comment, push, ...) | agent create |
 | `--cleanup-tag` | `-x` | Also delete the Release's tag | release delete |
 | `--client` | `-C` | Agent client, e.g. claude-code | agent create |
 | `--comment` | `-C` | Review or close comment | issue close, pr review |
@@ -98,6 +99,7 @@ title: CLI flags
 | `--prerelease` | `-p` | Mark as pre-release | release create |
 | `--preview` | `-w` | Show what would be imported without importing | repo migrate |
 | `--private` | `-p` | Private visibility | repo create |
+| `--provider` | `-P` | Model provider of the Agent, for example anthropic | agent create |
 | `--prune` | `-P` | Delete remote refs the Repository no longer has | repo mirror add |
 | `--public` | `-P` | Public visibility | repo create |
 | `--purpose` | `-P` | Lease purpose | lease claim |
@@ -136,7 +138,7 @@ title: CLI flags
 | `--to` | `-t` | Destination, or the new branch name | repo fork, repo transfer, pipeline convert +1 |
 | `--token` | `-T` | Token | auth login, repo migrate, runner register |
 | `--toolsets` | `-s` | Comma-separated tool groups to expose (identity, repos, issues, pulls, cicd, releases) | mcp |
-| `--ttl` | `-T` | Lease duration | lease claim |
+| `--ttl` | `-T` | Lease or token duration | lease claim, agent token create |
 | `--types` | `-t` | Comma-separated Event types; a trailing * matches a prefix, e.g. run.* | events |
 | `--unlock` | `-u` | Unlock the conversation instead of locking it | issue lock |
 | `--unpin` | `-U` | Unpin instead of pinning | issue pin |

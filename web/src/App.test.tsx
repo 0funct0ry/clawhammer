@@ -16,7 +16,7 @@ const pages: [string, string][] = [
   ["/admin/runners", "New Runner"], ["/admin/mirrors", "Mirrors"],
 ];
 const agentPages: [string, string][] = [
-  [`${b}/settings/agents`, "No Autonomy Policy"], ["/agents", "No Agents yet"], ["/leases", "No Leases held"], [`${b}/leases`, "No Leases held"], ["/acme/-/agents/scout", "No such Agent"],
+  [`${b}/settings/agents`, "No Autonomy Policy"], ["/agents", "No Agents yet"], ["/leases", "No Leases held"], [`${b}/leases`, "No Leases held"], ["/acme/-/agents/scout", "Page not found"],
 ];
 
 function visit(p: string) {

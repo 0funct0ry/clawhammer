@@ -10,6 +10,8 @@ type Row struct {
 
 // rows is the authoritative registry. Add new rows following SPEC §18.1 rule 7.
 var rows = []Row{
+	{"capabilities", "K", "Declared Agent capabilities, comma-separated (read, issues.comment, push, ...)", "agent create"},
+	{"provider", "P", "Model provider of the Agent, for example anthropic", "agent create"},
 	{"delete-repo", "X", "Also delete the half-imported Repository", "repo migrate cancel"},
 	{"direction", "D", "Mirror direction: pull or push", "repo mirror add"},
 	{"interval", "i", "Sync interval, for example 8h (0 = manual)", "repo migrate, repo mirror add"},
@@ -141,7 +143,7 @@ var rows = []Row{
 	{"to", "t", "Destination, or the new branch name", "repo fork, repo transfer, pipeline convert +1"},
 	{"token", "T", "Token", "auth login, repo migrate, runner register"},
 	{"types", "t", "Comma-separated Event types; a trailing * matches a prefix, e.g. run.*", "events"},
-	{"ttl", "T", "Lease duration", "lease claim"},
+	{"ttl", "T", "Lease or token duration", "lease claim, agent token create"},
 	{"unlock", "u", "Unlock the conversation instead of locking it", "issue lock"},
 	{"unpin", "U", "Unpin instead of pinning", "issue pin"},
 	{"url", "u", "URL (public base URL, or server URL)", "server, runner register"},

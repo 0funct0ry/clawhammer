@@ -266,6 +266,16 @@ func (s *Service) SetDisabled(ctx context.Context, actorID, username string, dis
 			if err := q.DeleteUserSessions(ctx, u.ID, ""); err != nil {
 				return err
 			}
+			// Disabling a Sponsor pauses all their Agents until a new Sponsor is assigned (SPEC §14.1).
+			ids, err := q.PauseAgentsOfSponsor(ctx, u.ID, "sponsor.disabled", now)
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				if err := q.WriteAudit(ctx, store.AuditEntry{ActorID: actorID, Action: "agent.pause", Subject: id, Rule: "sponsor.disabled"}, now); err != nil {
+					return err
+				}
+			}
 		} else if err := q.SetDisabled(ctx, u.ID, nil); err != nil {
 			return err
 		}

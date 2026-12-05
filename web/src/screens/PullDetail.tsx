@@ -10,6 +10,7 @@ import { errorText } from "../lib/errorText";
 import { PullStateChip } from "../components/PullStateChip";
 import { ReviewStateChip } from "../components/ReviewStateChip";
 import { Tabs } from "../components/Tabs";
+import { AuthoredWith } from "../components/AuthoredWith";
 import { Who } from "../components/Who";
 import { useShowAgents } from "../lib/agentFeatures";
 import { ago, type CompareDoc } from "../lib/browse";
@@ -101,7 +102,7 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
           <Button variant="outline" onClick={() => setEditTitle(null)}>Cancel</Button></div>
       )}
       <div className="row" style={{ margin: "8px 0 0", flexWrap: "wrap" }}>
-        <PullStateChip issue={i} />{p?.check_state && <CommitStatusIcon state={p.check_state} title={`Checks: ${p.check_state}`} />}{!p?.merged_at && i.state === "open" && <ReviewStateChip state={reviews.data?.decision ?? p?.review_decision ?? ""} />}<Who k={i.author.slug} />
+        <PullStateChip issue={i} />{p?.check_state && <CommitStatusIcon state={p.check_state} title={`Checks: ${p.check_state}`} />}{!p?.merged_at && i.state === "open" && <ReviewStateChip state={reviews.data?.decision ?? p?.review_decision ?? ""} />}<Who k={i.author.slug} agent={i.author.kind === "agent"} />{i.author.kind === "agent" && <AuthoredWith slug={i.author.slug} />}
         {p && <span className="hint">wants to merge {cmp.data?.commits.length ?? 0} commit{cmp.data?.commits.length === 1 ? "" : "s"} into <code>{p.base_ref}</code> from <code>{p.head_ref}</code>
           <button type="button" className="linklike ml-1" aria-label="Copy head branch name" onClick={() => { void navigator.clipboard?.writeText(p.head_ref); toast("Copied"); }}>⧉</button>, opened {ago(i.created_at)}</span>}
       </div>

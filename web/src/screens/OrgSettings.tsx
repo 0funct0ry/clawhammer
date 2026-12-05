@@ -19,8 +19,10 @@ import { errorText } from "../lib/errorText";
 import type { OrgInfo } from "../lib/orgs";
 import { useApiGet } from "../lib/useApiGet";
 import { OrgHeader } from "../parts/OrgHeader";
+import { useUser } from "../lib/session";
 import { useNavigate } from "../router/hooks";
 import { AdminAudit } from "./AdminAudit";
+import { AgentsPanel } from "./AgentsPanel";
 import { NotFound } from "./NotFound";
 import { OrgLabelsPanel } from "./OrgLabelsPanel";
 
@@ -28,9 +30,9 @@ const GROUPS: SettingsGroup[] = [
   { items: [{ id: "organization", label: "Organization" }, { id: "labels", label: "Labels" }, { id: "webhooks", label: "Webhooks" }] },
   { heading: "Pipelines", items: [{ id: "secrets", label: "Secrets" }, { id: "variables", label: "Variables" }, { id: "runners", label: "Runners" }] },
   { heading: "Security", items: [{ id: "audit-log", label: "Audit log" }] },
-  { heading: "Agents", items: [{ id: "policy", label: "Default Autonomy Policy", agentOnly: true }] },
+  { heading: "Agents", items: [{ id: "agents", label: "Agents", agentOnly: true }, { id: "policy", label: "Default Autonomy Policy", agentOnly: true }] },
 ];
-const TITLES: Record<string, string> = { organization: "Organization", labels: "Labels", webhooks: "Webhooks", secrets: "Secrets", variables: "Variables", runners: "Runners", "audit-log": "Audit log", policy: "Default Autonomy Policy" };
+const TITLES: Record<string, string> = { organization: "Organization", labels: "Labels", webhooks: "Webhooks", secrets: "Secrets", variables: "Variables", runners: "Runners", "audit-log": "Audit log", agents: "Agents", policy: "Default Autonomy Policy" };
 const EMPTY: Record<string, [string, string]> = {
   policy: ["No Autonomy Policy yet", "The default policy for the Organization's Agents arrives with Agent policy support."],
 };
@@ -39,6 +41,7 @@ const EMPTY: Record<string, [string, string]> = {
 export function OrgSettings({ org, section = "organization" }: { org: string; section?: string }) {
   const navigate = useNavigate();
   const [agents] = useShowAgents();
+  const user = useUser();
   const [avatarV, setAvatarV] = useState(0);
   const r = useApiGet<OrgInfo>(`/orgs/${org}?v=${avatarV}`);
   const [name, setName] = useState<string | null>(null);
@@ -50,7 +53,7 @@ export function OrgSettings({ org, section = "organization" }: { org: string; se
   const [mc, setMc] = useState<boolean | null>(null);
   const [err, setErr] = useState("");
   if (r.loading) return <div className="page"><p className="sub" role="status">Loading…</p></div>;
-  if (!r.data || !r.data.can_manage || !TITLES[section] || (section === "policy" && !agents)) return <NotFound />;
+  if (!r.data || !r.data.can_manage || !TITLES[section] || ((section === "policy" || section === "agents") && !agents)) return <NotFound />;
   const o = r.data.org;
   const run = async (fn: () => Promise<void>) => { setErr(""); try { await fn(); } catch (e) { setErr(errorText(e)); } };
   const empty = EMPTY[section];
@@ -84,6 +87,7 @@ export function OrgSettings({ org, section = "organization" }: { org: string; se
           <DangerZone actions={[{ id: "delete", title: "Delete this Organization", help: "Deletes its Repositories and Teams. This cannot be undone.", button: "Delete", confirmName: o.slug,
             onConfirm: () => void run(async () => { await api("DELETE", `/orgs/${o.slug}`); navigate("/"); }) }]} />
         </>}
+        {section === "agents" && <AgentsPanel org={o.slug} me={user?.username ?? ""} />}
         {section === "audit-log" && <AdminAudit path={`/orgs/${o.slug}/audit-log`} />}
         {section === "labels" && <Box title="Organization labels"><OrgLabelsPanel org={o.slug} /></Box>}
         {(section === "secrets" || section === "variables") && <Box title={TITLES[section]!}><CiEntriesPanel base={`/orgs/${o.slug}`} kind={section} /></Box>}

@@ -23,7 +23,7 @@ export interface FileDoc { path: string; old_path?: string; status: "A" | "M" | 
 export interface CommitDetailDoc extends CommitDoc { files: FileDoc[] }
 export interface CompareDoc { base: string; head: string; base_sha: string; head_sha: string; merge_base?: string; ahead: number; behind: number; commits: CommitDoc[]; files: FileDoc[]; mergeable?: "clean" | "conflicts" | "unknown"; contributors?: string[] }
 export interface RefDoc { name: string; kind: "branch" | "tag"; sha: string; default?: boolean; commit?: CommitRef; ahead: number; behind: number; protected?: boolean; status?: string }
-export interface BlameGroup { sha: string; subject: string; author: string; when: string; start: number; lines: string[] }
+export interface BlameGroup { sha: string; subject: string; author: string; when: string; start: number; generated_by?: string; lines: string[] }
 export interface BlameDoc { ref: string; sha: string; path: string; groups: BlameGroup[] }
 
 /** `/api/v1/repos/{owner}/{name}` prefix. */

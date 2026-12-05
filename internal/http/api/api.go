@@ -31,6 +31,7 @@ import (
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/service/activity"
+	"github.com/0funct0ry/clawhammer/internal/service/agent"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/branch"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
@@ -107,6 +108,8 @@ type Deps struct {
 	Registration  string
 	SecureCookies bool
 	Agents        bool
+	// AgentSvc serves the Agent routes; nil unless agents.enabled.
+	AgentSvc *agent.Service
 	// MCP mounts the embedded MCP endpoint (nil: not served). MCPPath is advertised in /meta.
 	MCP     interface{ Register(gin.IRouter) }
 	MCPPath string
@@ -301,6 +304,7 @@ func Register(r gin.IRouter, d *Deps) {
 	a.POST("/repos/:owner/:name/runs/:n/release/retry", d.retryRunRelease)
 	g.POST("/repos/:owner/:name/releases/:tag/assets", d.requireAuth(), d.uploadReleaseAsset)
 	d.mountWebhooks(a)
+	d.mountAgents(a)
 	d.mountMigrations(a)
 	d.mountMirrors(a)
 	d.mountNotifications(a)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
@@ -64,22 +65,37 @@ func (q *Q) InstanceCounts(ctx context.Context, now time.Time) (Counts, error) {
 	return c, err
 }
 
-// AuditRow is one audit_log entry with the actor's name resolved.
+// AuditRow is one audit_log entry with the actor's and Sponsor's names resolved.
 type AuditRow struct {
-	ID       string    `json:"id"`
-	Actor    string    `json:"actor"`
-	Action   string    `json:"action"`
-	Subject  string    `json:"subject"`
-	Decision string    `json:"decision"`
-	Rule     string    `json:"rule"`
-	IP       string    `json:"ip"`
-	At       time.Time `json:"at"`
+	ID         string    `json:"id"`
+	Actor      string    `json:"actor"`
+	OnBehalfOf string    `json:"on_behalf_of,omitempty"`
+	Action     string    `json:"action"`
+	Subject    string    `json:"subject"`
+	Decision   string    `json:"decision"`
+	Rule       string    `json:"rule"`
+	IP         string    `json:"ip"`
+	At         time.Time `json:"at"`
 }
 
-// ListAudit lists audit entries newest first, with a limit and offset.
-func (q *Q) ListAudit(ctx context.Context, limit, offset int) ([]AuditRow, error) {
-	rows, err := q.rows(ctx, `SELECT a.id, COALESCE(p.slug, ''), a.action, a.subject, a.decision, a.rule, a.ip, a.at
- FROM audit_log a LEFT JOIN principals p ON p.id = a.actor_id ORDER BY a.at DESC, a.id DESC LIMIT ? OFFSET ?`, limit, offset)
+const auditSelect = `SELECT a.id, COALESCE(p.slug, ''), COALESCE(bp.slug, ''), a.action, a.subject, a.decision, a.rule, a.ip, a.at
+ FROM audit_log a LEFT JOIN principals p ON p.id = a.actor_id LEFT JOIN principals bp ON bp.id = a.on_behalf_of`
+
+func (q *Q) auditQuery(ctx context.Context, f AuditFilter, scope string, scopeArgs []any, limit, offset int) ([]AuditRow, error) {
+	cl, args := f.where(q)
+	var parts []string
+	var all []any
+	if scope != "" {
+		parts, all = append(parts, "("+scope+")"), append(all, scopeArgs...)
+	}
+	if cl != "" {
+		parts, all = append(parts, cl), append(all, args...)
+	}
+	query := auditSelect
+	if len(parts) > 0 {
+		query += " WHERE " + strings.Join(parts, " AND ")
+	}
+	rows, err := q.rows(ctx, query+` ORDER BY a.at DESC, a.id DESC LIMIT ? OFFSET ?`, append(all, limit, offset)...)
 	if err != nil {
 		return nil, err
 	}
@@ -88,36 +104,23 @@ func (q *Q) ListAudit(ctx context.Context, limit, offset int) ([]AuditRow, error
 	for rows.Next() {
 		var r AuditRow
 		var at Time
-		if err := rows.Scan(&r.ID, &r.Actor, &r.Action, &r.Subject, &r.Decision, &r.Rule, &r.IP, &at); err != nil {
+		if err := rows.Scan(&r.ID, &r.Actor, &r.OnBehalfOf, &r.Action, &r.Subject, &r.Decision, &r.Rule, &r.IP, &at); err != nil {
 			return nil, err
 		}
 		r.At = at.T
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// ListAudit lists audit entries newest first, filtered, with a limit and offset.
+func (q *Q) ListAudit(ctx context.Context, f AuditFilter, limit, offset int) ([]AuditRow, error) {
+	return q.auditQuery(ctx, f, "", nil, limit, offset)
 }
 
 // ListAuditForOrg lists the audit entries of one Organization (and of its Repositories), newest first.
-func (q *Q) ListAuditForOrg(ctx context.Context, orgID, slug string, limit, offset int) ([]AuditRow, error) {
-	rows, err := q.rows(ctx, `SELECT a.id, COALESCE(p.slug, ''), a.action, a.subject, a.decision, a.rule, a.ip, a.at
- FROM audit_log a LEFT JOIN principals p ON p.id = a.actor_id
- WHERE a.org_id = ? OR a.subject = ? OR a.subject LIKE ?
- ORDER BY a.at DESC, a.id DESC LIMIT ? OFFSET ?`, orgID, slug, slug+"/%", limit, offset)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []AuditRow{}
-	for rows.Next() {
-		var r AuditRow
-		var at Time
-		if err := rows.Scan(&r.ID, &r.Actor, &r.Action, &r.Subject, &r.Decision, &r.Rule, &r.IP, &at); err != nil {
-			return nil, err
-		}
-		r.At = at.T
-		out = append(out, r)
-	}
-	return out, rows.Err()
+func (q *Q) ListAuditForOrg(ctx context.Context, orgID, slug string, f AuditFilter, limit, offset int) ([]AuditRow, error) {
+	return q.auditQuery(ctx, f, `a.org_id = ? OR a.subject = ? OR a.subject LIKE ?`, []any{orgID, slug, slug + "/%"}, limit, offset)
 }
 
 // Task is a row of the tasks table (background maintenance work).

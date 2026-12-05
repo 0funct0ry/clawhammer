@@ -141,8 +141,16 @@ func (h *Handler) authorize(c *gin.Context, write bool) (*domain.Repo, *store.Us
 	if write {
 		scope, action = domain.ScopeRepoWrite, access.Write
 	}
-	if d := h.Repos.Access.Effective(ctx, sub, r, action); !d.Allow {
+	var d access.Decision
+	if write && user.IsAgent() {
+		d = h.Repos.Access.EffectiveCap(ctx, sub, r, action, domain.CapPush)
+	} else {
+		d = h.Repos.Access.Effective(ctx, sub, r, action)
+	}
+	if !d.Allow {
 		switch d.Rule {
+		case "agent.capability", "agent.paused":
+			h.refuse(c, http.StatusForbidden, d.Rule+": this Agent may not push to this Repository")
 		case "access.token_scope":
 			h.refuse(c, http.StatusForbidden, "this token needs the "+scope+" scope for this Repository")
 		case "access.archived":

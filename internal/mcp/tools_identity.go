@@ -10,16 +10,19 @@ import (
 type whoamiArgs struct{}
 
 type whoamiView struct {
-	Principal string     `json:"principal"`
-	Kind      string     `json:"kind"`
-	Token     string     `json:"token"`
-	Scopes    []string   `json:"scopes"`
-	Repos     []string   `json:"repos,omitempty"`
-	Expires   *time.Time `json:"expires,omitempty"`
-	Server    string     `json:"server_version"`
-	Features  []string   `json:"features"`
-	Tools     []string   `json:"tools"`
-	RateLimit rateView   `json:"rate_limit"`
+	Principal string `json:"principal"`
+	Kind      string `json:"kind"`
+	Sponsor   string `json:"sponsor,omitempty"`
+	// Capabilities lists an Agent's declared capabilities (§14.2); absent for Users.
+	Capabilities []string   `json:"capabilities,omitempty"`
+	Token        string     `json:"token"`
+	Scopes       []string   `json:"scopes"`
+	Repos        []string   `json:"repos,omitempty"`
+	Expires      *time.Time `json:"expires,omitempty"`
+	Server       string     `json:"server_version"`
+	Features     []string   `json:"features"`
+	Tools        []string   `json:"tools"`
+	RateLimit    rateView   `json:"rate_limit"`
 }
 
 type rateView struct {
@@ -33,7 +36,7 @@ func whoami() *Tool {
 		ReadOnly:    true, Idempotent: true, Args: whoamiArgs{},
 		Run: func(ctx context.Context, c *Call) (any, error) {
 			v := whoamiView{
-				Principal: c.P.User.Username, Kind: string(domain.KindUser), Token: c.P.Token.Name,
+				Principal: c.P.User.Username, Kind: kindOf(c.P.User.Kind), Token: c.P.Token.Name,
 				Scopes: c.P.Token.Scopes, Expires: c.P.Token.ExpiresAt, Server: c.Env.Version,
 				Features: []string{"mcp"}, RateLimit: rateView{PerMinute: c.Env.Cfg.RateLimitPerMinute},
 			}
@@ -42,6 +45,11 @@ func whoami() *Tool {
 			}
 			if c.Env.Agents {
 				v.Features = append(v.Features, "agents")
+				if c.P.User.IsAgent() {
+					if a, err := c.Env.Store.Q().AgentByID(ctx, c.P.User.ID); err == nil {
+						v.Sponsor, v.Capabilities = a.Sponsor, a.Capabilities
+					}
+				}
 			}
 			for _, t := range c.Env.Registry.All() {
 				if c.Env.Visible(t, c.P, c.N) {
@@ -51,6 +59,13 @@ func whoami() *Tool {
 			return v, nil
 		},
 	}
+}
+
+func kindOf(k string) string {
+	if k == "" {
+		return domain.KindUser
+	}
+	return k
 }
 
 // DefaultRegistry returns the registry of all built-in tools; groups plug in

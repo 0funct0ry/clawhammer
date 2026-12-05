@@ -25,11 +25,18 @@ func scanOrg(r interface{ Scan(...any) error }) (*domain.Org, error) {
 	}
 	o.CreatedAt = created.T
 	o.MemberCreate = true
+	o.AgentsEnabled = true
 	var m struct {
-		MemberCreate *bool `json:"member_create"`
+		MemberCreate  *bool `json:"member_create"`
+		AgentsEnabled *bool `json:"agents_enabled"`
 	}
-	if json.Unmarshal([]byte(settings), &m) == nil && m.MemberCreate != nil {
-		o.MemberCreate = *m.MemberCreate
+	if json.Unmarshal([]byte(settings), &m) == nil {
+		if m.MemberCreate != nil {
+			o.MemberCreate = *m.MemberCreate
+		}
+		if m.AgentsEnabled != nil {
+			o.AgentsEnabled = *m.AgentsEnabled
+		}
 	}
 	return &o, nil
 }
@@ -44,7 +51,7 @@ func (q *Q) SlugInUse(ctx context.Context, slug string, now time.Time) (bool, er
 
 // CreateOrg inserts an Organization with its first owner.
 func (q *Q) CreateOrg(ctx context.Context, o *domain.Org, ownerID string, now time.Time) error {
-	settings, _ := json.Marshal(map[string]bool{"member_create": o.MemberCreate})
+	settings, _ := json.Marshal(map[string]bool{"member_create": o.MemberCreate, "agents_enabled": o.AgentsEnabled})
 	if _, err := q.exec(ctx, `INSERT INTO orgs (id, slug, display_name, description, settings, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
 		o.ID, o.Slug, o.DisplayName, o.Description, string(settings), q.ts(now)); err != nil {
 		if IsUniqueViolation(err) {
@@ -67,7 +74,7 @@ func (q *Q) OrgByID(ctx context.Context, id string) (*domain.Org, error) {
 
 // UpdateOrg changes display fields and settings.
 func (q *Q) UpdateOrg(ctx context.Context, o *domain.Org) error {
-	settings, _ := json.Marshal(map[string]bool{"member_create": o.MemberCreate})
+	settings, _ := json.Marshal(map[string]bool{"member_create": o.MemberCreate, "agents_enabled": o.AgentsEnabled})
 	_, err := q.exec(ctx, `UPDATE orgs SET display_name = ?, description = ?, settings = ?, website = ?, location = ? WHERE id = ?`,
 		o.DisplayName, o.Description, string(settings), o.Website, o.Location, o.ID)
 	return err

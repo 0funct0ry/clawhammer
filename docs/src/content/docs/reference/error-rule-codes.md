@@ -28,6 +28,16 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | --- | --- | --- |
 | `activity.period` | 422 | period must be day, week, month or year |
 
+## `agent.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `agent.not_found` | 404 | agent not found |
+| `agent.owner_disabled` | — | agents are switched off for this account |
+| `agent.owner_required` | — | you can only create Agents for your own account |
+| `agent.sponsor_invalid` | 422 | the Sponsor must be an active User |
+| `agent.sponsor_required` | 422 | an Agent needs a Sponsor (a User) |
+
 ## `archive.*`
 
 | Code | HTTP | Message |
@@ -284,6 +294,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `org.member_not_found` | 404 | that user is not a member |
 | `org.not_empty` | 409 | transfer or delete its Repositories first |
 | `org.not_found` | 404 | no such organization |
+| `org.owner_required` | — | only Organization owners can create Agents |
 | `org.role_invalid` | 422 | role must be owner or member |
 | `org.website` | 422 | the website must be 200 characters or fewer |
 
@@ -610,7 +621,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `token.name` | 422 | give the token a name of up to 80 characters |
 | `token.not_found` | 404 | token not found |
 | `token.scope_missing` | 403 | token lacks scope mcp |
-| `token.scopes` | 422 | choose at least one scope |
+| `token.scopes` | 422 | Agent tokens cannot carry admin scopes |
 
 ## `transfer.*`
 

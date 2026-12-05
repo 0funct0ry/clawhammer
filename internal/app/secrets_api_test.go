@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
 func TestSecretsAndVariablesAPI(t *testing.T) {
@@ -45,7 +47,7 @@ func TestSecretsAndVariablesAPI(t *testing.T) {
 		t.Fatalf("second delete: %d", w.Code)
 	}
 	// audit rows carry names, never values
-	rows, err := e.dep.Store.Q().ListAudit(context.Background(), 100, 0)
+	rows, err := e.dep.Store.Q().ListAudit(context.Background(), store.AuditFilter{}, 100, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

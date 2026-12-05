@@ -23,15 +23,22 @@ const base62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 type Service struct {
 	Store *store.Store
 	Now   func() time.Time
+	// Agents is the site switch; with it off, Agent tokens never authenticate.
+	Agents bool
 }
 
 // New returns a token Service.
 func New(st *store.Store) *Service { return &Service{Store: st, Now: time.Now} }
 
 // Generate returns a new PAT secret: cwh_pat_ followed by 32 base62 characters.
-func Generate() (string, error) {
+func Generate() (string, error) { return generate(PATPrefix) }
+
+// GenerateAgent returns a new Agent token secret: cwh_agt_ followed by 32 base62 characters.
+func GenerateAgent() (string, error) { return generate(domain.AgentTokenPrefix) }
+
+func generate(prefix string) (string, error) {
 	var b strings.Builder
-	b.WriteString(PATPrefix)
+	b.WriteString(prefix)
 	max := big.NewInt(int64(len(base62)))
 	for i := 0; i < 32; i++ {
 		n, err := rand.Int(rand.Reader, max)
@@ -61,12 +68,21 @@ func (s *Service) Create(ctx context.Context, principalID, name string, scopes, 
 	if expires != nil && !expires.After(s.Now()) {
 		return nil, "", domain.Err(domain.ErrInvalid, "token.expires", "the expiry must be in the future")
 	}
-	secret, err := Generate()
+	return s.issue(ctx, principalID, domain.TokenPAT, PATPrefix, name, scopes, repoIDs, expires)
+}
+
+// CreateAgent issues an Agent token (cwh_agt_) for an Agent Principal; the Sponsor calls it through the agent service.
+func (s *Service) CreateAgent(ctx context.Context, agentID, name string, scopes, repoIDs []string, expires *time.Time) (*domain.Token, string, error) {
+	return s.issue(ctx, agentID, domain.TokenAgent, domain.AgentTokenPrefix, name, scopes, repoIDs, expires)
+}
+
+func (s *Service) issue(ctx context.Context, principalID, kind, prefix, name string, scopes, repoIDs []string, expires *time.Time) (*domain.Token, string, error) {
+	secret, err := generate(prefix)
 	if err != nil {
 		return nil, "", err
 	}
-	t := &domain.Token{ID: domain.NewID(), PrincipalID: principalID, Kind: domain.TokenPAT, Name: name,
-		Prefix: secret[:len(PATPrefix)+4], Scopes: scopes, RepoIDs: repoIDs, ExpiresAt: expires}
+	t := &domain.Token{ID: domain.NewID(), PrincipalID: principalID, Kind: kind, Name: name,
+		Prefix: secret[:len(prefix)+4], Scopes: scopes, RepoIDs: repoIDs, ExpiresAt: expires}
 	now := s.Now()
 	if err := s.Store.Q().CreateToken(ctx, t, auth.HashToken(secret), now); err != nil {
 		return nil, "", err
@@ -97,7 +113,11 @@ var errBad = domain.Err(domain.ErrDenied, "auth.invalid_token", "invalid or expi
 // Authenticate resolves a PAT secret to the token and its (enabled) User, and
 // records last_used_at.
 func (s *Service) Authenticate(ctx context.Context, secret string) (*domain.Token, *store.UserRow, error) {
-	if !strings.HasPrefix(secret, PATPrefix) {
+	agent := strings.HasPrefix(secret, domain.AgentTokenPrefix)
+	if !agent && !strings.HasPrefix(secret, PATPrefix) {
+		return nil, nil, errBad
+	}
+	if agent && !s.Agents {
 		return nil, nil, errBad
 	}
 	q := s.Store.Q()
@@ -109,8 +129,17 @@ func (s *Service) Authenticate(ctx context.Context, secret string) (*domain.Toke
 	if t.ExpiresAt != nil && !t.ExpiresAt.After(now) {
 		return nil, nil, errBad
 	}
-	u, err := q.UserByID(ctx, t.PrincipalID)
-	if err != nil || u.DisabledAt != nil {
+	if agent != (t.Kind == domain.TokenAgent) {
+		return nil, nil, errBad
+	}
+	var u *store.UserRow
+	var err2 error
+	if agent {
+		u, _, err2 = q.AgentUser(ctx, t.PrincipalID, now)
+	} else {
+		u, err2 = q.UserByID(ctx, t.PrincipalID)
+	}
+	if err2 != nil || u.DisabledAt != nil {
 		return nil, nil, errBad
 	}
 	// Best effort, at most once a minute per token to avoid a write per request.

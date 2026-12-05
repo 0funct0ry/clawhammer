@@ -55,6 +55,8 @@ type Service struct {
 	Engine    *gitengine.Engine
 	Now       func() time.Time
 	Log       *slog.Logger
+	// Agents is the site switch; with it on, collaborators may be Agent Principals.
+	Agents bool
 }
 
 // New returns a Repository service.

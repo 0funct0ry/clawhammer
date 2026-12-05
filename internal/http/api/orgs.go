@@ -668,7 +668,7 @@ func (d *Deps) orgAuditLog(c *gin.Context) {
 	if page < 1 {
 		page = 1
 	}
-	rows, err := d.Orgs.AuditLog(c.Request.Context(), actor(c), o, per, (page-1)*per)
+	rows, err := d.Orgs.AuditLog(c.Request.Context(), actor(c), o, auditFilter(c), per, (page-1)*per)
 	if err != nil {
 		d.fail(c, err)
 		return

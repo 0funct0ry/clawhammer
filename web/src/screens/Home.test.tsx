@@ -28,9 +28,10 @@ it("shows the greeting, real KPI numbers, the feed and the right column", async 
 
 it("shows agent cards only when agent features are on", async () => {
   setShowAgents(true);
-  mockFetch({});
+  mockFetch({ "GET /api/v1/user/agents": { body: { agents: [{ id: "1", slug: "scout", owner: "daniel", sponsor: "daniel", paused: false }], enabled: true } } });
   render(<Router><Home /></Router>);
   expect(await screen.findByText("Active Agents")).toBeInTheDocument();
+  expect(await screen.findByText("active · @daniel")).toBeInTheDocument();
   expect(screen.getByText("Plans awaiting your decision")).toBeInTheDocument();
   setShowAgents(false);
 });

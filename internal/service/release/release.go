@@ -54,7 +54,7 @@ type Service struct {
 	MaxAssetSize int64
 	MaxAssets    int
 
-	// Sponsor names the Sponsor of an Agent for credits in generated notes (Agents land in M20); optional.
+	// Sponsor names the Sponsor of an Agent for credits in generated notes ; optional.
 	Sponsor func(agentSlug string) string
 
 	up uploads
@@ -283,7 +283,7 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, r *domain.Re
 		in.Via = "api"
 	}
 	x := &store.ReleaseRow{RepoID: r.ID, Tag: in.Tag, TargetRef: targetRef, Title: title, Notes: in.Notes, Draft: true, Prerelease: pre,
-		LatestMode: LatestAuto, AuthorID: actor.ID, AuthorKind: "user", CreatedVia: in.Via, SourceRunID: in.SourceRunID}
+		LatestMode: LatestAuto, AuthorID: actor.ID, AuthorKind: map[bool]string{true: "agent", false: "user"}[actor.IsAgent()], CreatedVia: in.Via, SourceRunID: in.SourceRunID}
 	if targetRef != "" || in.Draft {
 		// validate the target early so a bad draft is rejected; a draft resolves nothing at publish-less time
 		if targetRef != "" && !in.Draft {

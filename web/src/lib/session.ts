@@ -1,3 +1,4 @@
+import { setShowAgents } from "./agentFeatures";
 import { api, ApiError, setCsrf } from "./api";
 import { createStore } from "./store";
 import { applyTheme } from "./theme";
@@ -52,7 +53,11 @@ export async function loadSession(): Promise<void> {
     const st = await api<{ complete: boolean }>("GET", "/setup/status");
     if (!st.complete) { sessionStore.set({ status: "setup" }); return; }
     let registration: SessionState["registration"];
-    try { registration = (await api<{ registration: SessionState["registration"] }>("GET", "/meta")).registration; } catch { /* optional */ }
+    try {
+      const meta = await api<{ registration: SessionState["registration"]; features?: { agents?: boolean } }>("GET", "/meta");
+      registration = meta.registration;
+      setShowAgents(meta.features?.agents === true);
+    } catch { /* optional */ }
     try {
       const b = await api<SessionBody>("GET", "/user");
       setCsrf(b.csrf);

@@ -32,6 +32,8 @@ const (
 type Service struct {
 	Store *store.Store
 	Now   func() time.Time
+	// Agents is the site switch; with it off, keys owned by Agents never authenticate.
+	Agents bool
 }
 
 // New returns an SSH key Service.
@@ -227,6 +229,9 @@ func (s *Service) Authenticate(ctx context.Context, pub ssh.PublicKey) (*Identit
 	id := &Identity{Key: k}
 	if !k.IsDeploy() {
 		u, err := q.UserByID(ctx, k.PrincipalID)
+		if err != nil && s.Agents {
+			u, _, err = q.AgentUser(ctx, k.PrincipalID, s.Now())
+		}
 		if err != nil || u.DisabledAt != nil {
 			return nil, errUnknown
 		}

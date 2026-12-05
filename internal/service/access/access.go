@@ -4,6 +4,7 @@ package access
 
 import (
 	"context"
+	"time"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/store"
@@ -77,7 +78,7 @@ func (s *Service) RoleOf(ctx context.Context, user *store.UserRow, r *domain.Rep
 	case domain.VisPublic:
 		base = RoleRead
 	case domain.VisInternal:
-		if user != nil {
+		if user != nil && !user.IsAgent() { // internal is not a grant for Agents (§6.5)
 			base = RoleRead
 		}
 	}
@@ -108,11 +109,109 @@ func (s *Service) RoleOf(ctx context.Context, user *store.UserRow, r *domain.Rep
 			}
 		}
 	}
+	if user.IsAgent() {
+		return s.capBySponsor(ctx, user, base, r)
+	}
 	return base
 }
 
-// Effective decides whether the subject may perform action on r.
+// capBySponsor limits an Agent's role to what its Sponsor has on the Repository (§6.5); an Agent
+// whose Agent row or Sponsor is missing, or that is paused, has none.
+func (s *Service) capBySponsor(ctx context.Context, agent *store.UserRow, base Role, r *domain.Repo) Role {
+	a, err := s.Store.Q().AgentByID(ctx, agent.ID)
+	if err != nil || a.Paused {
+		return None
+	}
+	sponsor, err := s.Store.Q().UserByID(ctx, a.SponsorID)
+	if err != nil {
+		return None
+	}
+	if sr := s.RoleOf(ctx, sponsor, r); sr < base {
+		return sr
+	}
+	return base
+}
+
+// Effective decides whether the subject may perform action on r. For an Agent it also checks the
+// declared capabilities coarsely (read; any write capability for write; never admin) and writes the
+// decision to audit_log: every deny, and every allowed write, with on_behalf_of = Sponsor.
 func (s *Service) Effective(ctx context.Context, sub Subject, r *domain.Repo, action string) Decision {
+	d := s.effective(ctx, sub, r, action)
+	if sub.User != nil && sub.User.IsAgent() {
+		d = s.agentCapability(ctx, sub.User, d, action, "")
+		s.auditAgent(ctx, sub.User, r, action, d)
+	}
+	return d
+}
+
+// EffectiveCap is Effective for an Agent action that needs one specific capability (§14.2), for
+// example CapPush on a Git push. For a User, or an action with no capability, it equals Effective.
+func (s *Service) EffectiveCap(ctx context.Context, sub Subject, r *domain.Repo, action, capability string) Decision {
+	d := s.effective(ctx, sub, r, action)
+	if sub.User != nil && sub.User.IsAgent() {
+		d = s.agentCapability(ctx, sub.User, d, action, capability)
+		s.auditAgent(ctx, sub.User, r, action, d)
+	}
+	return d
+}
+
+func writeCaps() []string {
+	return []string{domain.CapPush, domain.CapIssuesWrite, domain.CapIssuesComment, domain.CapPRsOpen, domain.CapPRsReview, domain.CapRunsTrigger, domain.CapMerge}
+}
+
+func (s *Service) agentCapability(ctx context.Context, u *store.UserRow, d Decision, action, capability string) Decision {
+	if !d.Allow {
+		return d
+	}
+	a, err := s.Store.Q().AgentByID(ctx, u.ID)
+	if err != nil || a.Paused {
+		return Decision{Rule: "agent.paused"}
+	}
+	switch {
+	case action == Admin:
+		return Decision{Rule: "agent.capability"} // Agents never administer a Repository
+	case capability != "":
+		if !a.Has(capability) {
+			return Decision{Rule: "agent.capability"}
+		}
+	case action == Write:
+		ok := false
+		for _, c := range writeCaps() {
+			ok = ok || a.Has(c)
+		}
+		if !ok {
+			return Decision{Rule: "agent.capability"}
+		}
+	default:
+		if !a.Has(domain.CapRead) {
+			return Decision{Rule: "agent.capability"}
+		}
+	}
+	return d
+}
+
+func (s *Service) auditAgent(ctx context.Context, u *store.UserRow, r *domain.Repo, action string, d Decision) {
+	if d.Allow && action != Write {
+		return
+	}
+	q := s.Store.Q()
+	a, err := q.AgentByID(ctx, u.ID)
+	if err != nil {
+		return
+	}
+	rule := d.Rule
+	_ = q.WriteAudit(ctx, store.AuditEntry{ActorID: u.ID, OnBehalfOf: a.SponsorID, Action: "repo." + action, Subject: r.Owner + "/" + r.Name,
+		Rule: rule, Deny: !d.Allow, OrgID: orgOf(a)}, time.Now())
+}
+
+func orgOf(a *domain.Agent) string {
+	if a.OwnerKind == domain.OwnerOrg {
+		return a.OwnerID
+	}
+	return ""
+}
+
+func (s *Service) effective(ctx context.Context, sub Subject, r *domain.Repo, action string) Decision {
 	min, scope := need(action)
 	if sub.Deploy != nil {
 		if sub.Deploy.RepoID != r.ID {

@@ -106,7 +106,9 @@ func TestRelaySessionNotificationsAndDelete(t *testing.T) {
 	waitFor(t, func() bool { return strings.Contains(out.String(), `"protocolVersion"`) })
 	io.WriteString(pw, `{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n")
 	io.WriteString(pw, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`+"\n")
-	waitFor(t, func() bool { return strings.Contains(out.String(), `"ok":true`) && strings.Contains(out.String(), "resources/updated") })
+	waitFor(t, func() bool {
+		return strings.Contains(out.String(), `"ok":true`) && strings.Contains(out.String(), "resources/updated")
+	})
 	pw.Close()
 	if err := <-done; err != nil {
 		t.Fatal(err)

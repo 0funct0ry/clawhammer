@@ -61,7 +61,7 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, slug, displa
 		return nil, domain.Err(domain.ErrDenied, "org.creation_disabled", "only site admins can create Organizations")
 	}
 	o := &domain.Org{ID: domain.NewID(), Slug: slug, DisplayName: strings.TrimSpace(displayName),
-		Description: strings.TrimSpace(description), MemberCreate: true}
+		Description: strings.TrimSpace(description), MemberCreate: true, AgentsEnabled: true}
 	if o.DisplayName == "" {
 		o.DisplayName = slug
 	}
@@ -453,9 +453,9 @@ func (s *Service) SetAvatar(ctx context.Context, actor *store.UserRow, o *domain
 }
 
 // AuditLog lists the Organization's audit entries (owners only).
-func (s *Service) AuditLog(ctx context.Context, actor *store.UserRow, o *domain.Org, limit, offset int) ([]store.AuditRow, error) {
+func (s *Service) AuditLog(ctx context.Context, actor *store.UserRow, o *domain.Org, f store.AuditFilter, limit, offset int) ([]store.AuditRow, error) {
 	if !s.IsOwner(ctx, actor, o) {
 		return nil, denied("only Organization owners can read the audit log")
 	}
-	return s.Store.Q().ListAuditForOrg(ctx, o.ID, o.Slug, limit, offset)
+	return s.Store.Q().ListAuditForOrg(ctx, o.ID, o.Slug, f, limit, offset)
 }

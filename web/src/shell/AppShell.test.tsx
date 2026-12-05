@@ -39,13 +39,13 @@ it("j/k outline rows", async () => {
   expect(screen.getByText("row one")).toHaveClass("sel");
 });
 
-it("the top-bar agent toggle removes Agents from the top bar", async () => {
+it("agent entries follow the server's feature flag and there is no demo toggle", async () => {
   mount();
   const nav = screen.getByRole("navigation", { name: "Primary" });
   expect(nav).toHaveTextContent("Agents");
-  await userEvent.click(screen.getByRole("button", { name: /toggle agent features/ }));
+  expect(screen.queryByRole("button", { name: /toggle agent features/ })).toBeNull();
+  await act(async () => { setShowAgents(false); });
   expect(nav).not.toHaveTextContent("Agents");
-  expect(screen.getByRole("status")).toHaveTextContent(/Agent features off/);
   await act(async () => { setShowAgents(true); });
 });
 

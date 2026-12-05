@@ -262,6 +262,7 @@ func (q *Q) DeleteInvite(ctx context.Context, id string) error {
 // AuditEntry is one audit_log row to write.
 type AuditEntry struct {
 	ActorID, Action, Subject, Rule, IP, OrgID string
+	OnBehalfOf                                string // the Sponsor, for an Agent's action
 	Deny                                      bool
 }
 
@@ -279,7 +280,11 @@ func (q *Q) WriteAudit(ctx context.Context, e AuditEntry, now time.Time) error {
 	if e.OrgID != "" {
 		org = e.OrgID
 	}
-	_, err := q.exec(ctx, `INSERT INTO audit_log (id, actor_id, action, subject, decision, rule, ip, at, org_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		domain.NewID(), actor, e.Action, e.Subject, dec, e.Rule, e.IP, q.ts(now), org)
+	var behalf any
+	if e.OnBehalfOf != "" {
+		behalf = e.OnBehalfOf
+	}
+	_, err := q.exec(ctx, `INSERT INTO audit_log (id, actor_id, on_behalf_of, action, subject, decision, rule, ip, at, org_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		domain.NewID(), actor, behalf, e.Action, e.Subject, dec, e.Rule, e.IP, q.ts(now), org)
 	return err
 }

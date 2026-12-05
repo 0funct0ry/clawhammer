@@ -25,7 +25,10 @@ type env struct {
 	dep *api.Deps
 }
 
-func newEnv(t *testing.T, registration string) *env {
+func newEnv(t *testing.T, registration string) *env { return newEnvWith(t, registration, nil) }
+
+// newEnvWith is newEnv with a hook to adjust the configuration before the server is built.
+func newEnvWith(t *testing.T, registration string, mutate func(*config.Config)) *env {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	t.Setenv("HOME", t.TempDir())
@@ -36,6 +39,9 @@ func newEnv(t *testing.T, registration string) *env {
 	cfg.Server.DataDir = t.TempDir()
 	cfg.Database.URL = "sqlite://" + filepath.Join(cfg.Server.DataDir, "t.db")
 	cfg.Auth.Registration = registration
+	if mutate != nil {
+		mutate(cfg)
+	}
 	st, err := OpenStore(context.Background(), cfg, true)
 	if err != nil {
 		t.Fatal(err)

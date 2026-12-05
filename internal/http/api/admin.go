@@ -215,6 +215,19 @@ func (d *Deps) adminConfig(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"config": d.Config})
 }
 
+// auditFilter reads the audit viewers' filters: actor, action (prefix), decision, rule, sponsor, since, until.
+func auditFilter(c *gin.Context) store.AuditFilter {
+	f := store.AuditFilter{Actor: c.Query("actor"), Action: c.Query("action"), Decision: c.Query("decision"),
+		Rule: c.Query("rule"), OnBehalfOf: c.Query("sponsor")}
+	if t, err := time.Parse(time.RFC3339, c.Query("since")); err == nil {
+		f.Since = &t
+	}
+	if t, err := time.Parse(time.RFC3339, c.Query("until")); err == nil {
+		f.Until = &t
+	}
+	return f
+}
+
 func (d *Deps) adminAudit(c *gin.Context) {
 	per, _ := strconv.Atoi(c.DefaultQuery("per", "50"))
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
@@ -224,7 +237,7 @@ func (d *Deps) adminAudit(c *gin.Context) {
 	if page < 1 {
 		page = 1
 	}
-	rows, err := d.Store.Q().ListAudit(c.Request.Context(), per, (page-1)*per)
+	rows, err := d.Store.Q().ListAudit(c.Request.Context(), auditFilter(c), per, (page-1)*per)
 	if err != nil {
 		d.fail(c, err)
 		return

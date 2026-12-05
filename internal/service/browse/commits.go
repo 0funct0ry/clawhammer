@@ -470,7 +470,9 @@ type BlameGroup struct {
 	Author  string    `json:"author"`
 	When    time.Time `json:"when"`
 	Start   int       `json:"start"`
-	Lines   []string  `json:"lines"` // highlighted HTML
+	// GeneratedBy is the commit's Generated-by trailer value (an Agent badge when agent features are on).
+	GeneratedBy string   `json:"generated_by,omitempty"`
+	Lines       []string `json:"lines"` // highlighted HTML
 }
 
 // BlameDoc is the blame view document.
@@ -505,15 +507,16 @@ func (v *View) Blame(rest string) (*BlameDoc, error) {
 			text.WriteByte('\n')
 		}
 		hl := render.Highlight(res.Path, text.String())
-		subjects := map[string]string{}
+		subjects, gens := map[string]string{}, map[string]string{}
 		for i, l := range lines {
 			if n := len(groups); n == 0 || groups[n-1].SHA != l.SHA {
 				if _, ok := subjects[l.SHA]; !ok {
 					if c, e := v.R.Commit(l.SHA); e == nil {
 						subjects[l.SHA] = subject(c.Message)
+						gens[l.SHA], _ = domain.GeneratedBy(c.Message)
 					}
 				}
-				groups = append(groups, BlameGroup{SHA: l.SHA, Subject: subjects[l.SHA], Author: l.Author, When: l.When, Start: l.Line})
+				groups = append(groups, BlameGroup{SHA: l.SHA, Subject: subjects[l.SHA], Author: l.Author, When: l.When, Start: l.Line, GeneratedBy: gens[l.SHA]})
 			}
 			g := &groups[len(groups)-1]
 			if i < len(hl.Lines) {

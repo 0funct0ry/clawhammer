@@ -151,15 +151,17 @@ const (
 
 // Org is an Organization.
 type Org struct {
-	ID           string    `json:"id"`
-	Slug         string    `json:"slug"`
-	DisplayName  string    `json:"display_name"`
-	Description  string    `json:"description"`
-	MemberCreate bool      `json:"member_create"`
-	Website      string    `json:"website"`
-	Location     string    `json:"location"`
-	HasAvatar    bool      `json:"has_avatar"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID           string `json:"id"`
+	Slug         string `json:"slug"`
+	DisplayName  string `json:"display_name"`
+	Description  string `json:"description"`
+	MemberCreate bool   `json:"member_create"`
+	// AgentsEnabled is the Organization-level Agent switch (default on once the site switch is on).
+	AgentsEnabled bool      `json:"agents_enabled"`
+	Website       string    `json:"website"`
+	Location      string    `json:"location"`
+	HasAvatar     bool      `json:"has_avatar"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 // OrgMemberRow is an Organization member.

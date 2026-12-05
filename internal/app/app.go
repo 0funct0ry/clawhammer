@@ -43,6 +43,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/secret"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/activity"
+	agentsvc "github.com/0funct0ry/clawhammer/internal/service/agent"
 	"github.com/0funct0ry/clawhammer/internal/service/auth"
 	"github.com/0funct0ry/clawhammer/internal/service/branch"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
@@ -75,6 +76,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	eng := gitengine.New(filepath.Join(cfg.Server.DataDir, "repos"), gitLimits(cfg))
 	eb := bus.New(st.Q(), 64)
 	repos := repo.New(st, eng, log)
+	repos.Agents = cfg.Agents.Enabled
 	issues := issue.New(st, eng)
 	repos.Closer = issues
 	br := browse.New(eng)
@@ -83,6 +85,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	pulls.Reviews = reviews
 	sigs := signature.New(st)
 	protection := protect.New(st, access.New(st), eng, sigs)
+	protection.RequireGeneratedBy = cfg.Agents.Enabled && cfg.Agents.RequireGeneratedByTrailer
 	protection.Codeowners = reviews.CodeownerGap
 	protection.Dismiss = reviews.DismissApprovals
 	pulls.Protect = protection
@@ -184,6 +187,14 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		arch.Retention = d.D
 	}
 	rels := release.New(repos, protection, blobs)
+	if cfg.Agents.Enabled {
+		rels.Sponsor = func(slug string) string {
+			if a, err := st.Q().AgentBySlug(context.Background(), slug); err == nil {
+				return a.Sponsor
+			}
+			return ""
+		}
+	}
 	relSvc = rels
 	if migs != nil {
 		migs.Releases = rels
@@ -206,6 +217,12 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		}()
 	}
 	tokens := token.New(st)
+	tokens.Agents = cfg.Agents.Enabled
+	sshKeys := newSSHKeys(st, cfg.Agents.Enabled)
+	var agentSvc *agentsvc.Service
+	if cfg.Agents.Enabled {
+		agentSvc = agentsvc.New(st, tokens, sshKeys, true)
+	}
 	var mcpH api.Deps
 	mcpEnv := mcp.NewEnv(&mcp.Env{Cfg: cfg.MCP, Tokens: tokens, Registry: mcp.DefaultRegistry(), Repos: repos, Browse: br, Issues: issues, Pulls: pulls, Reviews: reviews, Store: st, Runs: runs, Starter: starter, Pipelines: pipelines, Logs: hub, Releases: rels, Bus: eb, Log: log, ServerURL: cfg.Server.URL, Version: info.Version, Agents: cfg.Agents.Enabled})
 	mcpH.MCPPath = cfg.MCP.Path
@@ -221,7 +238,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		MaxHookBody: hookMax, Starter: starter, Scheduler: scheduler,
 		SecretBox: box, Masker: masker, Secrets: secSvc, RedirectDownloads: cfg.Storage.Kind == "s3" && cfg.Storage.S3.RedirectDownloads,
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: tokens, SSHKeys: sshkey.New(st), Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
+		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: tokens, SSHKeys: sshKeys, AgentSvc: agentSvc, Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -646,4 +663,10 @@ func sweepNotifications(ctx context.Context, st *store.Store, retention string) 
 			_, _ = st.Q().SweepDoneNotifications(ctx, time.Now().Add(-d.D))
 		}
 	}
+}
+
+func newSSHKeys(st *store.Store, agents bool) *sshkey.Service {
+	k := sshkey.New(st)
+	k.Agents = agents
+	return k
 }
