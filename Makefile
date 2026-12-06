@@ -87,7 +87,11 @@ PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.65.1-noble
 e2e-update: web
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -tags embedui $(LDFLAGS) -o bin/clawhammer main.go
 	docker run --rm --platform linux/amd64 --ipc=host -e CI=1 -v "$(CURDIR)":/src -w /src/web $(PLAYWRIGHT_IMAGE) \
-		node node_modules/@playwright/test/cli.js test -c playwright.conformance.config.ts --update-snapshots=all visual
+		node node_modules/@playwright/test/cli.js test -c playwright.conformance.config.ts --update-snapshots=changed visual
+	@# Check the new baselines against a fresh server: a screen that differs between two runs is not deterministic and
+	@# would fail CI at random, so fix its data (frozen clock, no background probes, data-volatile) before committing.
+	docker run --rm --platform linux/amd64 --ipc=host -e CI=1 -v "$(CURDIR)":/src -w /src/web $(PLAYWRIGHT_IMAGE) \
+		node node_modules/@playwright/test/cli.js test -c playwright.conformance.config.ts visual
 	$(MAKE) build
 
 ## web-contrast: WCAG 2.2 AA contrast check over web/src/styles/tokens.css, both themes

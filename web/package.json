@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "size": "size-limit",
     "conformance": "playwright test -c playwright.conformance.config.ts",
-    "conformance:update": "playwright test -c playwright.conformance.config.ts --update-snapshots=all",
+    "conformance:update": "playwright test -c playwright.conformance.config.ts --update-snapshots=changed",
     "contrast": "node --experimental-strip-types scripts/contrast.ts"
   },
   "dependencies": {

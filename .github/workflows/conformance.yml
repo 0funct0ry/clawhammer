@@ -1,0 +1,42 @@
+name: conformance
+# M10.7 conformance suites: visual regression against the committed baselines, axe (0 serious/critical), keyboard
+# walkthroughs and performance. Started by hand (Actions > conformance > Run workflow), not on push.
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Suites to run: a file filter such as visual, a11y, keyboard or perf; empty runs all"
+        required: false
+        default: ""
+env:
+  CGO_ENABLED: "0"
+jobs:
+  conformance:
+    # M10.7: axe (0 serious/critical), keyboard walkthroughs, performance and visual regression against the
+    # committed baselines. Baselines are Chromium on Linux; regenerate them with `make e2e-update` in this job's image.
+    # Runs in the pinned Playwright image so fonts and Chromium match the committed baselines exactly;
+    # `make e2e-update` regenerates them in the same image. Keep the tag equal to web's @playwright/test version.
+    runs-on: ubuntu-latest
+    container: { image: "mcr.microsoft.com/playwright:v1.65.1-noble", options: --ipc=host }
+    steps:
+      # The image has Node, Chromium and git, but not make.
+      - run: apt-get update && apt-get install -y --no-install-recommends make
+      - uses: actions/checkout@v4
+      # The checkout belongs to another user in the container; let `git describe` read it for the version.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { version: 11 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: make build
+      - run: pnpm -C web conformance $SUITE
+        env: { SUITE: "${{ inputs.suite }}" }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: conformance-diffs
+          path: |
+            web/test-results/
+            web/playwright-report/

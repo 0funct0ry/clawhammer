@@ -17,7 +17,8 @@ export default defineConfig({
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.02, animations: "disabled", stylePath: "./conformance/screenshot.css" } },
   use: { baseURL: `http://127.0.0.1:${PORT}`, ...devices["Desktop Chrome"], reducedMotion: "reduce", launchOptions: { executablePath: process.env.CWH_CHROMIUM || undefined } },
   webServer: {
-    command: `rm -rf .conformance-data && ../bin/clawhammer server -l 127.0.0.1:${PORT} --ssh-listen 127.0.0.1:2${PORT} -d .conformance-data`,
+    // No embedded Runner: its container-runtime probe finishes at a random moment and toggles the "Runs cannot start" banner.
+    command: `rm -rf .conformance-data && CLAWHAMMER_RUNNER__EMBEDDED__ENABLED=false ../bin/clawhammer server -l 127.0.0.1:${PORT} --ssh-listen 127.0.0.1:2${PORT} -d .conformance-data`,
     url: `http://127.0.0.1:${PORT}/healthz`,
     reuseExistingServer: false,
   },
