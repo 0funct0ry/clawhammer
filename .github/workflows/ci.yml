@@ -47,7 +47,11 @@ jobs:
     runs-on: ubuntu-latest
     container: { image: "mcr.microsoft.com/playwright:v1.65.1-noble", options: --ipc=host }
     steps:
+      # The image has Node, Chromium and git, but not make.
+      - run: apt-get update && apt-get install -y --no-install-recommends make
       - uses: actions/checkout@v4
+      # The checkout belongs to another user in the container; let `git describe` read it for the version.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: pnpm/action-setup@v4
