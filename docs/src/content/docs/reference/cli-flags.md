@@ -48,7 +48,7 @@ title: CLI flags
 | `--events` | `-e` | Comma-separated Event types a Webhook receives (default *) | webhook create, webhook edit |
 | `--exec` | `-x` | Execute the plan locally | pipeline dryrun |
 | `--failed` | `-Z` | Re-run only the failed Jobs | run rerun |
-| `--file` | `-F` | Read from a file | secret set, agent policy set, plan submit +1 |
+| `--file` | `-F` | Read from a file | secret set, agent policy set, plan submit, trajectory upload |
 | `--fill` | `-F` | Fill title and body from commits | pr create |
 | `--follow` | `-f` | Follow live output | run logs |
 | `--force` | `-f` | Skip safety checks | restore |
@@ -88,6 +88,7 @@ title: CLI flags
 | `--no-banner` | `-B` | Do not print the startup banner | server |
 | `--no-descriptions` | `-N` | Omit completion descriptions | completion |
 | `--no-migrate` | `-M` | Do not run migrations on start | server |
+| `--note` | `-n` | Decision note shown to the Agent | plan approve, plan request-changes, plan reject |
 | `--notes` | `-n` | Release notes | release create |
 | `--notes-file` | `-F` | Release notes from a file | release create |
 | `--org` | `-g` | Organization | webhook list, webhook view, webhook create +5 |

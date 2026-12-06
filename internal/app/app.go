@@ -9,9 +9,11 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/lease"
 	"github.com/0funct0ry/clawhammer/internal/service/migration"
 	"github.com/0funct0ry/clawhammer/internal/service/mirror"
+	"github.com/0funct0ry/clawhammer/internal/service/plan"
 	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/release"
 	"github.com/0funct0ry/clawhammer/internal/service/runners"
+	"github.com/0funct0ry/clawhammer/internal/service/trajectory"
 	"net"
 	"net/url"
 
@@ -92,7 +94,9 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 	protection.Dismiss = reviews.DismissApprovals
 	pulls.Protect = protection
 	var leaseSvc *lease.Service // Leases exist only when Agent features are on (M22)
-	var pol *policy.Service     // Autonomy Policies exist only when Agent features are on (M21)
+	var trajSvc *trajectory.Service
+	var planSvc *plan.Service // Plans exist only when Agent features are on (M23)
+	var pol *policy.Service   // Autonomy Policies exist only when Agent features are on (M21)
 	if cfg.Agents.Enabled {
 		pol = policy.New(st, repos.Access, cfg.Agents.DefaultTier)
 		protection.Policy = pol
@@ -105,6 +109,17 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 			return err == nil && p.Require.IssueLease
 		}
 		protection.Leases = leaseSvc
+		planSvc = plan.New(st, repos.Access)
+		planSvc.Policy = func(ctx context.Context, r *domain.Repo, slug string) (domain.Policy, error) {
+			return pol.Effective(ctx, r.OwnerID, r.ID, slug)
+		}
+		protection.Plans = planSvc
+		trajSvc = trajectory.New(st, repos.Access)
+		if n, err := config.ParseSize(cfg.Agents.TrajectoryMaxBytes); err == nil && n > 0 {
+			trajSvc.MaxBytes = n
+		}
+		showThoughts := cfg.Trajectories.ShowThoughts
+		trajSvc.ShowThoughts = func(context.Context, *domain.Repo) bool { return showThoughts }
 		pulls.Leases = leaseSvc
 	}
 	br.Verify = protection.CommitState
@@ -243,7 +258,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		agentSvc = agentsvc.New(st, tokens, sshKeys, true)
 	}
 	var mcpH api.Deps
-	mcpEnv := mcp.NewEnv(&mcp.Env{Cfg: cfg.MCP, Tokens: tokens, Registry: mcp.DefaultRegistry(), Repos: repos, Browse: br, Issues: issues, Pulls: pulls, Reviews: reviews, Store: st, Runs: runs, Starter: starter, Pipelines: pipelines, Logs: hub, Releases: rels, Bus: eb, Log: log, ServerURL: cfg.Server.URL, Version: info.Version, Agents: cfg.Agents.Enabled, Policy: pol, Leases: leaseSvc})
+	mcpEnv := mcp.NewEnv(&mcp.Env{Cfg: cfg.MCP, Tokens: tokens, Registry: mcp.DefaultRegistry(), Repos: repos, Browse: br, Issues: issues, Pulls: pulls, Reviews: reviews, Store: st, Runs: runs, Starter: starter, Pipelines: pipelines, Logs: hub, Releases: rels, Bus: eb, Log: log, ServerURL: cfg.Server.URL, Version: info.Version, Agents: cfg.Agents.Enabled, Policy: pol, Leases: leaseSvc, Plans: planSvc, Trajectories: trajSvc})
 	mcpH.MCPPath = cfg.MCP.Path
 	if cfg.MCP.Enabled {
 		mcpH.MCP = mcp.NewHandler(mcpEnv)
@@ -257,7 +272,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		MaxHookBody: hookMax, Starter: starter, Scheduler: scheduler,
 		SecretBox: box, Masker: masker, Secrets: secSvc, RedirectDownloads: cfg.Storage.Kind == "s3" && cfg.Storage.S3.RedirectDownloads,
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: tokens, SSHKeys: sshKeys, AgentSvc: agentSvc, Policy: pol, Leases: leaseSvc, Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
+		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: tokens, SSHKeys: sshKeys, AgentSvc: agentSvc, Policy: pol, Leases: leaseSvc, Plans: planSvc, Trajectories: trajSvc, Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,

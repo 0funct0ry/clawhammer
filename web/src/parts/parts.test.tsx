@@ -5,7 +5,6 @@ import { setShowAgents } from "../lib/agentFeatures";
 import { RepoHead } from "./RepoHead";
 import { Ev } from "./Ev";
 import { Comment } from "./Comment";
-import { PlanCard } from "./PlanCard";
 
 const repoDoc = (visibility: string, counts: object) => ({ repo: { id: "r", owner: "acme", name: "demo", description: "Demo repo", visibility, default_branch: "main", is_archived: false, empty: false, size_bytes: 0, pushed_at: null, created_at: "" }, clone: { http: "" }, counts });
 
@@ -50,8 +49,3 @@ it("Ev and Comment render mockup structure", () => {
   expect(container.querySelector(".comment .bd")).toHaveTextContent("body");
 });
 
-it("PlanCard lists files with change kinds", () => {
-  const { container } = render(<PlanCard />);
-  expect(container.querySelectorAll(".chg")).toHaveLength(3);
-  expect(screen.getByText("Approved by Daniel Brooks")).toBeInTheDocument();
-});

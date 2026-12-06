@@ -74,7 +74,7 @@ func DefaultRegistry() *Registry {
 	r := &Registry{}
 	r.Add(whoami())
 	r.Add(policyExplain())
-	for _, t := range []*Tool{leaseClaim(), leaseRenew(), leaseRelease(), leaseList()} {
+	for _, t := range []*Tool{leaseClaim(), leaseRenew(), leaseRelease(), leaseList(), planSubmit(), planGet(), trajectoryUpload()} {
 		r.Add(t)
 	}
 	r.Add(repoList())

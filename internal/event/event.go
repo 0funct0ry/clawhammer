@@ -51,16 +51,15 @@ var Emitted = []string{
 	"mirror.synced", "mirror.failed", "migration.completed", "migration.failed",
 	"agent.paused", "agent.resumed", "policy.denied",
 	"lease.claimed", "lease.renewed", "lease.released", "lease.expired", "lease.broken",
-}
-
-// Reserved types arrive with later milestones.
-var Reserved = []string{
 	"plan.proposed", "plan.decided", "trajectory.attached",
 }
 
+// Reserved types arrive with later milestones.
+var Reserved = []string{}
+
 // AgentOnly reports types visible only to Agent features' Sponsor or Org owner (D4).
 func AgentOnly(typ string) bool {
-	return typ == "policy.denied" || typ == "agent.paused" || typ == "agent.resumed" || strings.HasPrefix(typ, "lease.")
+	return typ == "policy.denied" || typ == "agent.paused" || typ == "agent.resumed" || strings.HasPrefix(typ, "lease.") || strings.HasPrefix(typ, "plan.") || typ == "trajectory.attached"
 }
 
 // Ping is the payload of the synchronous test delivery; it is never stored in the outbox.

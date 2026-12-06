@@ -8,5 +8,6 @@ export const EVENT_TYPES = [
   "review.submitted", "review.dismissed", "review_thread.resolved",
   "release.published",
   "lease.claimed", "lease.renewed", "lease.released", "lease.expired", "lease.broken",
+  "plan.proposed", "plan.decided", "trajectory.attached",
   "run.queued", "run.started", "run.completed", "job.started", "job.completed",
 ] as const;

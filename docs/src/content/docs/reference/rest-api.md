@@ -286,7 +286,7 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | `GET /repos/{owner}/{name}/leases` | List Leases | `repo:read` |  |
 | `POST /repos/{owner}/{name}/leases` | Claim a Lease | `repo:write` |  |
 | `DELETE /repos/{owner}/{name}/leases/{id}` | Release a Lease | `repo:write` |  |
-| `POST /repos/{owner}/{name}/leases/{id}/break` | Break a Lease |  |  |
+| `POST /repos/{owner}/{name}/leases/{id}/break` | Break a Lease | `repo:write` |  |
 | `POST /repos/{owner}/{name}/leases/{id}/renew` | Renew a Lease | `repo:write` |  |
 
 ## markdown
@@ -468,6 +468,15 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | `POST /repos/{owner}/{name}/pipelines/{stem}/runs` | Dispatch run | `pipelines:write`, `repo:write` |  |
 | `GET /repos/{owner}/{name}/pipelines/{stem}/schedules` | List schedules |  |  |
 | `POST /repos/{owner}/{name}/pipelines/{stem}/schedules/{index}/run` | Run schedule |  |  |
+
+## plans
+
+| Endpoint | Description | Scopes | Rules |
+| --- | --- | --- | --- |
+| `GET /plans/awaiting` | Plans awaiting decision | `repo:read` |  |
+| `GET /repos/{owner}/{name}/issues/{n}/plans` | List Plan revisions | `repo:read` |  |
+| `POST /repos/{owner}/{name}/issues/{n}/plans` | Propose a Plan | `repo:write` |  |
+| `POST /repos/{owner}/{name}/issues/{n}/plans/decision` | Decide a Plan | `repo:write` |  |
 
 ## policy
 
@@ -652,6 +661,15 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
 | `PUT /repos/{owner}/{name}/template` | Put template |  |  |
+
+## trajectories
+
+| Endpoint | Description | Scopes | Rules |
+| --- | --- | --- | --- |
+| `GET /repos/{owner}/{name}/pulls/{n}/trajectory` | Get pull Trajectory | `repo:read` |  |
+| `PUT /repos/{owner}/{name}/pulls/{n}/trajectory` | Upload pull Trajectory | `repo:write` |  |
+| `GET /repos/{owner}/{name}/runs/{n}/trajectory` | Get run Trajectory | `repo:read` |  |
+| `PUT /repos/{owner}/{name}/runs/{n}/trajectory` | Upload run Trajectory | `repo:write` |  |
 
 ## transfer
 

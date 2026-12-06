@@ -64,7 +64,7 @@ export const REACTIONS = ["👍", "👎", "😄", "🎉", "😕", "❤️", "�
 export const issuesApi = (owner: string, repo: string) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
 /** A timeline event as stored in a comment's `event` JSON. */
-export interface TimelineEv { type: string; label?: string; assignee?: string; reason?: string; title?: string; commit?: string; sha?: string; strategy?: string; into?: string; from?: string; to?: string; ref?: string; state?: string; reviewer?: string; codeowner?: boolean; count?: number; holder?: string; expires_at?: string }
+export interface TimelineEv { type: string; label?: string; assignee?: string; reason?: string; title?: string; commit?: string; sha?: string; strategy?: string; into?: string; from?: string; to?: string; ref?: string; state?: string; reviewer?: string; codeowner?: boolean; count?: number; holder?: string; expires_at?: string; note?: string; auto_approved?: boolean; revision?: number }
 
 /** Parses a comment's event JSON; unknown or malformed input yields type "unknown". */
 export function parseEvent(s?: string): TimelineEv {
@@ -97,6 +97,10 @@ export function eventText(e: TimelineEv): string {
     case "lease_released": return "released the Lease on this Issue";
     case "lease_expired": return `the Lease held by @${e.holder} expired`;
     case "lease_broken": return `broke the Lease held by @${e.holder}`;
+    case "plan_proposed": return "proposed a Plan";
+    case "plan_approved": return e.auto_approved ? "approved by policy" : "approved the Plan";
+    case "plan_changes_requested": return `requested changes to the Plan${e.note ? `: ${e.note}` : ""}`;
+    case "plan_rejected": return `rejected the Plan${e.note ? `: ${e.note}` : ""}`;
     case "transferred": return `transferred this Issue from ${e.from}`;
     default: return "updated this";
   }

@@ -5713,6 +5713,47 @@
         ]
       }
     },
+    "/plans/awaiting": {
+      "get": {
+        "operationId": "getPlansAwaiting",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": [
+              "repo:read"
+            ]
+          }
+        ],
+        "summary": "Plans awaiting decision",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
     "/principals/{slug}": {
       "get": {
         "operationId": "getPrincipalsSlug",
@@ -9060,6 +9101,221 @@
         ]
       }
     },
+    "/repos/{owner}/{name}/issues/{n}/plans": {
+      "get": {
+        "operationId": "getReposOwnerNameIssuesNPlans",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": [
+              "repo:read"
+            ]
+          }
+        ],
+        "summary": "List Plan revisions",
+        "tags": [
+          "plans"
+        ]
+      },
+      "post": {
+        "operationId": "postReposOwnerNameIssuesNPlans",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes the request safe to retry for 24 h; the same key with a different body answers 422 idempotency.mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": [
+              "repo:write"
+            ]
+          }
+        ],
+        "summary": "Propose a Plan",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/repos/{owner}/{name}/issues/{n}/plans/decision": {
+      "post": {
+        "operationId": "postReposOwnerNameIssuesNPlansDecision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Makes the request safe to retry for 24 h; the same key with a different body answers 422 idempotency.mismatch.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": [
+              "repo:write"
+            ]
+          }
+        ],
+        "summary": "Decide a Plan",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
     "/repos/{owner}/{name}/issues/{n}/reactions": {
       "post": {
         "operationId": "postReposOwnerNameIssuesNReactions",
@@ -10022,7 +10278,9 @@
             "sessionCookie": []
           },
           {
-            "bearerToken": []
+            "bearerToken": [
+              "repo:write"
+            ]
           }
         ],
         "summary": "Break a Lease",
@@ -13596,6 +13854,138 @@
         ]
       }
     },
+    "/repos/{owner}/{name}/pulls/{n}/trajectory": {
+      "get": {
+        "operationId": "getReposOwnerNamePullsNTrajectory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": [
+              "repo:read"
+            ]
+          }
+        ],
+        "summary": "Get pull Trajectory",
+        "tags": [
+          "trajectories"
+        ]
+      },
+      "put": {
+        "operationId": "putReposOwnerNamePullsNTrajectory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": [
+              "repo:write"
+            ]
+          }
+        ],
+        "summary": "Upload pull Trajectory",
+        "tags": [
+          "trajectories"
+        ]
+      }
+    },
     "/repos/{owner}/{name}/pulls/{n}/viewed": {
       "delete": {
         "operationId": "deleteReposOwnerNamePullsNViewed",
@@ -15501,6 +15891,138 @@
         "summary": "Rerun run",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/repos/{owner}/{name}/runs/{n}/trajectory": {
+      "get": {
+        "operationId": "getReposOwnerNameRunsNTrajectory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": [
+              "repo:read"
+            ]
+          }
+        ],
+        "summary": "Get run Trajectory",
+        "tags": [
+          "trajectories"
+        ]
+      },
+      "put": {
+        "operationId": "putReposOwnerNameRunsNTrajectory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearerToken": [
+              "repo:write"
+            ]
+          }
+        ],
+        "summary": "Upload run Trajectory",
+        "tags": [
+          "trajectories"
         ]
       }
     },
@@ -20622,6 +21144,9 @@
       "name": "pipelines"
     },
     {
+      "name": "plans"
+    },
+    {
       "name": "policy"
     },
     {
@@ -20674,6 +21199,9 @@
     },
     {
       "name": "template"
+    },
+    {
+      "name": "trajectories"
     },
     {
       "name": "transfer"

@@ -16,6 +16,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/migration"
 	"github.com/0funct0ry/clawhammer/internal/service/mirror"
 	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
+	"github.com/0funct0ry/clawhammer/internal/service/plan"
 	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"github.com/0funct0ry/clawhammer/internal/service/release"
@@ -23,6 +24,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/runners"
 	"github.com/0funct0ry/clawhammer/internal/service/secrets"
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
+	"github.com/0funct0ry/clawhammer/internal/service/trajectory"
 	"github.com/0funct0ry/clawhammer/internal/service/webhook"
 	"log/slog"
 	"net/http"
@@ -116,6 +118,9 @@ type Deps struct {
 	Policy *policy.Service
 	// Leases serves Leases; nil unless agents.enabled.
 	Leases *lease.Service
+	// Plans and Trajectories serve Plans and Trajectories; nil unless agents.enabled (M23).
+	Plans        *plan.Service
+	Trajectories *trajectory.Service
 	// MCP mounts the embedded MCP endpoint (nil: not served). MCPPath is advertised in /meta.
 	MCP     interface{ Register(gin.IRouter) }
 	MCPPath string
@@ -317,6 +322,7 @@ func Register(r gin.IRouter, d *Deps) {
 	d.mountAgents(a)
 	d.mountPolicy(a)
 	d.mountLeases(a)
+	d.mountPlans(a)
 	d.mountMigrations(a)
 	d.mountMirrors(a)
 	d.mountNotifications(a)

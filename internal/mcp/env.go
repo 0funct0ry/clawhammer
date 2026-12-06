@@ -14,12 +14,14 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
 	"github.com/0funct0ry/clawhammer/internal/service/lease"
 	pipelinesvc "github.com/0funct0ry/clawhammer/internal/service/pipeline"
+	"github.com/0funct0ry/clawhammer/internal/service/plan"
 	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/pull"
 	"github.com/0funct0ry/clawhammer/internal/service/release"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
 	"github.com/0funct0ry/clawhammer/internal/service/review"
 	runsvc "github.com/0funct0ry/clawhammer/internal/service/run"
+	"github.com/0funct0ry/clawhammer/internal/service/trajectory"
 	"github.com/0funct0ry/clawhammer/internal/store"
 )
 
@@ -51,20 +53,23 @@ type Env struct {
 	// Policy serves policy_explain and enforces Autonomy Policies on API quotas; nil unless agents.enabled.
 	Policy *policy.Service
 	// Leases serves lease_* tools; nil unless agents.enabled.
-	Leases    *lease.Service
-	Repos     *repo.Service
-	Browse    *browse.Service
-	Issues    *issue.Service
-	Pulls     *pull.Service
-	Reviews   *review.Service
-	Store     *store.Store
-	Runs      *runsvc.Service
-	Starter   *runsvc.Starter
-	Pipelines *pipelinesvc.Service
-	Logs      *logs.Hub
-	Releases  *release.Service
-	Bus       *bus.Bus
-	Now       func() time.Time
+	Leases *lease.Service
+	// Plans and Trajectories serve plan_* and trajectory_upload; nil unless agents.enabled.
+	Plans        *plan.Service
+	Trajectories *trajectory.Service
+	Repos        *repo.Service
+	Browse       *browse.Service
+	Issues       *issue.Service
+	Pulls        *pull.Service
+	Reviews      *review.Service
+	Store        *store.Store
+	Runs         *runsvc.Service
+	Starter      *runsvc.Starter
+	Pipelines    *pipelinesvc.Service
+	Logs         *logs.Hub
+	Releases     *release.Service
+	Bus          *bus.Bus
+	Now          func() time.Time
 
 	limiter *limiter
 }

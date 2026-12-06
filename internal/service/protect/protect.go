@@ -13,6 +13,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/gitengine"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/lease"
+	"github.com/0funct0ry/clawhammer/internal/service/plan"
 	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"github.com/0funct0ry/clawhammer/internal/store"
@@ -47,6 +48,8 @@ type Service struct {
 	Policy *policy.Service
 	// Leases enforces Leases on pushes (SPEC §14.5); nil disables.
 	Leases *lease.Service
+	// Plans enforces the Plan gate on Agent pushes (SPEC §14.6); nil disables.
+	Plans *plan.Service
 }
 
 // New returns a protection Service.
@@ -268,6 +271,9 @@ func (s *Service) CheckPush(ctx context.Context, r *domain.Repo, actorID string,
 	}
 	// The Autonomy Policy comes after protection rules and before Plan, Lease and quota gates (§7.4 step 5).
 	if err := s.Policy.CheckPush(ctx, r, actorID, cmds, v); err != nil {
+		return err
+	}
+	if err := s.Plans.CheckPush(ctx, r, actorID, cmds, v); err != nil {
 		return err
 	}
 	return s.Leases.CheckPush(ctx, r, actorID, cmds, v)

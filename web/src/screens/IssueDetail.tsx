@@ -3,6 +3,7 @@ import { Avatar } from "../components/Avatar";
 import { ConversationAdmin } from "../components/ConversationAdmin";
 import { IssueCommentCard } from "../components/IssueCommentCard";
 import { LeaseClaimPanel } from "../components/LeaseClaimPanel";
+import { PlanPanel } from "../components/PlanPanel";
 import { IssueNotifications } from "../components/IssueNotifications";
 import { IssueSidebar } from "../components/IssueSidebar";
 import { MarkdownEditor } from "../components/MarkdownEditor";
@@ -99,6 +100,7 @@ function DetailBody({ owner, repo, n, visibility }: { owner: string; repo: strin
       {i.locked && <div className="mb-3"><Alert variant="warning" title="This conversation is locked">{i.lock_reason ? `Locked as ${i.lock_reason}. ` : ""}Only people with write access can comment.</Alert></div>}
       <div className="grid2">
         <div>
+          <PlanPanel owner={owner} repo={repo} number={i.number} />
 <div className="tl">
           <IssueCommentCard role={roleOf(i)} anchor="issue-body" author={i.author.slug} createdAt={i.created_at} bodyHtml={i.body_html} body={i.body} reactions={i.reactions ?? []} canEdit={!!user && mine(i.author.slug)} signedIn={!!user}
             owner={owner} repo={repo} onReact={(e) => react(e)} onQuote={user ? quote : undefined} onReference={user ? reference : undefined} onSave={(b) => patch({ body: b }, "Saved")} />

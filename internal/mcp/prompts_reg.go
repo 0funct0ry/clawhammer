@@ -39,6 +39,26 @@ func (e *Env) addPrompts(srv *sdk.Server, info *sessInfo) {
 			return res, rpcErr(err)
 		})
 	}
+	if vis("plan_submit") && vis("issue_get") {
+		srv.AddPrompt(&sdk.Prompt{Name: "propose-plan", Title: "Propose a Plan",
+			Description: "Propose a Plan on an Issue and wait for a User's decision before writing code.",
+			Arguments:   promptArgs("owner", "repo", "number")}, func(ctx context.Context, req *sdk.GetPromptRequest) (*sdk.GetPromptResult, error) {
+			a := req.Params.Arguments
+			n, err := strconv.Atoi(a["number"])
+			if err != nil || n < 1 || a["owner"] == "" || a["repo"] == "" {
+				return nil, rpcErr(&protoError{"owner, repo and a positive number are required"})
+			}
+			out, err := e.callTool(ctx, info.P, info.N, "issue_get", map[string]any{"owner": a["owner"], "repo": a["repo"], "number": n})
+			if err != nil {
+				return nil, rpcErr(err)
+			}
+			txt, err := prompts.Render("propose-plan", prompts.Data{Owner: a["owner"], Repo: a["repo"], Number: n, PR: out})
+			if err != nil {
+				return nil, err
+			}
+			return userText(txt), nil
+		})
+	}
 	if vis("pr_get") && vis("pr_diff") {
 		srv.AddPrompt(&sdk.Prompt{Name: "review-pr", Title: "Review a Pull Request",
 			Description: "Review a Pull Request and submit one review.",

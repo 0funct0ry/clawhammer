@@ -39,6 +39,7 @@ type Config struct {
 	Notifications Notifications `mapstructure:"notifications"`
 	Agents        Agents        `mapstructure:"agents"`
 	Leases        Leases        `mapstructure:"leases"`
+	Trajectories  Trajectories  `mapstructure:"trajectories"`
 	MCP           MCP           `mapstructure:"mcp"`
 	Metrics       Metrics       `mapstructure:"metrics"`
 	Log           Log           `mapstructure:"log"`
@@ -246,6 +247,12 @@ type Agents struct {
 	RequireGeneratedByTrailer bool `mapstructure:"require_generated_by_trailer"`
 }
 
+// Trajectories holds Trajectory viewer settings (M23, SPEC §14.7).
+type Trajectories struct {
+	// ShowThoughts serves `thought` steps; when false they are dropped at read time.
+	ShowThoughts bool `mapstructure:"show_thoughts"`
+}
+
 // Leases holds Lease enforcement settings (M22).
 type Leases struct {
 	// EnforceOnUsers refuses (instead of warning about) User pushes that touch a Lease held by another Principal.
@@ -383,6 +390,7 @@ var defaults = map[string]any{
 	"agents.default_lease_ttl":            "30m",
 	"agents.max_lease_ttl":                "4h",
 	"leases.enforce_on_users":             false,
+	"trajectories.show_thoughts":          true,
 	"agents.trajectory_max_bytes":         "8MiB",
 	"agents.require_generated_by_trailer": true,
 	"mcp.enabled":                         true,

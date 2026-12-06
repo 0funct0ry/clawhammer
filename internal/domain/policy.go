@@ -32,6 +32,8 @@ type PolicyPaths struct {
 	Allow     []string `json:"allow"`
 	Protected []string `json:"protected"`
 	Deny      []string `json:"deny"`
+	// PlanSlack are extra globs a Plan-scoped push may touch beyond the Plan's file list (SPEC §14.6).
+	PlanSlack []string `json:"plan_slack"`
 }
 
 // PolicyRequire are the process requirements of a Policy.
@@ -96,6 +98,7 @@ func DefaultPolicy(tier string) Policy {
 			Allow:     []string{"src/**", "internal/**", "tests/**", "docs/**"},
 			Protected: []string{".clawhammer/**", "Dockerfile", "go.mod", "**/*.lock", "AGENTS.md"},
 			Deny:      []string{"deploy/prod/**", "**/*.pem"},
+			PlanSlack: []string{"**/*_test.*", "tests/**"},
 		},
 		Require: PolicyRequire{PlanBeforeCode: false, GeneratedByTrailer: false, HumanApprovalOnMerge: true},
 		Merge:   PolicyMerge{Allowed: false, Strategies: []string{"squash"}, MaxChangedLines: 400},

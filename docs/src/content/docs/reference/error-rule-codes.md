@@ -336,6 +336,13 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `pipeline.validate.files` | 422 | send between 1 and 16 files |
 | `pipeline.validate.too_large` | 413 | Too large |
 
+## `plan.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `plan.agent_decide` | 403 | only Users decide Plans |
+| `plan.invalid` | 422 | decision must be approve, request_changes or reject |
+
 ## `policy.*`
 
 | Code | HTTP | Message |
@@ -648,6 +655,13 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `token.not_found` | 404 | token not found |
 | `token.scope_missing` | 403 | token lacks scope mcp |
 | `token.scopes` | 422 | Agent tokens cannot carry admin scopes |
+
+## `trajectory.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `trajectory.invalid` | 422 | empty upload: the first line must be the header |
+| `trajectory.not_found` | 404 | Not found |
 
 ## `transfer.*`
 

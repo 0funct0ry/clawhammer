@@ -28,6 +28,13 @@ Globs are gitignore-style (`**` crosses directories; a pattern without `/` match
 A *protected* path can only change through a Pull Request approved by a User; pushing it to your own
 `agent/<slug>/…` branch is fine, merging it is not.
 
+<h2 id="plan-gate">Plan gate</h2>
+
+`require.plan_before_code` (off by default) refuses an Agent's pushes to Issue-linked branches until a [Plan](/agents/plans/)
+is approved (`plan.required`) and refuses files outside the Plan (`plan.scope`). `paths.plan_slack` (default
+`["**/*_test.*", "tests/**"]`) lists globs an approved Plan never needs to name. `require.plan_auto_approve_lines` approves a
+small Plan on proposal when every file matches `paths.allow`.
+
 <h2 id="protected-paths">Protected paths</h2>
 
 A refused push shows the rule and the path:

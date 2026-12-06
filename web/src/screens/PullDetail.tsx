@@ -25,6 +25,9 @@ import { LeaseChips } from "../components/LeaseChips";
 import { RepoHead } from "../parts/RepoHead";
 import { NotFound } from "./NotFound";
 import { PrTrajectory } from "./PrTrajectory";
+import { PlanPanel } from "../components/PlanPanel";
+import { TrajectorySummaryChip } from "../components/TrajectorySummaryChip";
+import type { Trajectory } from "../lib/trajectories";
 const PullChecks = lazy(() => import("./PullChecks").then((m) => ({ default: m.PullChecks })));
 import { CommitStatusIcon } from "../components/pipeline/CommitStatusIcon";
 import { PullCommits } from "./PullCommits";
@@ -57,6 +60,7 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
   const status = useApiGet<PullStatus>(`${url}/status?r=${rev}`);
   const cmp = useApiGet<CompareDoc>(`${url}/compare?r=${rev}`);
   const reviews = useApiGet<ReviewOverview>(`${url}/reviews?r=${rev}`);
+  const traj = useApiGet<Trajectory>(agents ? `${url}/trajectory?r=${rev}` : null);
   const refresh = () => setRev((r) => r + 1);
   const live = useLiveActivity({ types: ["pull.*", "issue.*", "comment.*", "review.*", "review_thread.*", "run.completed"], repo: `${owner}/${repo}` }, refresh, (e) => e.type.startsWith("run.") || e.data.number === n);
   useKey("e", () => doc.data && setEditTitle(doc.data.title), !!user && !!doc.data);
@@ -79,7 +83,7 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
     { id: "commits", label: <><Icon name="commit" size={14} />Commits</>, to: `${b}/commits`, count: cmp.data?.commits.length ?? 0 },
     { id: "checks", label: <><Icon name="play" size={14} />Checks</>, to: `${b}/checks`, count: 0 },
     { id: "files", label: <><Icon name="file" size={14} />Files changed</>, to: `${b}/files`, count: cmp.data?.files.length ?? 0 },
-    ...(agents ? [{ id: "trajectory", label: <><Icon name="sparkle" size={14} />Trajectory</>, to: `${b}/trajectory`, count: 0 }] : []),
+    ...(agents ? [{ id: "trajectory", label: <><Icon name="sparkle" size={14} />Trajectory</>, to: `${b}/trajectory`, count: traj.data?.summary.steps ?? 0 }] : []),
   ];
   return (
     <div className="page">
@@ -103,17 +107,18 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
           <Button variant="outline" onClick={() => setEditTitle(null)}>Cancel</Button></div>
       )}
       <div className="row" style={{ margin: "8px 0 0", flexWrap: "wrap" }}>
-        <PullStateChip issue={i} />{p?.check_state && <CommitStatusIcon state={p.check_state} title={`Checks: ${p.check_state}`} />}{!p?.merged_at && i.state === "open" && <ReviewStateChip state={reviews.data?.decision ?? p?.review_decision ?? ""} />}<Who k={i.author.slug} agent={i.author.kind === "agent"} />{i.author.kind === "agent" && <AuthoredWith slug={i.author.slug} />}
+        <PullStateChip issue={i} />{p?.check_state && <CommitStatusIcon state={p.check_state} title={`Checks: ${p.check_state}`} />}{!p?.merged_at && i.state === "open" && <ReviewStateChip state={reviews.data?.decision ?? p?.review_decision ?? ""} />}<Who k={i.author.slug} agent={i.author.kind === "agent"} />{i.author.kind === "agent" && <AuthoredWith slug={i.author.slug} />}{traj.data && <TrajectorySummaryChip summary={traj.data.summary} />}
         {p && <span className="hint">wants to merge {cmp.data?.commits.length ?? 0} commit{cmp.data?.commits.length === 1 ? "" : "s"} into <code>{p.base_ref}</code> from <code>{p.head_ref}</code>
           <LeaseChips owner={owner} repo={repo} kind="branch" targets={[p.head_ref]} /> <button type="button" className="linklike ml-1" aria-label="Copy head branch name" onClick={() => { void navigator.clipboard?.writeText(p.head_ref); toast("Copied"); }}>⧉</button>, opened {ago(i.created_at)}</span>}
       </div>
       <Tabs items={tabs} active={tab} extra={cmp.data && <><span className="text-success">+{cmp.data.files.reduce((n, f) => n + f.added, 0)}</span><span className="text-destructive">−{cmp.data.files.reduce((n, f) => n + f.deleted, 0)}</span></>} />
+      {tab === "conversation" && <PlanPanel owner={owner} repo={repo} number={n} />}
       {tab === "conversation" && <PullConversation owner={owner} repo={repo} doc={i} status={status.data} user={user} overview={reviews.data} onChange={refresh} />}
       {tab === "commits" && <PullCommits owner={owner} repo={repo} commits={cmp.data?.commits ?? []} />}
       {tab === "checks" && <Suspense fallback={<p className="sub" role="status">Loading…</p>}><PullChecks owner={owner} repo={repo} number={i.number} /></Suspense>}
       {tab === "files" && (cmp.data ? <PullFiles url={url} compare={cmp.data} owner={owner} repo={repo} overview={reviews.data} user={user} authorSlug={i.author.slug}
         canWrite={status.data?.requirements.some((r) => r.code === "pull.write_access" && r.met)} onChange={refresh} /> : <p className="sub" role="status">Loading…</p>)}
-      {tab === "trajectory" && <PrTrajectory />}
+      {tab === "trajectory" && <PrTrajectory owner={owner} repo={repo} number={n} trajectory={traj.data} loading={traj.loading} />}
     </div>
   );
 }

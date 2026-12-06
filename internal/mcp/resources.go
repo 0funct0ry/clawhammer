@@ -23,13 +23,14 @@ const MaxSubscriptions = 50
 const (
 	uriFailures = "clawhammer://{owner}/{repo}/runs/{n}/failures"
 	uriRun      = "clawhammer://{owner}/{repo}/runs/{n}"
+	uriPlan     = "clawhammer://{owner}/{repo}/issues/{n}/plan"
 	uriSchema   = "clawhammer://schema/pipeline"
 	uriAgents   = "clawhammer://{owner}/{repo}/agents-md{?path}"
 )
 
 // resURI is a parsed clawhammer:// resource URI.
 type resURI struct {
-	Kind        string // failures, run, schema, agents
+	Kind        string // failures, run, plan, schema, agents
 	Owner, Repo string
 	Run         int
 	Path        string
@@ -51,6 +52,12 @@ func parseResURI(raw string) (resURI, bool) {
 	switch {
 	case len(parts) == 2 && parts[1] == "agents-md":
 		r.Kind, r.Path = "agents", strings.Trim(u.Query().Get("path"), "/")
+	case len(parts) == 4 && parts[1] == "issues" && parts[3] == "plan":
+		n, err := strconv.Atoi(parts[2])
+		if err != nil || n < 1 {
+			return resURI{}, false
+		}
+		r.Kind, r.Run = "plan", n
 	case (len(parts) == 3 || len(parts) == 4) && parts[1] == "runs":
 		n, err := strconv.Atoi(parts[2])
 		if err != nil || n < 1 {
@@ -120,6 +127,13 @@ func (e *Env) readResource(ctx context.Context, info *sessInfo, uri string) (*sd
 			return nil, resourceErr(uri, err)
 		}
 		return one("application/json", out)
+	case "plan":
+		repoArgs["number"] = r.Run
+		out, err := e.callTool(ctx, info.P, info.N, "plan_get", repoArgs)
+		if err != nil {
+			return nil, resourceErr(uri, err)
+		}
+		return one("application/json", out)
 	case "agents":
 		if !e.Agents {
 			return nil, sdk.ResourceNotFoundError(uri)
@@ -184,6 +198,10 @@ func (e *Env) addResources(srv *sdk.Server, info *sessInfo) {
 	if t := e.Registry.Get("run_get"); t != nil && e.Visible(t, info.P, info.N) {
 		srv.AddResourceTemplate(&sdk.ResourceTemplate{Name: "run", Title: "Run", URITemplate: uriRun, MIMEType: "application/json",
 			Description: "A Run with its Jobs. Subscribe to be told when it completes."}, h)
+	}
+	if t := e.Registry.Get("plan_get"); t != nil && e.Visible(t, info.P, info.N) {
+		srv.AddResourceTemplate(&sdk.ResourceTemplate{Name: "plan", Title: "Plan", URITemplate: uriPlan, MIMEType: "application/json",
+			Description: "The latest Plan on an Issue with its revisions. Subscribe to be told when a User decides it."}, h)
 	}
 	srv.AddResource(&sdk.Resource{Name: "pipeline-schema", Title: "Pipeline JSON Schema", URI: uriSchema, MIMEType: "application/schema+json",
 		Description: "JSON Schema of Pipeline files."}, h)

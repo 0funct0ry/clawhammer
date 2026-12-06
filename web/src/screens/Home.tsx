@@ -12,6 +12,7 @@ import { useUser } from "../lib/session";
 import { useLiveRev } from "../lib/useLiveRev";
 import { useApiGet } from "../lib/useApiGet";
 import { Link } from "../router/Link";
+import { PlansAwaitingCard } from "../components/PlansAwaitingCard";
 import { ActivityFeed } from "../parts/ActivityFeed";
 import { ContextSwitcher } from "../parts/ContextSwitcher";
 import { Kpi } from "../parts/Kpi";
@@ -57,9 +58,7 @@ export function Home() {
               <span className="flex-1" />
               <Segmented label="Activity filter" options={[{ value: "all", label: "All activity" }, { value: "mine", label: "Mine" }]} value={view} onChange={setView} />
             </div>
-            {agents && (
-              <Card><CardHeader><CardTitle>Plans awaiting your decision</CardTitle></CardHeader><CardContent><EmptyState icon="bot" title="No Plans awaiting a decision" /></CardContent></Card>
-            )}
+            <PlansAwaitingCard />
             <ActivityFeed context={context} mine={view === "mine"} me={user?.username ?? ""} />
           </div>
           <div className="grid gap-4">
