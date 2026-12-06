@@ -9,7 +9,7 @@ export function Footer() {
   return (
     <footer className="border-t border-border px-4 py-4 text-xs text-muted-foreground sm:px-6">
       <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center gap-x-4 gap-y-1">
-        <span>clawhammer {meta.data?.version ?? ""}</span>
+        <span>clawhammer <span data-volatile>{meta.data?.version ?? ""}</span></span>
         <span>Runner: not connected</span>
         <span className="flex-1" />
         {import.meta.env.DEV && <Link to="/-/components">All screens</Link>}

@@ -41,7 +41,7 @@ export function UserPicker({ value, onChange, label, placeholder = "username", e
       <Input role="combobox" aria-label={label} aria-expanded={show} aria-controls={`${id}-list`} aria-autocomplete="list"
         aria-activedescendant={show ? `${id}-${active}` : undefined} autoComplete="off" value={value} placeholder={placeholder}
         onChange={(e) => { setPicked(""); onChange(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 120)} onKeyDown={onKey} />
+        onBlur={() => setOpen(false)} onKeyDown={onKey} />
       {show && (
         <ul className="opts" id={`${id}-list`} role="listbox" aria-label={`${label} suggestions`}>
           {opts.map((u, i) => (

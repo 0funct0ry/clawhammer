@@ -81,9 +81,14 @@ web-size: web
 e2e:
 	cd web && pnpm e2e && pnpm conformance
 
-## e2e-update: Rewrite the visual regression baselines (run on the platform CI uses)
-e2e-update:
-	cd web && pnpm conformance:update visual
+PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.65.1-noble
+
+## e2e-update: Rewrite the visual regression baselines in the Playwright image CI uses (needs Docker)
+e2e-update: web
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -tags embedui $(LDFLAGS) -o bin/clawhammer main.go
+	docker run --rm --platform linux/amd64 --ipc=host -e CI=1 -v "$(CURDIR)":/src -w /src/web $(PLAYWRIGHT_IMAGE) \
+		node node_modules/@playwright/test/cli.js test -c playwright.conformance.config.ts --update-snapshots=all visual
+	$(MAKE) build
 
 ## web-contrast: WCAG 2.2 AA contrast check over web/src/styles/tokens.css, both themes
 web-contrast:

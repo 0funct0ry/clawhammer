@@ -32,7 +32,7 @@ export function AdminDashboard() {
           <div className="flex justify-between"><span>Repository storage</span><span>{fmtBytes(d.repo_bytes)}</span></div>
           <div className="flex justify-between"><span>Goroutines</span><span>{d.goroutines}</span></div>
           <div className="flex justify-between"><span>Database</span><span>{d.db}</span></div>
-          <div className="flex justify-between"><span>Version · uptime</span><span>{d.version} · {fmtUptime(d.uptime_seconds)}</span></div>
+          <div className="flex justify-between"><span>Version · uptime</span><span data-volatile>{d.version} · {fmtUptime(d.uptime_seconds)}</span></div>
         </div>}
       </Box>
       <Box title="Maintenance operations">

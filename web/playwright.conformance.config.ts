@@ -13,7 +13,8 @@ export default defineConfig({
   globalSetup: "./conformance/global-setup.ts",
   // Baselines are per browser and platform; regenerate them on the platform CI uses (see docs/reference/design-system.md).
   snapshotPathTemplate: "{testDir}/__screenshots__/{testFilePath}/{arg}{ext}",
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.02, animations: "disabled" } },
+  // stylePath hides values that change on every commit or second (version, uptime: `data-volatile`).
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.02, animations: "disabled", stylePath: "./conformance/screenshot.css" } },
   use: { baseURL: `http://127.0.0.1:${PORT}`, ...devices["Desktop Chrome"], reducedMotion: "reduce", launchOptions: { executablePath: process.env.CWH_CHROMIUM || undefined } },
   webServer: {
     command: `rm -rf .conformance-data && ../bin/clawhammer server -l 127.0.0.1:${PORT} --ssh-listen 127.0.0.1:2${PORT} -d .conformance-data`,

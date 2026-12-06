@@ -1,0 +1,2 @@
+/* Injected only into visual-regression screenshots: hide text that changes per commit or per second. */
+[data-volatile] { visibility: hidden !important; }
