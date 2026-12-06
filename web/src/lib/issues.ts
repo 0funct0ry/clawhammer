@@ -64,7 +64,7 @@ export const REACTIONS = ["👍", "👎", "😄", "🎉", "😕", "❤️", "�
 export const issuesApi = (owner: string, repo: string) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
 /** A timeline event as stored in a comment's `event` JSON. */
-export interface TimelineEv { type: string; label?: string; assignee?: string; reason?: string; title?: string; commit?: string; sha?: string; strategy?: string; into?: string; from?: string; to?: string; ref?: string; state?: string; reviewer?: string; codeowner?: boolean; count?: number }
+export interface TimelineEv { type: string; label?: string; assignee?: string; reason?: string; title?: string; commit?: string; sha?: string; strategy?: string; into?: string; from?: string; to?: string; ref?: string; state?: string; reviewer?: string; codeowner?: boolean; count?: number; holder?: string; expires_at?: string }
 
 /** Parses a comment's event JSON; unknown or malformed input yields type "unknown". */
 export function parseEvent(s?: string): TimelineEv {
@@ -93,6 +93,10 @@ export function eventText(e: TimelineEv): string {
     case "suggestions_applied": return `applied ${e.count} suggestion${e.count === 1 ? "" : "s"} in ${(e.sha ?? "").slice(0, 7)}`;
     case "locked": return e.reason ? `locked this conversation as ${e.reason}` : "locked this conversation";
     case "unlocked": return "unlocked this conversation";
+    case "lease_claimed": return `claimed a Lease on this Issue until ${new Date(e.expires_at ?? "").toLocaleTimeString()}`;
+    case "lease_released": return "released the Lease on this Issue";
+    case "lease_expired": return `the Lease held by @${e.holder} expired`;
+    case "lease_broken": return `broke the Lease held by @${e.holder}`;
     case "transferred": return `transferred this Issue from ${e.from}`;
     default: return "updated this";
   }

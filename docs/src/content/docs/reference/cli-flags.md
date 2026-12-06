@@ -9,7 +9,7 @@ title: CLI flags
 | `--action` | `-A` | Action to explain | agent policy explain |
 | `--admin` | `-a` | Make the User a site admin | admin user create |
 | `--agent` | `-a` | Agent | agent policy explain |
-| `--all` | `-A` | Apply to every matching notification | notification read, notification done |
+| `--all` | `-A` | Apply to every matching notification, or include released and expired Leases | notification read, notification done, lease list |
 | `--approve` | `-a` | Approve | pr review |
 | `--archive` | `-a` | Download the source archive instead of an asset: zip or tar.gz | release download |
 | `--assignee` | `-a` | Assignee | issue create, issue list, pr create +1 |
@@ -22,6 +22,7 @@ title: CLI flags
 | `--body` | `-b` | Body text | issue create, pr create, pr review +1 |
 | `--branch` | `-b` | Branch | repo clone, pr checkout, run list +1 |
 | `--branch-filter` | `-B` | Branch globs a Webhook applies to (comma-separated) | webhook create, webhook edit |
+| `--break` | `-b` | Break the Lease of another Principal (Repository admins and Sponsors) | lease release |
 | `--bypass` | `-B` | User or org/team allowed to bypass (repeatable) | repo protect add |
 | `--capabilities` | `-K` | Declared Agent capabilities, comma-separated (read, issues.comment, push, ...) | agent create |
 | `--cleanup-tag` | `-x` | Also delete the Release's tag | release delete |
@@ -140,7 +141,7 @@ title: CLI flags
 | `--to` | `-t` | Destination, or the new branch name | repo fork, repo transfer, pipeline convert +1 |
 | `--token` | `-T` | Token | auth login, repo migrate, runner register |
 | `--toolsets` | `-s` | Comma-separated tool groups to expose (identity, repos, issues, pulls, cicd, releases) | mcp |
-| `--ttl` | `-T` | Lease or token duration | lease claim, agent token create |
+| `--ttl` | `-T` | Lease or token duration | lease claim, lease renew, agent token create |
 | `--types` | `-t` | Comma-separated Event types; a trailing * matches a prefix, e.g. run.* | events |
 | `--unlock` | `-u` | Unlock the conversation instead of locking it | issue lock |
 | `--unpin` | `-U` | Unpin instead of pinning | issue pin |

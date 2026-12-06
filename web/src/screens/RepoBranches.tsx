@@ -1,3 +1,4 @@
+import { useLeases } from "../lib/useLeases";
 import { useState } from "react";
 import { BrowseError } from "../components/BrowseError";
 import { BranchTable } from "../components/repo/BranchTable";
@@ -38,6 +39,7 @@ export function RepoBranches({ owner, repo, kind = "branches" }: { owner: string
 function BranchesBody({ owner, repo, def, visibility }: { owner: string; repo: string; def: string; visibility: string }) {
   const base = repoBase(owner, repo);
   const user = useUser();
+  const { leases } = useLeases(owner, repo);
   const [tick, setTick] = useState(0);
   const [tab, setTab] = useState("overview");
   const [q, setQ] = useState("");
@@ -71,7 +73,7 @@ function BranchesBody({ owner, repo, def, visibility }: { owner: string; repo: s
                 {dflt.commit && <span className="text-muted-foreground">{dflt.commit.author} · {ago(dflt.commit.when)} · <Link to={`${base}/commit/${dflt.sha}`} className="font-mono">{short(dflt.sha)}</Link></span>}
               </Card>
             )}
-            <Card><BranchTable base={base} def={def} rows={others} canWrite={!!user} onRename={setRenaming} onDelete={setDeleting} /></Card>
+            <Card><BranchTable base={base} def={def} rows={others} leases={leases} canWrite={!!user} onRename={setRenaming} onDelete={setDeleting} /></Card>
             <DeletedBranches owner={owner} repo={repo} items={trash.data?.branches ?? []} onRestored={refresh} />
           </div>
         )}

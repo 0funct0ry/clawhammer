@@ -7,5 +7,6 @@ export const EVENT_TYPES = [
   "pull.opened", "pull.updated", "pull.ready", "pull.draft", "pull.merged", "pull.closed", "pull.reopened", "pull.review_requested",
   "review.submitted", "review.dismissed", "review_thread.resolved",
   "release.published",
+  "lease.claimed", "lease.renewed", "lease.released", "lease.expired", "lease.broken",
   "run.queued", "run.started", "run.completed", "job.started", "job.completed",
 ] as const;

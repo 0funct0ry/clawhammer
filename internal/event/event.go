@@ -50,11 +50,11 @@ var Emitted = []string{
 	"release.published",
 	"mirror.synced", "mirror.failed", "migration.completed", "migration.failed",
 	"agent.paused", "agent.resumed", "policy.denied",
+	"lease.claimed", "lease.renewed", "lease.released", "lease.expired", "lease.broken",
 }
 
 // Reserved types arrive with later milestones.
 var Reserved = []string{
-	"lease.claimed", "lease.renewed", "lease.released", "lease.expired", "lease.broken",
 	"plan.proposed", "plan.decided", "trajectory.attached",
 }
 

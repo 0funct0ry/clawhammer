@@ -243,6 +243,7 @@ func (h *Handler) rpc(c *gin.Context, svc string) {
 	} else {
 		err = h.Engine.ReceivePack(ctx, r.OwnerID, r.ID, body, c.Writer, gitengine.Hooks{
 			Check: h.Protect.PushCheck(r, user.ID),
+			Warn:  h.Protect.PushWarn(r, user.ID),
 			After: func(ctx context.Context, cmds []gitengine.Command) { h.Repos.PushAccepted(ctx, r, user.ID, cmds) },
 		})
 	}

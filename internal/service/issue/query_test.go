@@ -12,8 +12,11 @@ func TestParseQuery(t *testing.T) {
 		f.Sort != "created" || !reflect.DeepEqual(f.Terms, []string{"timeout"}) || f.Empty {
 		t.Fatalf("%+v", f)
 	}
-	if !ParseQuery("lease:held", "x").Empty || !ParseQuery("plan:proposed", "x").Empty {
-		t.Fatal("lease/plan must match nothing")
+	if f := ParseQuery("lease:held", "x"); f.Empty || !f.LeaseHeld {
+		t.Fatal("lease:held must set LeaseHeld")
+	}
+	if !ParseQuery("plan:proposed", "x").Empty {
+		t.Fatal("plan must match nothing")
 	}
 	if !ParseQuery("assignee:@me", "").Empty {
 		t.Fatal("@me without viewer must match nothing")

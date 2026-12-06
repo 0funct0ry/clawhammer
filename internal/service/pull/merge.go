@@ -238,6 +238,9 @@ func (s *Service) Merge(ctx context.Context, actor *store.UserRow, r *domain.Rep
 			return nil, err
 		}
 	}
+	if err := s.Leases.CheckMerge(ctx, r, actor.ID, p.BaseRef, p.HeadRef); err != nil {
+		return nil, err
+	}
 	if in.Strategy == "" {
 		in.Strategy = set.MergeStrategies[0]
 	}

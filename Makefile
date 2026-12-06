@@ -21,7 +21,7 @@ GOLINT=golangci-lint
 # Linker flags
 LDFLAGS=-ldflags "-X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).BuildTime=$(BUILD_TIME)"
 
-.PHONY: check-schema all web web-size web-contrast e2e e2e-update build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic ci ci-tools ci-docker
+.PHONY: check-schema all web web-size web-contrast e2e e2e-functional e2e-update build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic ci ci-tools ci-docker
 
 all: help
 
@@ -80,6 +80,10 @@ web-size: web
 ## e2e: Run the older Playwright e2e specs and the M10.7 conformance suites (visual, axe, keyboard, performance); needs `make web build`
 e2e:
 	cd web && pnpm e2e && pnpm conformance
+
+## e2e-functional: Run only the functional Playwright specs, as the e2e job in CI does (conformance runs on demand in conformance.yml); needs `make web build`
+e2e-functional:
+	cd web && pnpm e2e
 
 PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.65.1-noble
 
@@ -154,7 +158,7 @@ ci-tools:
 	@golangci-lint version 2>/dev/null | grep -q 'version v\{0,1\}$(CI_GOLANGCI)\.' || { echo "ci: need golangci-lint v$(CI_GOLANGCI).x (have: $$(golangci-lint version 2>/dev/null || echo none))"; exit 1; }
 	@[ -n "$$CLAWHAMMER_TEST_POSTGRES_URL" ] || echo "ci: warning: CLAWHAMMER_TEST_POSTGRES_URL is unset; Postgres store tests will not run as in CI"
 
-## ci: Run the same steps as the GitHub Actions check and conformance jobs (see also ci-docker)
+## ci: Run the same steps as the GitHub Actions check and e2e jobs; conformance suites stay on demand (see also ci-docker)
 ci: ci-tools web
 	pnpm -C web lint
 	pnpm -C web test
@@ -165,7 +169,7 @@ ci: ci-tools web
 	$(MAKE) check-layout
 	$(MAKE) build
 	pnpm -C web exec playwright install --with-deps chromium
-	$(MAKE) e2e
+	$(MAKE) e2e-functional
 
 ## ci-docker: Run the docker job (needs a Docker/Podman daemon)
 ci-docker:

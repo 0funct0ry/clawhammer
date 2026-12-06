@@ -545,7 +545,8 @@ type IssueFilter struct {
 	Terms           []string // free-text words (all must match)
 	Phrases         []string // quoted phrases (all must match)
 	Sort            string   // updated | created | comments, optionally with -asc
-	Empty           bool     // filters on features not built yet (lease:, plan:) match nothing
+	Empty           bool     // filters on features not built yet (plan:) match nothing
+	LeaseHeld       bool     // lease:held: the Issue has an active Lease
 	Limit           int
 	Offset          int
 }
@@ -555,6 +556,16 @@ func (f IssueFilter) where(d Dialect) (string, []any) {
 	var a []any
 	if f.Empty {
 		return "1 = 0", nil
+	}
+	if f.LeaseHeld {
+		now := time.Now().UTC()
+		var arg any = now.Format(time.RFC3339Nano)
+		cast := "CAST(i.number AS TEXT)"
+		if d == Postgres {
+			arg = now
+		}
+		w = append(w, `EXISTS (SELECT 1 FROM leases ls WHERE ls.repo_id = i.repo_id AND ls.target_kind = 'issue' AND ls.target = `+cast+` AND ls.released_at IS NULL AND ls.expires_at > ?)`)
+		a = append(a, arg)
 	}
 	if f.RepoID != "" {
 		w, a = append(w, "i.repo_id = ?"), append(a, f.RepoID)

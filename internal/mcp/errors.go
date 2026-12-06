@@ -47,6 +47,8 @@ var hints = map[string]string{
 	"policy.human_approval": "ask a User with write access to approve the Pull Request",
 	"pipeline.trigger":      "the policy does not let this Agent trigger Runs here; see policy_explain",
 	"agent.paused":          "this Agent is paused; its Sponsor must resume it",
+	"lease.conflict":        "another Principal holds this target; pick other work or retry after the expiry (see lease_list)",
+	"lease.required":        "claim the Issue's Lease first with lease_claim (require.issue_lease is on)",
 	"agent.capability":      "the Agent lacks the needed capability; ask the Sponsor to grant it",
 	"quota.api_calls":       "slow down and retry after the given seconds",
 	"quota.pushes":          "wait for the hourly pushes quota to free up, or batch commits into one push",

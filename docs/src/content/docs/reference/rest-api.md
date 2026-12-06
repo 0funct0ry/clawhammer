@@ -279,6 +279,16 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | --- | --- | --- | --- |
 | `GET /repos/{owner}/{name}/languages` | Repo languages |  |  |
 
+## leases
+
+| Endpoint | Description | Scopes | Rules |
+| --- | --- | --- | --- |
+| `GET /repos/{owner}/{name}/leases` | List Leases | `repo:read` |  |
+| `POST /repos/{owner}/{name}/leases` | Claim a Lease | `repo:write` |  |
+| `DELETE /repos/{owner}/{name}/leases/{id}` | Release a Lease | `repo:write` |  |
+| `POST /repos/{owner}/{name}/leases/{id}/break` | Break a Lease |  |  |
+| `POST /repos/{owner}/{name}/leases/{id}/renew` | Renew a Lease | `repo:write` |  |
+
 ## markdown
 
 | Endpoint | Description | Scopes | Rules |

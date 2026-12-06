@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { ConversationAdmin } from "../components/ConversationAdmin";
 import { IssueCommentCard } from "../components/IssueCommentCard";
+import { LeaseClaimPanel } from "../components/LeaseClaimPanel";
 import { IssueNotifications } from "../components/IssueNotifications";
 import { IssueSidebar } from "../components/IssueSidebar";
 import { MarkdownEditor } from "../components/MarkdownEditor";
@@ -115,6 +116,7 @@ function DetailBody({ owner, repo, n, visibility }: { owner: string; repo: strin
           ) : <p className="hint">Sign in to comment.</p>}
         </div>
         <IssueSidebar issue={i} owner={owner} repo={repo} signedIn={!!user} onPatch={(p) => patch(p)}>
+          {i.kind === "issue" && <LeaseClaimPanel owner={owner} repo={repo} number={i.number} />}
           <IssueNotifications base={base} signedIn={!!user} rev={rev} />
           {user && <ConversationAdmin issue={i} base={base} onChanged={refresh} onDeleted={() => nav(`/${owner}/${repo}/issues`)} onTransferred={(to, num) => nav(`/${to}/issues/${num}`)} />}
         </IssueSidebar>

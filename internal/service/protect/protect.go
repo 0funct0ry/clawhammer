@@ -12,6 +12,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/gitengine"
 	"github.com/0funct0ry/clawhammer/internal/service/access"
+	"github.com/0funct0ry/clawhammer/internal/service/lease"
 	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/signature"
 	"github.com/0funct0ry/clawhammer/internal/store"
@@ -44,6 +45,8 @@ type Service struct {
 	RequireGeneratedBy bool
 	// Policy enforces Autonomy Policies on Agents (tier, branch, path and quota rules, SPEC §14.4); nil disables.
 	Policy *policy.Service
+	// Leases enforces Leases on pushes (SPEC §14.5); nil disables.
+	Leases *lease.Service
 }
 
 // New returns a protection Service.
@@ -264,7 +267,20 @@ func (s *Service) CheckPush(ctx context.Context, r *domain.Repo, actorID string,
 		}
 	}
 	// The Autonomy Policy comes after protection rules and before Plan, Lease and quota gates (§7.4 step 5).
-	return s.Policy.CheckPush(ctx, r, actorID, cmds, v)
+	if err := s.Policy.CheckPush(ctx, r, actorID, cmds, v); err != nil {
+		return err
+	}
+	return s.Leases.CheckPush(ctx, r, actorID, cmds, v)
+}
+
+// PushWarn returns the receive-pack Warn hook: notices for a User whose push touches a Lease held by someone else.
+func (s *Service) PushWarn(r *domain.Repo, actorID string) func(context.Context, []gitengine.Command, *gitengine.PushView) []string {
+	if s == nil || s.Leases == nil {
+		return nil
+	}
+	return func(ctx context.Context, cmds []gitengine.Command, v *gitengine.PushView) []string {
+		return s.Leases.PushWarnings(ctx, r, actorID, cmds, v)
+	}
 }
 
 // checkGeneratedBy enforces the Generated-by trailer on Agent pushes (§10.3, rule agent.generated_by_required).

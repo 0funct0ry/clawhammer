@@ -38,6 +38,7 @@ type Config struct {
 	Mirrors       Mirrors       `mapstructure:"mirrors"`
 	Notifications Notifications `mapstructure:"notifications"`
 	Agents        Agents        `mapstructure:"agents"`
+	Leases        Leases        `mapstructure:"leases"`
 	MCP           MCP           `mapstructure:"mcp"`
 	Metrics       Metrics       `mapstructure:"metrics"`
 	Log           Log           `mapstructure:"log"`
@@ -245,6 +246,12 @@ type Agents struct {
 	RequireGeneratedByTrailer bool `mapstructure:"require_generated_by_trailer"`
 }
 
+// Leases holds Lease enforcement settings (M22).
+type Leases struct {
+	// EnforceOnUsers refuses (instead of warning about) User pushes that touch a Lease held by another Principal.
+	EnforceOnUsers bool `mapstructure:"enforce_on_users"`
+}
+
 // MCP holds MCP settings (used from M19).
 type MCP struct {
 	Enabled            bool     `mapstructure:"enabled"`
@@ -375,6 +382,7 @@ var defaults = map[string]any{
 	"agents.default_tier":                 "suggest",
 	"agents.default_lease_ttl":            "30m",
 	"agents.max_lease_ttl":                "4h",
+	"leases.enforce_on_users":             false,
 	"agents.trajectory_max_bytes":         "8MiB",
 	"agents.require_generated_by_trailer": true,
 	"mcp.enabled":                         true,

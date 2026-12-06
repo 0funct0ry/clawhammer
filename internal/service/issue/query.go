@@ -7,7 +7,7 @@ import (
 )
 
 // ParseQuery turns the search syntax of SPEC §9.2 into a store filter. me is the viewer's
-// slug (for assignee:@me). Filters for features that do not exist yet (lease:, plan:) parse
+// slug (for assignee:@me). Filters for features that do not exist yet (plan:) parse
 // but match nothing; unknown "key:value" tokens are treated as free text.
 func ParseQuery(q, me string) store.IssueFilter {
 	f := store.IssueFilter{Kind: "issue"}
@@ -73,7 +73,14 @@ func ParseQuery(q, me string) store.IssueFilter {
 			case "sort":
 				f.Sort = strings.ToLower(val)
 				continue
-			case "lease", "plan":
+			case "lease":
+				if strings.EqualFold(val, "held") {
+					f.LeaseHeld = true
+				} else {
+					f.Empty = true
+				}
+				continue
+			case "plan":
 				f.Empty = true
 				continue
 			}

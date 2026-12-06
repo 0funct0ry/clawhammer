@@ -16,6 +16,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/service/access"
 	"github.com/0funct0ry/clawhammer/internal/service/browse"
 	"github.com/0funct0ry/clawhammer/internal/service/issue"
+	"github.com/0funct0ry/clawhammer/internal/service/lease"
 	"github.com/0funct0ry/clawhammer/internal/service/policy"
 	"github.com/0funct0ry/clawhammer/internal/service/protect"
 	"github.com/0funct0ry/clawhammer/internal/service/repo"
@@ -43,6 +44,7 @@ type Service struct {
 	Reviews ReviewHooks     // optional
 	Protect Protector       // optional
 	Policy  *policy.Service // optional: Autonomy Policy enforcement for Agents (M21)
+	Leases  *lease.Service  // optional: Lease enforcement for Agents (M22)
 
 	Store  *store.Store
 	Access *access.Service
@@ -148,6 +150,9 @@ func (s *Service) Create(ctx context.Context, actor *store.UserRow, r *domain.Re
 		return nil, err
 	}
 	if err := s.Policy.CheckOpenPRs(ctx, r, actor.ID); err != nil {
+		return nil, err
+	}
+	if err := s.Leases.CheckPROpen(ctx, r, actor.ID, in.Title+"\n"+in.Body); err != nil {
 		return nil, err
 	}
 	if in.Base == "" {

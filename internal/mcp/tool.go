@@ -21,6 +21,7 @@ const (
 	GroupPulls    = "pulls"
 	GroupCICD     = "cicd"
 	GroupReleases = "releases"
+	GroupAgents   = "agents" // Agent collaboration: lease_*
 )
 
 // Principal is who a session acts as: the token's User plus the token.

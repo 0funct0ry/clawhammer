@@ -21,6 +21,7 @@ import { useUser } from "../lib/session";
 import { NewActivityPill } from "../components/NewActivityPill";
 import { useLiveActivity } from "../lib/useLiveActivity";
 import { useApiGet } from "../lib/useApiGet";
+import { LeaseChips } from "../components/LeaseChips";
 import { RepoHead } from "../parts/RepoHead";
 import { NotFound } from "./NotFound";
 import { PrTrajectory } from "./PrTrajectory";
@@ -104,7 +105,7 @@ function DetailBody({ owner, repo, n, tab, visibility }: { owner: string; repo: 
       <div className="row" style={{ margin: "8px 0 0", flexWrap: "wrap" }}>
         <PullStateChip issue={i} />{p?.check_state && <CommitStatusIcon state={p.check_state} title={`Checks: ${p.check_state}`} />}{!p?.merged_at && i.state === "open" && <ReviewStateChip state={reviews.data?.decision ?? p?.review_decision ?? ""} />}<Who k={i.author.slug} agent={i.author.kind === "agent"} />{i.author.kind === "agent" && <AuthoredWith slug={i.author.slug} />}
         {p && <span className="hint">wants to merge {cmp.data?.commits.length ?? 0} commit{cmp.data?.commits.length === 1 ? "" : "s"} into <code>{p.base_ref}</code> from <code>{p.head_ref}</code>
-          <button type="button" className="linklike ml-1" aria-label="Copy head branch name" onClick={() => { void navigator.clipboard?.writeText(p.head_ref); toast("Copied"); }}>⧉</button>, opened {ago(i.created_at)}</span>}
+          <LeaseChips owner={owner} repo={repo} kind="branch" targets={[p.head_ref]} /> <button type="button" className="linklike ml-1" aria-label="Copy head branch name" onClick={() => { void navigator.clipboard?.writeText(p.head_ref); toast("Copied"); }}>⧉</button>, opened {ago(i.created_at)}</span>}
       </div>
       <Tabs items={tabs} active={tab} extra={cmp.data && <><span className="text-success">+{cmp.data.files.reduce((n, f) => n + f.added, 0)}</span><span className="text-destructive">−{cmp.data.files.reduce((n, f) => n + f.deleted, 0)}</span></>} />
       {tab === "conversation" && <PullConversation owner={owner} repo={repo} doc={i} status={status.data} user={user} overview={reviews.data} onChange={refresh} />}

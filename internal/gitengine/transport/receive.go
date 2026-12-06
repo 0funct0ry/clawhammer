@@ -55,6 +55,8 @@ type Hooks struct {
 	// Check is like Evaluate but also receives a view of the quarantined objects, for rules
 	// that need ancestry, commit contents or signatures.
 	Check func(ctx context.Context, cmds []Command, v *PushView) error
+	// Warn returns notices printed in the push output without refusing the push (for example a Lease held by someone else).
+	Warn func(ctx context.Context, cmds []Command, v *PushView) []string
 	// After runs once the refs have moved, with the commands that were applied.
 	After func(ctx context.Context, cmds []Command)
 }
@@ -141,6 +143,11 @@ func receivePack(ctx context.Context, repo *storage.Repo, r io.Reader, w io.Writ
 					return deny(info, d)
 				}
 				return err
+			}
+		}
+		if h.Warn != nil {
+			for _, w := range h.Warn(ctx, cmds, newPushView(ov)) {
+				_, _ = fmt.Fprintf(info.Progress, "clawhammer: %s\n", w)
 			}
 		}
 		unlock = repo.Lock()
