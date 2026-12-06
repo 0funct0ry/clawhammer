@@ -29,8 +29,9 @@ test("fork, edit in the browser, open a cross-repository Pull Request, merge, th
 
   // Edit the README in the browser and commit to a new branch.
   await page.goto("/boss/lifecycle-fork/edit/main/README.md");
-  const editor = page.getByLabel("File contents");
-  await expect(editor).toContainText("# lifecycle-api"); // loaded: typing earlier would hit the global shortcuts
+  // Type into CodeMirror itself, not the textarea shown while its chunk loads (that one is replaced mid-typing on a slow runner).
+  const editor = page.locator(".cm-content[aria-label='File contents']");
+  await expect(editor).toContainText("# lifecycle-api");
   await editor.click();
   await expect(editor).toBeFocused();
   await editor.pressSequentially("\nEdited in the browser.\n");

@@ -90,10 +90,12 @@ export interface CodeEditorImplProps {
   value: string; onChange: (v: string) => void; language: CodeLanguage;
   error?: { line: number; msg: string } | null; label: string; indent?: number;
   onCursor?: (pos: number) => void;
+  /** Focus the editor on mount with the caret at this offset (the loading textarea had focus there). */
+  focusAt?: number | null;
 }
 
 /** CodeMirror 6 view. Loaded lazily by CodeEditor (its own chunk): gutter, language mode, Tab/Shift-Tab indent, error marker. */
-export default function CodeEditorImpl({ value, onChange, language, error, label, indent = 2, onCursor }: CodeEditorImplProps) {
+export default function CodeEditorImpl({ value, onChange, language, error, label, indent = 2, onCursor, focusAt }: CodeEditorImplProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const cb = useRef({ onChange, onCursor });
@@ -134,6 +136,10 @@ export default function CodeEditorImpl({ value, onChange, language, error, label
       }),
     });
     view.current = v;
+    if (focusAt != null) {
+      v.dispatch({ selection: { anchor: Math.min(focusAt, v.state.doc.length) } });
+      v.focus();
+    }
     return () => { v.destroy(); view.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
