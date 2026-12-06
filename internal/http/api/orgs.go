@@ -72,7 +72,7 @@ func (d *Deps) createOrg(c *gin.Context) {
 		bad(c)
 		return
 	}
-	if !orgScope(c) {
+	if !orgScope(c) || !d.orgCreationAllowed(c) {
 		return
 	}
 	o, err := d.Orgs.Create(c.Request.Context(), actor(c), req.Slug, deref(req.DisplayName), deref(req.Description))

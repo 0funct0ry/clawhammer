@@ -28,6 +28,12 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | --- | --- | --- |
 | `activity.period` | 422 | period must be day, week, month or year |
 
+## `admin.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `admin.settings.update` | — | See the endpoint description. |
+
 ## `agent.*`
 
 | Code | HTTP | Message |
@@ -69,6 +75,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `auth.invalid_credentials` | 403 | invalid username or password |
 | `auth.invalid_token` | 401 | invalid or expired token |
 | `auth.locked` | 429 | Too many attempts |
+| `auth.rate_limited` | 429 | Too many sign-in attempts |
 | `auth.required` | 401 | the event stream needs a session or a token with the events:read scope |
 | `auth.scope` | 403 | this token needs the issues:write scope for this Repository |
 | `auth.session_required` | 403 | an Agent cannot manage Agents or tokens |
@@ -297,7 +304,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 
 | Code | HTTP | Message |
 | --- | --- | --- |
-| `org.creation_disabled` | 403 | only site admins can create Organizations |
+| `org.creation_disabled` | 403 | Only site administrators can create Organizations on this instance. Ask one to create it for you. |
 | `org.last_owner` | 409 | an Organization needs at least one owner |
 | `org.location` | 422 | the location must be 100 characters or fewer |
 | `org.member_not_found` | 404 | that user is not a member |
@@ -483,6 +490,7 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | `repo.not_found` | 404 | no such repository |
 | `repo.not_template` | 422 | that Repository is not a template |
 | `repo.owner_denied` | 403 | you cannot create Repositories in that account |
+| `repo.path` | 422 | use <owner>/<repo> |
 | `repo.path_not_found` | 404 | that commit does not change that path |
 | `repo.ref_not_found` | 404 | ref not found |
 | `repo.restore_admin_only` | 403 | only site administrators can restore a deleted Repository |
@@ -586,6 +594,13 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 | --- | --- | --- |
 | `session.not_found` | 404 | not signed in |
 
+## `settings.*`
+
+| Code | HTTP | Message |
+| --- | --- | --- |
+| `settings.org_creation` | 422 | org_creation must be everyone or admins |
+| `settings.registration` | 422 | registration must be open, invite or closed |
+
 ## `setup.*`
 
 | Code | HTTP | Message |
@@ -634,8 +649,10 @@ Every error answers an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) proble
 
 | Code | HTTP | Message |
 | --- | --- | --- |
-| `task.kind` | 422 | unknown task kind; use repo.gc, ssh.resync, auth.sweep or storage.sweep |
+| `task.kind` | 422 | unknown task kind; use repo.gc, ssh.resync, auth.sweep, storage.sweep, commit_index.backfill or artifacts.purge |
+| `task.not_cancellable` | 409 | only a queued or running task can be cancelled |
 | `task.not_found` | 404 | no such task |
+| `task.not_retryable` | 409 | only a failed or cancelled task can be retried |
 
 ## `team.*`
 

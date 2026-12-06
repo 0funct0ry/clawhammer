@@ -65,10 +65,24 @@ func (d *Deps) signIn(c *gin.Context) {
 		bad(c)
 		return
 	}
-	tok, s, err := d.Auth.SignIn(c.Request.Context(), in.Login, in.Password, c.ClientIP(), c.Request.UserAgent())
+	ip := c.ClientIP()
+	if d.Lockout != nil {
+		if wait := d.Lockout.Check(ip, in.Login); wait > 0 {
+			c.Header("Retry-After", retryAfter(wait))
+			Problem(c, http.StatusTooManyRequests, "auth.rate_limited", "Too many sign-in attempts", "Too many failed sign-ins for this account or address. Wait "+retryAfter(wait)+" seconds and try again.")
+			return
+		}
+	}
+	tok, s, err := d.Auth.SignIn(c.Request.Context(), in.Login, in.Password, ip, c.Request.UserAgent())
 	if err != nil {
+		if d.Lockout != nil {
+			d.Lockout.Fail(ip, in.Login)
+		}
 		d.fail(c, err)
 		return
+	}
+	if d.Lockout != nil {
+		d.Lockout.Succeed(ip, in.Login)
 	}
 	d.setCookie(c, tok)
 	c.JSON(http.StatusOK, sessionBody{User: s.User.User, CSRF: s.CSRF})

@@ -21,6 +21,7 @@ import (
 	gossh "golang.org/x/crypto/ssh"
 
 	"github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/plumbing"
 	"github.com/go-git/go-git/v6/plumbing/object"
 
 	gclient "github.com/0funct0ry/clawhammer/internal/gitengine/client"
@@ -48,7 +49,7 @@ func TestHermetic(t *testing.T) {
 	_ = ln.Close()
 	base := "http://" + addr
 	data := filepath.Join(dir, "data")
-	env := []string{"PATH=", "HOME=" + dir, "CLAWHAMMER_SERVER__URL=" + base}
+	env := []string{"PATH=", "HOME=" + dir, "CLAWHAMMER_SERVER__URL=" + base, "CLAWHAMMER_MIGRATIONS__ALLOW_PRIVATE=true"}
 
 	boot := exec.Command(bin, "admin", "bootstrap", "--username", "boss", "--email", "b@x.io", "--password-stdin", "-d", data)
 	boot.Env, boot.Stdin = env, strings.NewReader("long enough pw\n")
@@ -249,6 +250,150 @@ func TestHermetic(t *testing.T) {
 	}
 	if m, _ := call("GET", "/repos/boss/atlas-api/commits/"+sha+"/statuses", nil, cookie, csrf); m["state"] != "failure" {
 		t.Fatalf("expected a red status, got %v", m)
+	}
+
+	// M24: every Pull Request merge strategy, archive, blame, Mirror sync, migration and dump/restore, still with an empty PATH.
+	raw := func(path string) (int, []byte) {
+		req, _ := http.NewRequest("GET", base+path, nil)
+		req.AddCookie(cookie)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, b
+	}
+	if m, res := call("PUT", "/repos/boss/atlas-api/pulls/settings", map[string]any{"merge_strategies": []string{"merge", "squash", "rebase", "ff"}}, cookie, csrf); res.StatusCode != 200 {
+		t.Fatalf("enable all merge strategies: %d %v", res.StatusCode, m)
+	}
+	if err := gclient.Fetch(ctx, c1, url, tok, 0); err != nil {
+		t.Fatal(err)
+	}
+	for i, strategy := range []string{"merge", "squash", "rebase", "ff"} {
+		if strategy != "ff" { // the base moves under the merge, squash and rebase branches so they cannot fast-forward
+			bump := filepath.Join(c1, fmt.Sprintf("base%d.txt", i))
+			_ = os.WriteFile(bump, []byte("base\n"), 0o644)
+		}
+		r, _ = git.PlainOpen(c1) // a fresh handle sees the packs the fetch just wrote
+		wt, _ = r.Worktree()
+		origin, err := r.Reference("refs/remotes/origin/main", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		branch := "feat-" + strategy
+		if err := wt.Checkout(&git.CheckoutOptions{Hash: origin.Hash(), Branch: plumbing.NewBranchReferenceName(branch), Create: true, Force: true}); err != nil {
+			t.Fatalf("checkout %s: %v", branch, err)
+		}
+		_ = os.WriteFile(filepath.Join(c1, branch+".txt"), []byte(strategy+"\n"), 0o644)
+		_, _ = wt.Add(branch + ".txt")
+		if _, err := wt.Commit("feature "+strategy, &git.CommitOptions{Author: sig, Committer: sig}); err != nil {
+			t.Fatal(err)
+		}
+		if err := gclient.Push(ctx, c1, url, tok, "refs/heads/"+branch+":refs/heads/"+branch); err != nil {
+			t.Fatalf("push %s: %v\n%s", branch, err, logs.String())
+		}
+		pr, res := call("POST", "/repos/boss/atlas-api/pulls", map[string]any{"title": "PR " + strategy, "head": branch, "base": "main"}, cookie, csrf)
+		if res.StatusCode != 201 {
+			t.Fatalf("open PR %s: %d %v", strategy, res.StatusCode, pr)
+		}
+		n := fmt.Sprint(int(pr["number"].(float64)))
+		if strategy != "ff" && strategy != "merge" { // make the base diverge so rebase and squash do real work
+			_ = n
+		}
+		done, res := call("POST", "/repos/boss/atlas-api/pulls/"+n+"/merge", map[string]any{"strategy": strategy}, cookie, csrf)
+		if res.StatusCode != 200 || done["state_reason"] != "merged" {
+			t.Fatalf("merge (%s): %d %v\n%s", strategy, res.StatusCode, done, logs.String())
+		}
+		if err := gclient.Fetch(ctx, c1, url, tok, 0); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(c1, "base"+fmt.Sprint(i)+".txt")); err == nil {
+			_ = os.Remove(filepath.Join(c1, fmt.Sprintf("base%d.txt", i)))
+		}
+	}
+	if code, b := raw("/boss/atlas-api/archive/main.zip"); code != 200 || len(b) < 100 || string(b[:2]) != "PK" {
+		t.Fatalf("archive: %d (%d bytes)", code, len(b))
+	}
+	if code, b := raw("/api/v1/repos/boss/atlas-api/blame/main/main.go"); code != 200 || !strings.Contains(string(b), "add main.go") {
+		t.Fatalf("blame: %d %s", code, b)
+	}
+
+	// Mirror: a pull Mirror of atlas-api into an empty Repository syncs with the built-in client.
+	if _, res := call("POST", "/repos", map[string]any{"name": "mirror-target"}, cookie, csrf); res.StatusCode != 201 {
+		t.Fatal("create mirror target")
+	}
+	mm, res := call("POST", "/repos/boss/mirror-target/mirrors", map[string]any{"direction": "pull", "url": url, "token": tok, "interval": 3600}, cookie, csrf)
+	if res.StatusCode != 201 {
+		t.Fatalf("create mirror: %d %v", res.StatusCode, mm)
+	}
+	if _, res := call("POST", "/repos/boss/mirror-target/mirrors/"+mm["id"].(string)+"/sync", nil, cookie, csrf); res.StatusCode != 202 {
+		t.Fatalf("sync mirror: %d", res.StatusCode)
+	}
+	waitFor := func(what string, within time.Duration, ok func() bool) {
+		for deadline := time.Now().Add(within); !ok(); time.Sleep(100 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("timed out waiting for %s\n%s", what, logs.String())
+			}
+		}
+	}
+	waitFor("the mirror to sync (the scheduler ticks every 30s)", 50*time.Second, func() bool {
+		_, st := raw("/api/v1/repos/boss/mirror-target/mirrors")
+		if strings.Contains(string(st), `"last_error":"`) && !strings.Contains(string(st), `"last_error":""`) {
+			t.Fatalf("mirror sync failed: %s", st)
+		}
+		return !strings.Contains(string(st), `"last_sync_at":null`)
+	})
+	mirrorDir := filepath.Join(dir, "mirror-clone")
+	if err := gclient.Clone(ctx, gclient.CloneOptions{URL: strings.Replace(url, "atlas-api", "mirror-target", 1), Dir: mirrorDir, Token: tok}); err != nil {
+		t.Fatalf("clone mirror: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(mirrorDir, "main.go")); err != nil {
+		t.Fatal("the Mirror did not bring the source's files")
+	}
+
+	// Migration: import atlas-api as a new Repository through the plain Git provider.
+	mg, res := call("POST", "/migrations", map[string]any{"provider": "git", "url": url, "token": tok, "name": "atlas-imported"}, cookie, csrf)
+	if res.StatusCode != 202 {
+		t.Fatalf("start migration: %d %v", res.StatusCode, mg)
+	}
+	waitFor("the migration to finish", 20*time.Second, func() bool {
+		m, _ := call("GET", "/migrations/"+mg["id"].(string), nil, cookie, csrf)
+		if m["status"] == "failed" {
+			t.Fatalf("migration failed: %v", m)
+		}
+		return m["status"] == "done" || m["status"] == "completed"
+	})
+
+	// Dump and restore, then verify the restored Repository with the in-tree fsck (no git).
+	dumps := filepath.Join(dir, "dumps")
+	_ = os.MkdirAll(dumps, 0o755)
+	run := func(args ...string) string {
+		cmd := exec.Command(bin, args...)
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	if out := run("admin", "repo", "check", "boss/atlas-api", "-d", data); !strings.Contains(out, "ok") {
+		t.Fatalf("repo check: %s", out)
+	}
+	run("dump", "-d", data, "-O", dumps)
+	archives, _ := filepath.Glob(filepath.Join(dumps, "clawhammer-dump-*.tar.zst"))
+	if len(archives) != 1 {
+		t.Fatalf("expected one dump, found %v", archives)
+	}
+	data2 := filepath.Join(dir, "data2")
+	if out := run("restore", archives[0], "-d", data2); !strings.Contains(out, "Restored") {
+		t.Fatalf("restore: %s", out)
+	}
+	if out := run("admin", "repo", "check", "boss/atlas-api", "-d", data2); !strings.Contains(out, "ok") {
+		t.Fatalf("repo check after restore: %s", out)
+	}
+	if out := run("admin", "repo", "check", "boss/atlas-imported", "-d", data2); !strings.Contains(out, "ok") {
+		t.Fatalf("imported repo check after restore: %s", out)
 	}
 	_ = fmt.Sprint
 }

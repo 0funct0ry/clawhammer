@@ -8,6 +8,7 @@ import (
 	"github.com/0funct0ry/clawhammer/internal/event/bus"
 	"github.com/0funct0ry/clawhammer/internal/http/sse"
 	"github.com/0funct0ry/clawhammer/internal/logs"
+	"github.com/0funct0ry/clawhammer/internal/metrics"
 	"github.com/0funct0ry/clawhammer/internal/notify"
 	"github.com/0funct0ry/clawhammer/internal/secret"
 	"github.com/0funct0ry/clawhammer/internal/service/archive"
@@ -55,6 +56,13 @@ import (
 
 // Deps are the handler dependencies.
 type Deps struct {
+	// Lockout throttles sign-in attempts per IP and per account (SPEC §21.1); nil disables it.
+	Lockout *Lockout
+	// Metrics is the /metrics registry; nil when metrics.enabled is off. MetricsToken, when set, is the required bearer token.
+	Metrics      *metrics.Registry
+	MetricsToken string
+	// ReadyChecks are extra /readyz probes (blob store and repository directory writable).
+	ReadyChecks     []func() error
 	Notify          *notify.Service
 	Webhooks        *webhook.Service
 	Events          *eventstream.Service
@@ -208,6 +216,9 @@ func bad(c *gin.Context) {
 func Register(r gin.IRouter, d *Deps) {
 	r.GET("/healthz", func(c *gin.Context) { c.String(http.StatusOK, "ok") })
 	r.GET("/readyz", d.readyz)
+	if d.Metrics != nil {
+		r.GET("/metrics", d.metricsHandler)
+	}
 
 	v1 := r.Group("/api/v1", noStore(), bodyLimit())
 	v1.GET("/setup/status", d.setupStatus)
@@ -487,6 +498,12 @@ func Register(r gin.IRouter, d *Deps) {
 	adm.GET("/audit", d.adminAudit)
 	adm.GET("/tasks", d.adminTasks)
 	adm.POST("/tasks", d.adminStartTask)
+	adm.POST("/tasks/:id/cancel", d.adminCancelTask)
+	adm.POST("/tasks/:id/retry", d.adminRetryTask)
+	adm.POST("/storage/purge", d.adminPurgeStorage)
+	adm.GET("/settings", d.adminSettings)
+	adm.PUT("/settings", d.adminUpdateSettings)
+	adm.GET("/audit/export", d.adminAuditExport)
 }
 
 func (d *Deps) readyz(c *gin.Context) {
@@ -500,13 +517,19 @@ func (d *Deps) readyz(c *gin.Context) {
 		c.String(http.StatusServiceUnavailable, "migrations pending")
 		return
 	}
+	for _, chk := range d.ReadyChecks {
+		if err := chk(); err != nil {
+			c.String(http.StatusServiceUnavailable, err.Error())
+			return
+		}
+	}
 	c.String(http.StatusOK, "ready")
 }
 
 func (d *Deps) meta(c *gin.Context) {
 	c.JSON(http.StatusOK, Meta{
 		Version: d.Version, Commit: d.Commit, Features: Features{Agents: d.Agents},
-		SetupComplete: true, Registration: d.Registration, SSH: d.sshMeta(c),
+		SetupComplete: true, Registration: d.Principal.RegistrationMode(), SSH: d.sshMeta(c),
 		MCP: d.mcpMeta(),
 	})
 }

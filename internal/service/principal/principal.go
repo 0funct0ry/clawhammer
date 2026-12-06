@@ -5,6 +5,7 @@ package principal
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/0funct0ry/clawhammer/internal/domain"
@@ -25,8 +26,24 @@ const InviteTTL = 7 * 24 * time.Hour
 type Service struct {
 	Store        *store.Store
 	Now          func() time.Time
-	Registration string // open | invite | closed
+	Registration string // open | invite | closed (read through RegistrationMode, changed through SetRegistration)
 	PasswordMin  int
+
+	regMu sync.RWMutex
+}
+
+// RegistrationMode is the live registration policy: open, invite or closed.
+func (s *Service) RegistrationMode() string {
+	s.regMu.RLock()
+	defer s.regMu.RUnlock()
+	return s.Registration
+}
+
+// SetRegistration changes the registration policy of the running server (admin settings).
+func (s *Service) SetRegistration(mode string) {
+	s.regMu.Lock()
+	s.Registration = mode
+	s.regMu.Unlock()
 }
 
 // New builds a Service.
@@ -133,13 +150,13 @@ func (s *Service) Register(ctx context.Context, username, email, password, invit
 	} else if !done {
 		return nil, domain.Err(domain.ErrDenied, "setup.required", "setup is not complete")
 	}
-	if s.Registration == "closed" {
+	if s.RegistrationMode() == "closed" {
 		return nil, domain.Err(domain.ErrDenied, "registration.closed", "registration is closed")
 	}
 	var u *store.UserRow
 	err := s.Store.Tx(ctx, func(q *store.Q) error {
 		var iv *store.Invite
-		if inviteToken != "" || s.Registration == "invite" {
+		if inviteToken != "" || s.RegistrationMode() == "invite" {
 			var err error
 			iv, err = q.InviteByHash(ctx, auth.HashToken(inviteToken))
 			if err != nil || iv.UsedAt != nil || !iv.ExpiresAt.After(s.Now()) {

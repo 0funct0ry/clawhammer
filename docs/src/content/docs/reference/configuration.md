@@ -107,7 +107,19 @@ level  = "info"                           # debug | info | warn | error
 format = "text"                           # text | json
 ```
 
-The remaining sections of the reference (`[git]`, `[agents]`, `[metrics]`) are accepted and validated now; each takes effect in the milestone that introduces its feature.
+```toml
+[git]
+gc_interval = "24h"   # how often the repo.gc maintenance task runs on every Repository; "0" turns the schedule off
+prune_grace = "336h"  # unreachable objects and superseded packs younger than this are never deleted
+
+[metrics]
+enabled = true        # serve /metrics (see Operations > Metrics)
+token   = ""          # bearer token required to read /metrics when set
+```
+
+Registration, Organization creation and the agents switch can also be changed at runtime from **Site administration > Site settings**; a value saved there overrides the file for `auth.registration` and `agents.enabled`.
+
+The remaining sections of the reference (`[agents]`) are accepted and validated now; each takes effect in the milestone that introduces its feature.
 
 Binding to a non-loopback address with `auth.registration = "open"`, or without an `https://` `server.url`, prints a warning at start.
 

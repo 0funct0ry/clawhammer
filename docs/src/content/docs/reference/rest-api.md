@@ -31,6 +31,7 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | Endpoint | Description | Scopes | Rules |
 | --- | --- | --- | --- |
 | `GET /admin/audit` | Admin audit |  |  |
+| `GET /admin/audit/export` | Admin export audit log |  |  |
 | `GET /admin/config` | Admin config |  |  |
 | `GET /admin/invites` | List invites |  |  |
 | `POST /admin/invites` | Create invite |  |  |
@@ -41,10 +42,15 @@ All paths are under `/api/v1`. The machine-readable description is the OpenAPI 3
 | `GET /admin/repos-deleted` | Admin deleted repos |  |  |
 | `POST /admin/repos/{owner}/restore` | Admin restore repo |  |  |
 | `DELETE /admin/repos/{owner}/{name}` | Admin delete repo |  |  |
+| `GET /admin/settings` | Admin site settings |  |  |
+| `PUT /admin/settings` | Admin update site settings |  |  |
 | `GET /admin/stats` | Admin stats |  |  |
 | `GET /admin/storage` | Admin storage |  |  |
+| `POST /admin/storage/purge` | Admin purge expired artifacts |  |  |
 | `GET /admin/tasks` | Admin tasks |  |  |
 | `POST /admin/tasks` | Admin start task |  |  |
+| `POST /admin/tasks/{id}/cancel` | Admin cancel task |  |  |
+| `POST /admin/tasks/{id}/retry` | Admin retry task |  |  |
 | `GET /admin/users` | List users |  |  |
 | `POST /admin/users` | Create user |  |  |
 | `POST /admin/users/{user}/disable` | Disable user |  |  |

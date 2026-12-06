@@ -4,6 +4,7 @@ package app
 import (
 	"github.com/0funct0ry/clawhammer/internal/domain"
 	"github.com/0funct0ry/clawhammer/internal/mcp"
+	"github.com/0funct0ry/clawhammer/internal/metrics"
 	"github.com/0funct0ry/clawhammer/internal/runner/agent"
 	"github.com/0funct0ry/clawhammer/internal/service/archive"
 	"github.com/0funct0ry/clawhammer/internal/service/lease"
@@ -77,6 +78,49 @@ type BuildInfo struct{ Version, Commit, BuildTime string }
 
 // NewDeps builds the handler dependencies on an open store.
 func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logger) *api.Deps {
+	// Site settings saved from the admin panel override the file: the agents switch (applied at start) and registration.
+	ctx := context.Background()
+	if v, ok, err := st.Q().GetSetting(ctx, "agents_enabled"); err == nil && ok {
+		cfg.Agents.Enabled = v == "true"
+	}
+	d := newDeps(info, cfg, st, log)
+	d.Lockout = api.NewLockout()
+	if v, ok, err := st.Q().GetSetting(ctx, "registration"); err == nil && ok {
+		d.Principal.SetRegistration(v)
+	}
+	repoDir := filepath.Join(cfg.Server.DataDir, "repos")
+	d.ReadyChecks = []func() error{
+		func() error { return writableDir(repoDir, "repository directory not writable") },
+		func() error {
+			if cfg.Storage.Kind == "s3" {
+				return nil // remote object store: reachability is not probed per request
+			}
+			return writableDir(filepath.Join(cfg.Server.DataDir, "blobs"), "blob store not writable")
+		},
+	}
+	if cfg.Metrics.Enabled {
+		d.Metrics = metrics.New()
+		d.MetricsToken = cfg.Metrics.Token
+		metrics.RegisterCollectors(d.Metrics, metrics.Deps{Store: st, SSEActive: d.SSE.Active, Agents: cfg.Agents.Enabled})
+	}
+	return d
+}
+
+// writableDir creates dir if needed and proves it accepts a new file.
+func writableDir(dir, msg string) error {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return errors.New(msg)
+	}
+	f, err := os.CreateTemp(dir, ".ready-*")
+	if err != nil {
+		return errors.New(msg)
+	}
+	name := f.Name()
+	_ = f.Close()
+	return os.Remove(name)
+}
+
+func newDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logger) *api.Deps {
 	eng := gitengine.New(filepath.Join(cfg.Server.DataDir, "repos"), gitLimits(cfg))
 	eb := bus.New(st.Q(), 64)
 	repos := repo.New(st, eng, log)
@@ -272,7 +316,7 @@ func NewDeps(info BuildInfo, cfg *config.Config, st *store.Store, log *slog.Logg
 		MaxHookBody: hookMax, Starter: starter, Scheduler: scheduler,
 		SecretBox: box, Masker: masker, Secrets: secSvc, RedirectDownloads: cfg.Storage.Kind == "s3" && cfg.Storage.S3.RedirectDownloads,
 		Version: info.Version, Commit: info.Commit, Store: st, Log: log,
-		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: tokens, SSHKeys: sshKeys, AgentSvc: agentSvc, Policy: pol, Leases: leaseSvc, Plans: planSvc, Trajectories: trajSvc, Maintenance: maintenance.New(st, eng, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
+		Repos: repos, Pipelines: pipelines, Runs: runs, Logs: hub, SSE: sse.NewLimiter(cfg.HTTP.MaxSSE), Bus: eb, Events: evs, Streams: api.NewStreamLimits(cfg.Events.MaxPerPrincipal), Issues: issues, Pulls: pulls, Reviews: reviews, Protect: protection, Branches: branches, Activity: activity.New(st, eng), Sigs: sigs, Orgs: org.New(st), Explore: explore.New(st), Browse: br, WebEdit: newWebEdit(cfg, repos, protection), Tokens: tokens, SSHKeys: sshKeys, AgentSvc: agentSvc, Policy: pol, Leases: leaseSvc, Plans: planSvc, Trajectories: trajSvc, Maintenance: newMaintenance(cfg, st, eng, repos, log), Config: redactedConfig(cfg), ServerURL: cfg.Server.URL,
 		Auth:          auth.New(st, cfg.Auth.SessionDuration()),
 		Principal:     principal.New(st, cfg.Auth.Registration, cfg.Auth.PasswordMin),
 		Registration:  cfg.Auth.Registration,
@@ -287,7 +331,10 @@ func NewRouter(deps *api.Deps, trustedProxies []string, ui fs.FS) *gin.Engine {
 	r := gin.New()
 	_ = r.SetTrustedProxies(trustedProxies)         // nil: trust no proxy header
 	r.UseRawPath, r.UnescapePathValues = true, true // %2F inside a tag stays one path segment
-	r.Use(gin.Recovery(), web.SecurityHeaders())
+	r.Use(gin.Recovery(), web.SecurityHeaders(strings.HasPrefix(deps.ServerURL, "https://")))
+	if deps.Metrics != nil {
+		r.Use(api.MetricsMiddleware(deps.Metrics))
+	}
 	api.Register(r, deps)
 	if deps.MCP != nil {
 		deps.MCP.Register(r)
@@ -378,6 +425,7 @@ func RunServer(cfg *config.Config, info BuildInfo, ui fs.FS) error {
 	go deps.Logs.Run(ctx)
 	runner.Start(ctx)
 	go sweepLogs(ctx, deps.Logs, cfg.Pipelines.LogRetention)
+	go deps.Maintenance.RunEvery(ctx, cfg.Git.GCIntervalDuration())
 	go sweepCI(ctx, deps.Backend)
 	go sweepArchives(ctx, deps.Archives)
 	go sweepReleaseUploads(ctx, deps.Releases)
@@ -646,6 +694,14 @@ func newRunner(ctx context.Context, cfg *config.Config, info BuildInfo, st *stor
 	be := &runsvc.Backend{Service: deps.Runs, CloneBase: loopbackURL(cfg.Server.Listen), ServerURL: cfg.Server.URL, Box: deps.SecretBox, Masker: deps.Masker,
 		Blobs: blobs, Engine: deps.Repos.Engine, Limits: ciLimits(cfg)}
 	deps.Backend = be
+	deps.Maintenance.Purge = func(ctx context.Context) (int, error) {
+		a, err := be.SweepArtifacts(ctx)
+		if err != nil {
+			return a, err
+		}
+		c, err := be.SweepCaches(ctx)
+		return a + c, err
+	}
 	e := cfg.Runner.Embedded
 	return &agent.Agent{Server: be, Store: st, Log: log, Cfg: agent.Config{Enabled: e.Enabled, Concurrency: e.Concurrency, Executor: e.Executor, DockerHost: e.DockerHost,
 		AllowShell: e.AllowShell, Labels: e.Labels, Version: info.Version, DataDir: cfg.Server.DataDir, ServerURL: cfg.Server.URL, CloneBase: be.CloneBase,
@@ -724,4 +780,12 @@ func newSSHKeys(st *store.Store, agents bool) *sshkey.Service {
 	k := sshkey.New(st)
 	k.Agents = agents
 	return k
+}
+
+// newMaintenance builds the maintenance Service with the git.prune_grace and indexing hooks (SPEC §7.6).
+func newMaintenance(cfg *config.Config, st *store.Store, eng *gitengine.Engine, repos *repo.Service, log *slog.Logger) *maintenance.Service {
+	m := maintenance.New(st, eng, log)
+	m.Maintain = gitengine.MaintainOptions{PruneGrace: cfg.Git.PruneGraceDuration(), MaxLoose: 200, MaxPacks: 8}
+	m.Indexer = repos.IndexTips
+	return m
 }

@@ -133,6 +133,20 @@ type Auth struct {
 	PasswordMin  int    `mapstructure:"password_min"`
 }
 
+// GCIntervalDuration is git.gc_interval (zero when unset or invalid, which disables the schedule).
+func (g Git) GCIntervalDuration() time.Duration {
+	d, _ := time.ParseDuration(g.GCInterval)
+	return d
+}
+
+// PruneGraceDuration is git.prune_grace, defaulting to 24h.
+func (g Git) PruneGraceDuration() time.Duration {
+	if d, err := time.ParseDuration(g.PruneGrace); err == nil && d > 0 {
+		return d
+	}
+	return 24 * time.Hour
+}
+
 // SessionDuration is the parsed session_ttl.
 func (a Auth) SessionDuration() time.Duration {
 	d, _ := time.ParseDuration(a.SessionTTL)

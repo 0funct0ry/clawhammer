@@ -18,10 +18,15 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inl
 	"img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; " +
 	"base-uri 'self'; form-action 'self'; object-src 'none'"
 
-// SecurityHeaders sets CSP and related headers on every response.
-func SecurityHeaders() gin.HandlerFunc {
+// SecurityHeaders sets CSP and related headers on every response; with hsts true (the server is served over
+// HTTPS) it also sends Strict-Transport-Security.
+func SecurityHeaders(hsts ...bool) gin.HandlerFunc {
+	useHSTS := len(hsts) > 0 && hsts[0]
 	return func(c *gin.Context) {
 		h := c.Writer.Header()
+		if useHSTS {
+			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 		h.Set("Content-Security-Policy", CSP)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")

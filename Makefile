@@ -21,7 +21,7 @@ GOLINT=golangci-lint
 # Linker flags
 LDFLAGS=-ldflags "-X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).BuildTime=$(BUILD_TIME)"
 
-.PHONY: check-schema all web web-size web-contrast e2e e2e-functional e2e-update build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic ci ci-tools ci-docker
+.PHONY: check-schema all web web-size web-contrast e2e e2e-functional e2e-update build clean test vet fmt lint help dev schema check-no-exec check-layout check hermetic bench ci ci-tools ci-docker
 
 all: help
 
@@ -69,6 +69,10 @@ check-layout:
 hermetic:
 	docker build -f Dockerfile.hermetic -t clawhammer-hermetic .
 	docker run --rm clawhammer-hermetic
+
+## bench: Footprint benchmarks of SPEC §20.4 (fail over budget; BENCH_PUSH_MB=1024 for the full push test)
+bench:
+	CGO_ENABLED=0 CLAWHAMMER_BENCH=1 $(GOTEST) ./internal/bench -run TestFootprint -count=1 -v -timeout 40m
 
 ## check: All checks
 check: check-no-exec check-layout check-openapi check-docs-api

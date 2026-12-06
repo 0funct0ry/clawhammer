@@ -1,0 +1,35 @@
+name: nightly
+# SPEC §20.4: footprint benchmarks with thresholds that fail the build. They run the real binary on a standard
+# 2-core runner, so the budget table applies as written (binary size, idle and loaded RSS, cold start, home page
+# p95, RSS growth during a 1 GiB push).
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch: {}
+env:
+  CGO_ENABLED: "0"
+jobs:
+  footprint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { version: 11 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: make web
+      - name: Build the release-shaped binary (linux/amd64, stripped, with the UI)
+        run: go build -tags embedui -trimpath -ldflags "-s -w" -o bin/clawhammer-bench .
+      - name: Footprint benchmarks
+        env:
+          CLAWHAMMER_BENCH: "1"
+          CLAWHAMMER_BIN: ${{ github.workspace }}/bin/clawhammer-bench
+          BENCH_PUSH_MB: "1024"
+          BENCH_REPORT: ${{ github.workspace }}/footprint.json
+        run: go test ./internal/bench -run TestFootprint -count=1 -v -timeout 40m
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: footprint, path: footprint.json, if-no-files-found: ignore }

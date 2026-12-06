@@ -31,6 +31,13 @@ jobs:
       - uses: golangci/golangci-lint-action@v7
         with: { version: v2.15.0 }
       - run: make check-layout
+  hermetic:
+    # SPEC §7.5: the server runs in a distroless image with an empty PATH and exercises every Git flow, dump and restore.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: make hermetic
   docker:
     # M13: real-daemon tests of the container executor (the default job uses an in-test fake daemon).
     runs-on: ubuntu-latest

@@ -144,6 +144,37 @@ func (e *Engine) DiskSize(ownerID, repoID string) int64 { return e.repo(ownerID,
 // SweepStale removes leftover quarantine directories (crash recovery).
 func (e *Engine) SweepStale(ownerID, repoID string) { e.repo(ownerID, repoID).SweepStale() }
 
+// MaintainOptions and MaintainResult are the pass settings and outcome of Maintain (SPEC §7.6).
+type (
+	MaintainOptions = storage.MaintainOptions
+	MaintainResult  = storage.MaintainResult
+	FsckReport      = storage.FsckReport
+)
+
+// Maintain consolidates packs, prunes old unreachable objects and packs refs of one repository.
+func (e *Engine) Maintain(ownerID, repoID string, o MaintainOptions) (MaintainResult, error) {
+	return e.repo(ownerID, repoID).Maintain(o)
+}
+
+// Fsck verifies object hashes, ref targets and connectivity of one repository.
+func (e *Engine) Fsck(ownerID, repoID string) (FsckReport, error) {
+	return e.repo(ownerID, repoID).Fsck()
+}
+
+// Tips lists the distinct commit/tag ids the repository's refs point at.
+func (e *Engine) Tips(ownerID, repoID string) ([]string, error) {
+	return e.repo(ownerID, repoID).Tips()
+}
+
+// RepoPath is the bare repository's directory.
+func (e *Engine) RepoPath(ownerID, repoID string) string { return e.repo(ownerID, repoID).Path }
+
+// WithRefLock runs fn while holding the repository's ref lock (used by dump to snapshot refs, §20.1).
+func (e *Engine) WithRefLock(ownerID, repoID string, fn func() error) error {
+	defer e.repo(ownerID, repoID).Lock()()
+	return fn()
+}
+
 // Reader returns the read-side handle for a repository (code browser).
 func (e *Engine) Reader(ownerID, repoID string) *Reader { return e.repo(ownerID, repoID) }
 

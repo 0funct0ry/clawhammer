@@ -105,9 +105,19 @@ func (d *Deps) adminStats(c *gin.Context) {
 	}
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
+	var queued int64
+	if js, err := d.Store.Q().JobStatusCounts(ctx); err == nil {
+		for _, j := range js {
+			if j.Label == "queued" {
+				queued = j.N
+			}
+		}
+	}
+	pending, _ := d.Store.Q().TaskQueueDepth(ctx)
 	c.JSON(http.StatusOK, gin.H{"users": n.Users, "orgs": n.Orgs, "repos": n.Repos, "issues": n.Issues, "pulls": n.Pulls, "sessions": n.Sessions,
 		"repo_bytes": disk, "db": d.Store.Dialect, "version": d.Version, "uptime_seconds": int(time.Since(startedAt).Seconds()),
-		"goroutines": runtime.NumGoroutine(), "heap_bytes": m.HeapAlloc, "sys_bytes": m.Sys})
+		"goroutines": runtime.NumGoroutine(), "heap_bytes": m.HeapAlloc, "sys_bytes": m.Sys,
+		"queue_depth": queued, "tasks_pending": pending})
 }
 
 func (d *Deps) adminOrgs(c *gin.Context) {
@@ -208,7 +218,11 @@ func (d *Deps) adminStorage(c *gin.Context) {
 			orphans++
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"repos": len(repos), "repo_bytes": total, "orphans": orphans})
+	out := gin.H{"repos": len(repos), "repo_bytes": total, "orphans": orphans}
+	if u, err := d.Store.Q().ArtifactUsage(ctx, time.Now()); err == nil {
+		out["artifacts"] = gin.H{"count": u.Count, "bytes": u.Bytes, "expired_count": u.ExpiredCount, "expired_bytes": u.ExpiredBytes}
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 func (d *Deps) adminConfig(c *gin.Context) {

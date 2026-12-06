@@ -104,3 +104,14 @@ All Webhook commands take `-R owner/name` (a Repository) or `--org NAME` (an Org
 | `webhook ping ID` (alias `test`) | Sends a `webhook.ping` now and shows the result; exits non-zero when it fails. |
 | `webhook deliveries ID [-L n]` | Lists recent deliveries. |
 | `webhook redeliver ID DELIVERY` | Re-sends a delivery once with a fresh signature (no automatic retries). |
+
+## `clawhammer dump`, `restore` and `admin`
+
+| Command | What it does |
+|---|---|
+| `dump [-O file\|dir] [-i] [-k]` | Writes `clawhammer-dump-<timestamp>.tar.zst` with the database, Repositories, release assets and the config file. `-i/--include-artifacts` adds Artifacts and Job logs; `-k/--include-master-key` adds `master.key` (and prints a warning). |
+| `restore ARCHIVE [-f]` | Rebuilds an empty instance from a dump, on SQLite or Postgres (`-D` picks the database). `--config` is where the archived config file is written; an existing file is never overwritten. `-f/--force` replaces existing data. |
+| `admin repo check OWNER/REPO` | Verifies object hashes, ref targets and connectivity; exits non-zero on any problem. |
+| `admin rotate-master-key` | Re-encrypts every Secret under a new `master.key` in one transaction; stop the server first. |
+
+See [Backup & restore](/operations/backup-restore/) and [Site administration](/operations/administration/).

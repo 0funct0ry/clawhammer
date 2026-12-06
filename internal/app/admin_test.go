@@ -1,8 +1,10 @@
 package app
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -49,20 +51,28 @@ func TestSiteAdministration(t *testing.T) {
 	if w := e.do("POST", "/api/v1/admin/tasks", map[string]any{"kind": "bogus"}, boss, bcsrf); w.Code != 422 {
 		t.Fatal(w.Code)
 	}
-	for _, k := range []string{"storage.sweep", "repo.gc", "auth.sweep", "ssh.resync"} {
+	for _, k := range []string{"storage.sweep", "repo.gc", "auth.sweep", "ssh.resync", "commit_index.backfill"} {
 		if w := e.do("POST", "/api/v1/admin/tasks", map[string]any{"kind": k}, boss, bcsrf); w.Code != 202 {
 			t.Fatal(k, w.Code, w.Body.String())
 		}
 	}
 	e.dep.Maintenance.Wait()
 	tasks := e.do("GET", "/api/v1/admin/tasks", nil, boss, "").json()["tasks"].([]any)
-	if len(tasks) != 4 {
+	if len(tasks) != 5 {
 		t.Fatal(len(tasks))
 	}
 	for _, x := range tasks {
 		if s := x.(map[string]any)["status"]; s != "done" {
 			t.Fatal("task must finish", x)
 		}
+	}
+	// admin repo check passes on a healthy Repository and names the problem on a damaged one.
+	var chk strings.Builder
+	if err := RepoCheck(context.Background(), e.cfg, e.dep.Store, "sarah/atlas", &chk); err != nil || !strings.Contains(chk.String(), "ok") {
+		t.Fatal(err, chk.String())
+	}
+	if err := RepoCheck(context.Background(), e.cfg, e.dep.Store, "sarah/nope", &chk); err == nil {
+		t.Fatal("unknown repository must fail")
 	}
 	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
 		t.Fatal("orphan directory must be removed")

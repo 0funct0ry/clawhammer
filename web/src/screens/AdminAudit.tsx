@@ -11,7 +11,7 @@ import { useApiGet } from "../lib/useApiGet";
 type Entry = { id: string; actor: string; on_behalf_of?: string; action: string; subject: string; decision: string; rule: string; ip: string; at: string };
 const PER = 50;
 
-/** Audit log: events newest first, fifty per page, with filters for actor, action prefix and decision (plus Sponsor and rule when agent features are on). `path` is the list endpoint: `/admin/audit` (site administration, the default) or `/orgs/{org}/audit-log` (Organization owners). A full page means there may be more, so Next stays enabled. */
+/** Audit log: events newest first, fifty per page, with filters for actor, action prefix and decision (plus Sponsor and rule when agent features are on). On the site log, the Export links download the whole filtered log as NDJSON or CSV. `path` is the list endpoint: `/admin/audit` (site administration, the default) or `/orgs/{org}/audit-log` (Organization owners). A full page means there may be more, so Next stays enabled. */
 export function AdminAudit({ path = "/admin/audit" }: { path?: string }) {
   const [page, setPage] = useState(1);
   const [agents] = useShowAgents();
@@ -22,8 +22,9 @@ export function AdminAudit({ path = "/admin/audit" }: { path?: string }) {
   const r = useApiGet<{ entries: Entry[] }>(`${path}?${qs}`);
   const rows = r.data?.entries ?? [];
   const filtered = Object.values(f).some((v) => v.trim());
+  const exportQs = new URLSearchParams(qs); exportQs.delete("page"); exportQs.delete("per");
   return (
-    <Box title="Audit log">
+    <Box title="Audit log" right={path === "/admin/audit" ? <span className="flex gap-3 text-xs"><a href={`/api/v1/admin/audit/export?${exportQs}`}>Export NDJSON</a><a href={`/api/v1/admin/audit/export?${new URLSearchParams([...exportQs, ["format", "csv"]])}`}>Export CSV</a></span> : undefined}>
       <div className="row" style={{ padding: "10px 14px", gap: 8, flexWrap: "wrap" }}>
         <Input aria-label="Filter by actor" placeholder="actor" value={f.actor} onChange={(e) => set("actor", e.target.value)} />
         <Input aria-label="Filter by action" placeholder="action prefix" value={f.action} onChange={(e) => set("action", e.target.value)} />

@@ -77,6 +77,9 @@ type Limiter struct {
 // NewLimiter returns a Limiter allowing max connections (0 = unlimited).
 func NewLimiter(max int) *Limiter { return &Limiter{max: int64(max)} }
 
+// Active is the number of open connections.
+func (l *Limiter) Active() int64 { return l.cur.Load() }
+
 // Acquire reserves a slot; the returned func releases it. ok is false at the cap.
 func (l *Limiter) Acquire() (release func(), ok bool) {
 	if l.max > 0 && l.cur.Add(1) > l.max {
